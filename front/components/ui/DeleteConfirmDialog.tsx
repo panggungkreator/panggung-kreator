@@ -25,7 +25,7 @@ export function DeleteConfirmDialog({
 }: DeleteConfirmDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-white dark:bg-zinc-950 border-0 sm:border border-zinc-200 dark:border-zinc-800 p-6 rounded-none sm:rounded-[24px]">
+      <DialogContent className="sm:max-w-md bg-white dark:bg-zinc-950 border-t sm:border border-zinc-200 dark:border-zinc-800 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 rounded-t-[24px] rounded-b-none sm:rounded-[24px]">
         <DialogHeader className="pb-2 mb-0 border-b-0">
           <DialogTitle className="text-base font-black text-zinc-900 dark:text-white uppercase tracking-wider">
             {title}

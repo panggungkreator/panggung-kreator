@@ -694,7 +694,7 @@ export default function ConfirmationClient({
                           <button
                             onClick={() => handleVerify(member.id, member.full_name || member.username || "Kreator")}
                             disabled={verifyingId !== null}
-                            className="px-5 py-2.5 bg-[#fef9c3] text-zinc-800 dark:text-zinc-200 rounded-full text-xs font-bold transition-all disabled:opacity-50 shadow-xs cursor-pointer border border-lime-500/20 active:scale-95"
+                            className="px-5 py-2.5 bg-[#fef9c3] hover:bg-[#fef08a] text-zinc-900 dark:bg-amber-400/15 dark:hover:bg-amber-400/25 dark:text-amber-300 rounded-full text-xs font-bold transition-all disabled:opacity-50 shadow-xs cursor-pointer border border-amber-300/70 dark:border-amber-400/30 active:scale-95"
                           >
                             {verifyingId === member.id ? "Memproses..." : "Konfirmasi Lunas"}
                           </button>
@@ -818,7 +818,7 @@ export default function ConfirmationClient({
                       type="button"
                       onClick={() => handleVerify(member.id, member.full_name || member.username || "Kreator")}
                       disabled={verifyingId !== null}
-                      className="flex-1 h-10 rounded-xl text-sm text-zinc-800 dark:text-zinc-200 font-bold bg-[#fef9c3] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="flex-1 h-10 rounded-xl text-sm font-bold bg-[#fef9c3] hover:bg-[#fef08a] text-zinc-900 dark:bg-amber-400/15 dark:hover:bg-amber-400/25 dark:text-amber-300 border border-amber-300/70 dark:border-amber-400/30 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       <span>{verifyingId === member.id ? "Memproses..." : "Konfirmasi"}</span>
                     </button>
@@ -1017,7 +1017,7 @@ export default function ConfirmationClient({
                 href={formatWhatsappLink(detailMember.whatsapp_number, detailMember.stage_name, detailMember.full_name)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-6 py-2.5 text-xs font-bold text-white bg-[#fef9c3] hover:bg-[#166534] rounded-full transition-all w-full flex justify-center items-center gap-2 cursor-pointer shadow-xs text-center"
+                className="px-6 py-2.5 text-xs font-bold text-white bg-[#15803d] hover:bg-[#166534] dark:bg-emerald-600 dark:hover:bg-emerald-500 rounded-full transition-all w-full flex justify-center items-center gap-2 cursor-pointer shadow-xs text-center"
               >
                 <span>WhatsApp</span>
                 <ExternalLink className="w-3.5 h-3.5" />

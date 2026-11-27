@@ -37,6 +37,7 @@ import {
   Loader2,
   Gift,
   User,
+  MessageSquare,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSuperAdmin as checkIsSuperAdmin } from "@/lib/security";
@@ -77,6 +78,7 @@ export const getIconComponent = (name: string, size = 14) => {
     case "shield-alert": return <ShieldAlert size={size} />;
     case "key": return <Key size={size} />;
     case "clipboard-list": return <ClipboardList size={size} />;
+    case "message-square": return <MessageSquare size={size} />;
     default: return <FileText size={size} />;
   }
 };
@@ -109,6 +111,7 @@ const staticNavGroups: NavGroup[] = [
       { label: "Acara & Event", href: "/admin/acara", icon: getIconComponent("calendar"), module: "acara" },
       { label: "Venue", href: "/admin/venue", icon: getIconComponent("map-pin"), module: "venue" },
       { label: "Partner", href: "/admin/partner", icon: getIconComponent("briefcase"), module: "partner" },
+      { label: "Feedback", href: "/admin/feedback", icon: getIconComponent("message-square"), module: "feedback" },
     ]
   },
   {
@@ -503,8 +506,8 @@ export default function AdminLayout({
   return (
     <div className="flex flex-col h-screen bg-bg-page overflow-hidden font-sans text-text-primary transition-colors duration-300">
 
-      {/* Top Header Bar - Spans full width from left to right (z-30) */}
-      <header className="h-18 border-b border-border-default flex items-center justify-between px-6 bg-bg-card shrink-0 z-30 transition-colors duration-300 relative">
+      {/* Top Header Bar - Spans full width from left to right */}
+      <header className="h-18 border-b border-border-default flex items-center justify-between px-6 bg-bg-card shrink-0 z-[45] transition-colors duration-300 relative">
 
         {/* Left Section: Logo & Breadcrumbs (Grouped together) */}
         <div className="flex items-center gap-6">
@@ -649,7 +652,7 @@ export default function AdminLayout({
       </header>
 
       {/* Body Area - Under Header (Contains Sidebar on left, Content on right) */}
-      <div className="flex flex-1 overflow-hidden w-full relative z-20">
+      <div className="flex flex-1 overflow-hidden w-full relative">
         {/* Mobile Sidebar Backdrop */}
         {!isNoSidebarPage && isSidebarOpen && (
           <div
@@ -662,7 +665,7 @@ export default function AdminLayout({
         {!isNoSidebarPage && (
           <aside
             data-lenis-prevent
-            className={`w-56 flex-shrink-0 flex flex-col bg-bg-sidebar border-r border-border-default overflow-y-auto no-scrollbar transition-all duration-300 z-50
+            className={`w-56 flex-shrink-0 flex flex-col bg-bg-sidebar border-r border-border-default overflow-y-auto no-scrollbar transition-all duration-300 z-[45] lg:z-auto
               ${isSidebarOpen
                 ? "translate-x-0 fixed left-0 top-18 bottom-0 bg-bg-sidebar shadow-2xl"
                 : "-translate-x-full fixed left-0 top-18 bottom-0 lg:translate-x-0 lg:static lg:h-full"

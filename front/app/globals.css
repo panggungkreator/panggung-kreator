@@ -532,3 +532,93 @@ html:hover {
 .animate-progress {
   animation: progress 3s linear forwards;
 }
+
+/* Smooth Responsive Modal: Bottom Sheet (Mobile) & Centered Dialog (Desktop) */
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0.6;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheet-slide-down {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0.6;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes modal-desktop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modal-desktop-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes overlay-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.modal-overlay-anim[data-state="open"] {
+  animation: overlay-fade-in 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.modal-overlay-anim[data-state="closed"] {
+  animation: overlay-fade-out 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+@media (max-width: 639px) {
+  .modal-sheet-content {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+.modal-sheet-content[data-state="open"] {
+  animation: sheet-slide-up 320ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.modal-sheet-content[data-state="closed"] {
+  animation: sheet-slide-down 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@media (min-width: 640px) {
+  .modal-sheet-content[data-state="open"] {
+    animation: modal-desktop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .modal-sheet-content[data-state="closed"] {
+    animation: modal-desktop-out 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+}

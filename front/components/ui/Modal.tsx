@@ -42,27 +42,27 @@ export function Modal({
       <DialogContent
         onOpenAutoFocus={(e) => e.preventDefault()}
         className={cn(
-          "w-full bg-white dark:bg-zinc-950 border-0 sm:border border-zinc-200 dark:border-zinc-800 shadow-xl p-5 sm:p-6 text-zinc-900 dark:text-zinc-100 overflow-y-auto max-h-[90vh] no-scrollbar rounded-none sm:rounded-3xl",
+          "w-full bg-white dark:bg-zinc-950 border-t sm:border border-zinc-200 dark:border-zinc-800 shadow-xl px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 text-zinc-900 dark:text-zinc-100 overflow-hidden max-h-[88dvh] sm:max-h-[90vh] rounded-t-[24px] rounded-b-none sm:rounded-3xl gap-0",
           maxWidth,
           className
         )}
       >
         {(title || icon || subtitle || headerRight) && (
-          <DialogHeader className="flex flex-row items-center justify-between gap-3 mb-4 pb-3 border-b border-zinc-150 dark:border-zinc-800/80 shrink-0 space-y-0 text-left">
-            <div className="flex items-center gap-3">
+          <DialogHeader className="flex flex-row items-center justify-between gap-3 mb-0 pb-3.5 pr-7 border-b border-zinc-150 dark:border-zinc-800/80 shrink-0 space-y-0 text-left">
+            <div className="flex items-center gap-3 min-w-0">
               {icon && (
                 <div className="w-10 h-10 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 flex items-center justify-center font-bold text-base shrink-0 border border-zinc-200/60 dark:border-zinc-700/60 overflow-hidden">
                   {icon}
                 </div>
               )}
-              <div>
+              <div className="min-w-0">
                 {title && (
-                  <DialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100 font-title tracking-tight normal-case">
+                  <DialogTitle className="text-base font-bold text-zinc-900 dark:text-zinc-100 font-title tracking-tight normal-case truncate">
                     {title}
                   </DialogTitle>
                 )}
                 {subtitle && (
-                  <DialogDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 font-medium">
+                  <DialogDescription className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 font-medium truncate">
                     {subtitle}
                   </DialogDescription>
                 )}
@@ -72,9 +72,13 @@ export function Modal({
           </DialogHeader>
         )}
 
-        {children && <div className={cn("space-y-3", contentClassName)}>{children}</div>}
+        {children && (
+          <div className={cn("flex-1 min-h-0 overflow-y-auto no-scrollbar pt-4 space-y-3", contentClassName)}>
+            {children}
+          </div>
+        )}
 
-        {footer && <div className="pt-3 mt-1 shrink-0 border-t border-zinc-150 dark:border-zinc-800/80">{footer}</div>}
+        {footer && <div className="pt-3 mt-3 shrink-0 border-t border-zinc-150 dark:border-zinc-800/80">{footer}</div>}
       </DialogContent>
     </Dialog>
   );

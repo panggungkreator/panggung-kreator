@@ -10,7 +10,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
-      className="toaster group"
+      className="toaster group !z-[99999]"
       position="top-center"
       icons={{
         success: (
@@ -39,11 +39,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "group toast group-[.toaster]:bg-white dark:group-[.toaster]:bg-zinc-950 group-[.toaster]:text-zinc-900 dark:group-[.toaster]:text-zinc-50 group-[.toaster]:border-zinc-200 dark:group-[.toaster]:border-zinc-800 group-[.toaster]:shadow-lg rounded-[1.25rem] font-sans font-bold text-xs border p-4 flex items-center gap-3",
-          success: "!bg-emerald-50 !text-emerald-800 !border-emerald-250 dark:!bg-emerald-950/20 dark:!text-emerald-400 dark:!border-emerald-900/30",
-          error: "!bg-red-50 !text-red-800 !border-red-250 dark:!bg-red-950/20 dark:!text-red-400 dark:!border-red-900/30",
-          info: "!bg-sky-50 !text-sky-800 !border-sky-250 dark:!bg-sky-950/20 dark:!text-sky-400 dark:!border-sky-900/30",
-          warning: "!bg-amber-50 !text-amber-800 !border-amber-250 dark:!bg-amber-950/20 dark:!text-amber-450 dark:!border-amber-900/30",
+          toast: "group toast !bg-white dark:!bg-zinc-900 !text-zinc-900 dark:!text-zinc-50 !border-zinc-200 dark:!border-zinc-700 !shadow-2xl rounded-2xl font-sans font-bold text-xs border px-4 py-3.5 flex items-center gap-3",
+          success: "!bg-emerald-50 !text-emerald-900 !border-emerald-300 dark:!bg-[#0b291d] dark:!text-emerald-300 dark:!border-emerald-700/80",
+          error: "!bg-red-50 !text-red-900 !border-red-300 dark:!bg-[#2c0e12] dark:!text-red-300 dark:!border-red-700/80",
+          info: "!bg-sky-50 !text-sky-900 !border-sky-300 dark:!bg-[#0b2236] dark:!text-sky-300 dark:!border-sky-700/80",
+          warning: "!bg-amber-50 !text-amber-900 !border-amber-300 dark:!bg-[#2b1f09] dark:!text-amber-300 dark:!border-amber-700/80",
         },
       }}
       {...props}
