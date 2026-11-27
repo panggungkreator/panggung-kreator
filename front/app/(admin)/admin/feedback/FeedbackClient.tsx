@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
   MessageSquare,
   Search,
@@ -36,6 +35,7 @@ type FilterType = "all" | "anonymous" | "named" | "kritik" | "saran" | "ide";
 interface FeedbackClientProps {
   initialFeedbacks: FeedbackItem[];
   paginationLimit?: number;
+  feedbackFormUrl?: string;
 }
 
 function formatDate(dateStr: string) {
@@ -67,6 +67,7 @@ function truncateWords(text: string | null, maxWords = 10): string {
 export default function FeedbackClient({
   initialFeedbacks,
   paginationLimit = 10,
+  feedbackFormUrl = "/form/feedback",
 }: FeedbackClientProps) {
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>(initialFeedbacks);
   const [search, setSearch] = useState("");
@@ -246,15 +247,16 @@ export default function FeedbackClient({
             )}
           </div>
 
-          <Link
-            href="/form/feedback"
+          <a
+            href={feedbackFormUrl}
             target="_blank"
+            rel="noopener noreferrer"
             className="hidden sm:inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-bold text-text-primary bg-bg-well hover:bg-zinc-200/80 dark:hover:bg-zinc-800 border border-border-default transition-all cursor-pointer shrink-0"
             title="Buka halaman form feedback"
           >
             <ExternalLink size={13} />
             <span>Buka Form</span>
-          </Link>
+          </a>
 
           <button
             type="button"

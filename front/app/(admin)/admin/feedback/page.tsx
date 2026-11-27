@@ -48,10 +48,27 @@ export default async function AdminFeedbackPage() {
     created_at: row.created_at,
   }));
 
+  const configuredSiteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "";
+
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
+  const isProdRootDomain =
+    rootDomain && !rootDomain.includes("localhost") && !rootDomain.includes("127.0.0.1");
+
+  let feedbackFormUrl = "/form/feedback";
+  if (configuredSiteUrl) {
+    feedbackFormUrl = `${configuredSiteUrl.replace(/\/+$/, "")}/form/feedback`;
+  } else if (process.env.NODE_ENV === "production") {
+    feedbackFormUrl = `https://${isProdRootDomain ? rootDomain : "panggungkreator.web.id"}/form/feedback`;
+  }
+
   return (
     <FeedbackClient
       initialFeedbacks={initialFeedbacks}
       paginationLimit={paginationLimit}
+      feedbackFormUrl={feedbackFormUrl}
     />
   );
 }
