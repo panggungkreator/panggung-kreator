@@ -1,32 +1,55 @@
 "use client"
 
+import * as React from "react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-const Toaster = ({ ...props }: ToasterProps) => {
+function subscribeMobile(callback: () => void) {
+  const mql = window.matchMedia("(max-width: 639px)")
+  mql.addEventListener("change", callback)
+  return () => mql.removeEventListener("change", callback)
+}
+
+function getMobileSnapshot() {
+  return window.matchMedia("(max-width: 639px)").matches
+}
+
+function getServerMobileSnapshot() {
+  return false
+}
+
+const Toaster = ({ position, ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  const isMobile = React.useSyncExternalStore(
+    subscribeMobile,
+    getMobileSnapshot,
+    getServerMobileSnapshot
+  )
+
+  const resolvedPosition = position ?? (isMobile ? "bottom-center" : "top-center")
 
   return (
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group !z-[99999]"
-      position="top-center"
+      position={resolvedPosition}
+      mobileOffset={{ bottom: 24, left: 16, right: 16 }}
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon className="size-4 shrink-0" />
         ),
         info: (
-          <InfoIcon className="size-4" />
+          <InfoIcon className="size-4 shrink-0" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4" />
+          <TriangleAlertIcon className="size-4 shrink-0" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <OctagonXIcon className="size-4 shrink-0" />
         ),
         loading: (
-          <Loader2Icon className="size-4 animate-spin" />
+          <Loader2Icon className="size-4 shrink-0 animate-spin" />
         ),
       }}
       style={
@@ -39,11 +62,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "group toast !bg-white dark:!bg-zinc-900 !text-zinc-900 dark:!text-zinc-50 !border-zinc-200 dark:!border-zinc-700 !shadow-2xl rounded-2xl font-sans font-bold text-xs border px-4 py-3.5 flex items-center gap-3",
-          success: "!bg-emerald-50 !text-emerald-900 !border-emerald-300 dark:!bg-[#0b291d] dark:!text-emerald-300 dark:!border-emerald-700/80",
-          error: "!bg-red-50 !text-red-900 !border-red-300 dark:!bg-[#2c0e12] dark:!text-red-300 dark:!border-red-700/80",
-          info: "!bg-sky-50 !text-sky-900 !border-sky-300 dark:!bg-[#0b2236] dark:!text-sky-300 dark:!border-sky-700/80",
-          warning: "!bg-amber-50 !text-amber-900 !border-amber-300 dark:!bg-[#2b1f09] dark:!text-amber-300 dark:!border-amber-700/80",
+          toast:
+            "group toast !bg-zinc-950 !text-white !border-zinc-800 dark:!bg-white dark:!text-zinc-950 dark:!border-zinc-200 !shadow-2xl rounded-2xl font-sans font-bold text-xs border px-4 py-3.5 flex items-center gap-3",
+          success:
+            "!bg-zinc-950 !text-emerald-400 !border-emerald-500/40 dark:!bg-white dark:!text-emerald-700 dark:!border-emerald-300",
+          error:
+            "!bg-zinc-950 !text-rose-400 !border-rose-500/40 dark:!bg-white dark:!text-rose-700 dark:!border-rose-300",
+          info:
+            "!bg-zinc-950 !text-sky-400 !border-sky-500/40 dark:!bg-white dark:!text-sky-700 dark:!border-sky-300",
+          warning:
+            "!bg-zinc-950 !text-amber-300 !border-amber-500/40 dark:!bg-white dark:!text-amber-700 dark:!border-amber-300",
         },
       }}
       {...props}
