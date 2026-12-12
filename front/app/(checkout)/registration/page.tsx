@@ -1,14 +1,18 @@
 import React from "react";
 import { getPackageAction, getPackagesAction } from "@/lib/actions/package-actions";
 import { getCheckoutEnabledSettingAction } from "@/lib/actions/settings-actions";
+import { getCheckoutPricingAction } from "@/lib/actions/checkout-actions";
 import CheckoutClient from "./CheckoutClient";
 import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ packageId?: string }> }) {
-  // Check if checkout feature is enabled via admin settings
+export default async function CheckoutPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ packageId?: string }>;
+}) {
   const isCheckoutEnabled = await getCheckoutEnabledSettingAction();
   if (!isCheckoutEnabled) {
     notFound();
@@ -17,7 +21,6 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   let selectedPackage = null;
   const resolvedParams = await searchParams;
 
-  // 1. If packageId is provided, fetch it
   if (resolvedParams.packageId) {
     const { data, success } = await getPackageAction(resolvedParams.packageId);
     if (success && data) {
@@ -25,20 +28,25 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     }
   }
 
-  // 2. If no valid package found from URL, fallback to default package
   if (!selectedPackage) {
     const { data: packages, success } = await getPackagesAction();
     if (success && packages && packages.length > 0) {
-      // Find the one marked as default, or fallback to the first one
-      selectedPackage = packages.find((p: any) => p.is_default) || packages[0];
+      selectedPackage =
+        packages.find((p: { is_default?: boolean }) => p.is_default) || packages[0];
     }
   }
 
-  // If still no package found, meaning database is completely empty
   if (!selectedPackage) {
-    redirect("/"); // Or show a 404, but redirect to home is safer
+    redirect("/");
   }
 
-  return <CheckoutClient selectedPackage={selectedPackage} />;
-}
+  // Hitung harga paket + biaya layanan QRIS (0,7%) 100% di backend
+  const pricingRes = await getCheckoutPricingAction(selectedPackage.id);
 
+  return (
+    <CheckoutClient
+      selectedPackage={selectedPackage}
+      initialPricing={pricingRes.success ? pricingRes.data : undefined}
+    />
+  );
+}

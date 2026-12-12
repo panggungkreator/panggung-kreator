@@ -1,30 +1,40 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
-  CreditCard,
   TrendingUp,
   Clock,
-  CheckCircle,
-  FileText,
+  CheckCircle2,
   Search,
   ExternalLink,
-  ChevronDown,
-  AlertCircle,
-  RotateCcw,
-  Image as ImageIcon,
+  RefreshCw,
+  Eye,
   Gift,
-  UserCheck,
-  Sparkles,
+  Copy,
+  Check,
+  AlertCircle,
+  XCircle,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { confirmPaymentWithRewardAction } from "@/lib/actions/referral-actions";
+import { toast } from "sonner";
+import { checkMayarStatusAdminAction } from "@/lib/actions/checkout-actions";
+import { Modal, ModalSection } from "@/components/ui/Modal";
 
-interface Transaction {
+export interface PaymentDeliveryInfo {
+  transaction_id: string;
+  status: "processing" | "completed" | "failed" | string;
+  source: "webhook" | "poll" | "admin_check" | string;
+  attempt_count: number;
+  last_error: string | null;
+  completed_at: string | null;
+  updated_at: string | null;
+}
+
+export interface AdminPaymentTransaction {
   id: string;
   member_id: string;
-  package_id: string;
-  voucher_id: string;
+  package_id: string | null;
+  voucher_id: string | null;
   referral_code: string | null;
   referred_by_id: string | null;
   commission_earned: number;
@@ -35,219 +45,97 @@ interface Transaction {
   status: string;
   gross_amount: number;
   discount_amount: number;
+  payment_fee: number;
+  unique_code: number;
   final_amount: number;
   payment_method: string;
+  mayar_invoice_id: string | null;
+  mayar_transaction_id: string | null;
+  payment_link: string | null;
+  last_checked_at: string | null;
   paid_at: string | null;
   expired_at: string | null;
-  metadata: any | null;
+  metadata: Record<string, unknown> | null;
   created_at: string;
   member_name: string;
+  member_stage_name: string | null;
+  member_username: string | null;
   member_email: string;
+  member_whatsapp: string | null;
+  member_payment_status: string;
   member_tier: string;
+  member_registered_at: string;
   package_name: string;
   package_tier: string;
+  delivery: PaymentDeliveryInfo | null;
 }
 
 interface PaymentClientProps {
-  initialTransactions: Transaction[];
+  initialTransactions: AdminPaymentTransaction[];
 }
 
-export default function PaymentClient({
-  initialTransactions,
-}: PaymentClientProps) {
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions);
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+const formatDateTime = (dateStr: string | null | undefined) => {
+  if (!dateStr) return "-";
+  return new Date(dateStr).toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+};
+
+export default function PaymentClient({ initialTransactions }: PaymentClientProps) {
+  const router = useRouter();
+  const transactions = initialTransactions;
   const [activeTab, setActiveTab] = useState<"pending" | "all">("pending");
   const [search, setSearch] = useState("");
-  const [selectedProofUrl, setSelectedProofUrl] = useState<string | null>(null);
-  const [isSubmittingId, setIsSubmittingId] = useState<string | null>(null);
+  const [checkingId, setCheckingId] = useState<string | null>(null);
+  const [detailTxId, setDetailTxId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Modal Konfirmasi Pembayaran + Reward Dinamis
-  const [confirmModalTx, setConfirmModalTx] = useState<Transaction | null>(null);
-  const [rewardInput, setRewardInput] = useState<string>("0");
-  const [adminNotes, setAdminNotes] = useState<string>("");
-  const [isLoadingRewardDefault, setIsLoadingRewardDefault] = useState<boolean>(false);
+  const detailTx = useMemo(
+    () => (detailTxId ? transactions.find((t) => t.id === detailTxId) ?? null : null),
+    [transactions, detailTxId],
+  );
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  // Re-fetch transactions to refresh state
-  const refreshTransactions = async () => {
+  const handleCopy = async (key: string, value: string) => {
     try {
-      const supabase = createClient();
-      const { data: rawTx } = await supabase
-        .from("transactions")
-        .select(`
-          id,
-          member_id,
-          package_id,
-          voucher_id,
-          referral_code,
-          referred_by_id,
-          affiliate_code_used,
-          commission_earned,
-          referral_credit_used,
-          order_id,
-          status,
-          gross_amount,
-          discount_amount,
-          final_amount,
-          payment_method,
-          paid_at,
-          expired_at,
-          metadata,
-          created_at,
-          members:member_id (
-            full_name,
-            email,
-            membership_tier
-          ),
-          referrer:referred_by_id (
-            id,
-            full_name,
-            stage_name,
-            email
-          ),
-          packages (
-            name,
-            tier
-          )
-        `)
-        .order("created_at", { ascending: false });
-
-      if (rawTx) {
-        const formatted = rawTx.map((tx: any) => ({
-          id: tx.id,
-          member_id: tx.member_id,
-          package_id: tx.package_id,
-          voucher_id: tx.voucher_id,
-          referral_code: tx.referral_code || tx.affiliate_code_used || null,
-          referred_by_id: tx.referred_by_id || null,
-          commission_earned: tx.commission_earned || 0,
-          referral_credit_used: tx.referral_credit_used || 0,
-          referrer_name: tx.referrer?.stage_name || tx.referrer?.full_name || null,
-          referrer_email: tx.referrer?.email || null,
-          order_id: tx.order_id,
-          status: tx.status,
-          gross_amount: tx.gross_amount || 0,
-          discount_amount: tx.discount_amount || 0,
-          final_amount: tx.final_amount || 0,
-          payment_method: tx.payment_method || "Transfer Bank",
-          paid_at: tx.paid_at,
-          expired_at: tx.expired_at,
-          created_at: tx.created_at,
-          metadata: tx.metadata || null,
-          member_name: tx.members?.full_name || "MEMBER TERHAPUS",
-          member_email: tx.members?.email || "",
-          member_tier: tx.members?.membership_tier || "free",
-          package_name: tx.packages?.name || "TIDAK ADA PAKET",
-          package_tier: tx.packages?.tier || "free",
-        }));
-        setTransactions(formatted);
-      }
-    } catch (err) {
-      console.error("Gagal menyegarkan transaksi:", err);
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      toast.success("Disalin ke clipboard");
+      window.setTimeout(() => setCopiedKey(null), 1500);
+    } catch {
+      toast.error("Gagal menyalin teks");
     }
   };
 
-  // Buka Modal Konfirmasi Pembayaran & Ambil Default Reward
-  const openConfirmModal = async (tx: Transaction) => {
-    setConfirmModalTx(tx);
-    setAdminNotes("");
-    setIsLoadingRewardDefault(true);
-
-    if (tx.referral_code || tx.referred_by_id) {
-      try {
-        const supabase = createClient();
-        let customReward = 0;
-        if (tx.referral_code) {
-          const { data: refCode } = await supabase
-            .from("referral_codes")
-            .select("default_reward")
-            .eq("code", tx.referral_code)
-            .maybeSingle();
-          if (refCode?.default_reward && Number(refCode.default_reward) > 0) {
-            customReward = Number(refCode.default_reward);
-          }
-        }
-
-        if (customReward > 0) {
-          setRewardInput(String(customReward));
-        } else {
-          const { getReferralCommissionSettingsAction } = await import("@/lib/actions/settings-actions");
-          const settings = await getReferralCommissionSettingsAction();
-          if (settings.mode === "percentage") {
-            const pct = parseFloat(settings.percentage) || 30;
-            let pureProductPrice = Number(tx.gross_amount) || 0;
-            if (pureProductPrice <= 0) {
-              const finalAmt = Number(tx.final_amount) || 0;
-              const uniqueCode = finalAmt > 1000 ? finalAmt % 1000 : 0;
-              pureProductPrice = Math.max(0, finalAmt - uniqueCode);
-            }
-            if (pureProductPrice <= 0) pureProductPrice = 49000;
-            setRewardInput(String(Math.round((pureProductPrice * pct) / 100)));
-          } else {
-            setRewardInput(settings.flatAmount || "10000");
-          }
-        }
-      } catch (e) {
-        setRewardInput("15000");
-      }
-    } else {
-      setRewardInput("0");
-    }
-    setIsLoadingRewardDefault(false);
-  };
-
-  // Eksekusi Konfirmasi Pembayaran dengan Reward
-  const handleExecuteConfirmation = async () => {
-    if (!confirmModalTx) return;
-
-    const tx = confirmModalTx;
-    setIsSubmittingId(tx.id);
-
+  const handleCheckMayarStatus = async (tx: AdminPaymentTransaction) => {
+    if (checkingId) return;
+    setCheckingId(tx.id);
     try {
-      const rewardNum = Math.max(0, parseInt(rewardInput.replace(/\D/g, ""), 10) || 0);
-
-      const result = await confirmPaymentWithRewardAction({
-        transactionId: tx.id,
-        rewardAmount: tx.referral_code || tx.referred_by_id ? rewardNum : 0,
-        notes: adminNotes.trim(),
-      });
-
-      if (!result.success) {
-        throw new Error(result.error || "Gagal mengonfirmasi pembayaran.");
+      const res = await checkMayarStatusAdminAction(tx.id);
+      if (res.success) {
+        toast.success(res.message || "Status pembayaran diperbarui.");
+        router.refresh();
+      } else {
+        toast.error(res.error || "Gagal memeriksa status ke Mayar.");
       }
-
-      let successMsg = `Pembayaran ${tx.member_name} (${formatCurrency(tx.final_amount)}) berhasil dikonfirmasi lunas!`;
-      if (result.rewardRecorded && result.rewardAmount) {
-        successMsg += `\nKomisi sebesar ${formatCurrency(result.rewardAmount)} berhasil diberikan ke ${result.referrerName || "pemilik kode referral"} dan email notifikasi telah dikirim.`;
-      }
-
-      alert(successMsg);
-      setConfirmModalTx(null);
-      await refreshTransactions();
-    } catch (err: any) {
-      console.error(err);
-      alert("Gagal melakukan konfirmasi: " + err.message);
+    } catch {
+      toast.error("Terjadi kesalahan koneksi saat memeriksa status Mayar.");
     } finally {
-      setIsSubmittingId(null);
+      setCheckingId(null);
     }
   };
 
-  // Header Statistics
   const stats = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -271,25 +159,69 @@ export default function PaymentClient({
     };
   }, [transactions]);
 
-  // Filtered transactions for the current view
   const filteredTransactions = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return transactions.filter((tx) => {
       const matchesTab = activeTab === "pending" ? tx.status === "pending" : true;
-      const matchesSearch =
-        tx.order_id.toLowerCase().includes(search.toLowerCase()) ||
-        tx.member_name.toLowerCase().includes(search.toLowerCase()) ||
-        tx.member_email.toLowerCase().includes(search.toLowerCase()) ||
-        tx.package_name.toLowerCase().includes(search.toLowerCase()) ||
-        (tx.referral_code && tx.referral_code.toLowerCase().includes(search.toLowerCase())) ||
-        (tx.referrer_name && tx.referrer_name.toLowerCase().includes(search.toLowerCase()));
-
-      return matchesTab && matchesSearch;
+      if (!matchesTab) return false;
+      if (!q) return true;
+      return (
+        tx.order_id.toLowerCase().includes(q) ||
+        tx.member_name.toLowerCase().includes(q) ||
+        tx.member_email.toLowerCase().includes(q) ||
+        tx.package_name.toLowerCase().includes(q) ||
+        (tx.mayar_invoice_id && tx.mayar_invoice_id.toLowerCase().includes(q)) ||
+        (tx.mayar_transaction_id && tx.mayar_transaction_id.toLowerCase().includes(q)) ||
+        (tx.referral_code && tx.referral_code.toLowerCase().includes(q)) ||
+        (tx.referrer_name && tx.referrer_name.toLowerCase().includes(q))
+      );
     });
   }, [transactions, activeTab, search]);
 
-  const pendingTransactions = useMemo(() => {
-    return filteredTransactions.filter((t) => t.status === "pending");
-  }, [filteredTransactions]);
+  const renderStatusBadge = (status: string) => {
+    if (status === "paid") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+          <CheckCircle2 className="w-3 h-3" /> Lunas
+        </span>
+      );
+    }
+    if (status === "expired") {
+      return (
+        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700">
+          <XCircle className="w-3 h-3" /> Kedaluwarsa
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+        <Clock className="w-3 h-3" /> Pending
+      </span>
+    );
+  };
+
+  const renderDeliveryBadge = (delivery: PaymentDeliveryInfo | null) => {
+    if (!delivery) return null;
+    if (delivery.status === "completed") {
+      return (
+        <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+          Delivery: OK ({delivery.source})
+        </span>
+      );
+    }
+    if (delivery.status === "failed") {
+      return (
+        <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20">
+          Delivery: Failed ({delivery.attempt_count}x)
+        </span>
+      );
+    }
+    return (
+      <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20">
+        Delivery: Processing
+      </span>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -297,22 +229,33 @@ export default function PaymentClient({
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-4 border-b border-border-default">
         <div>
           <span className="text-[9px] uppercase tracking-[0.25em] font-bold text-text-muted">
-            [ AKADEMI ]
+            [ AKADEMI · MAYAR QRIS ]
           </span>
           <h1 className="text-2xl font-bold tracking-tight text-text-primary mt-1">
-            Monitor Pembayaran & Referral Reward
+            Monitor Pembayaran & Proses Pendaftaran
           </h1>
+          <p className="text-xs text-text-secondary mt-1">
+            Pelunasan berjalan otomatis via polling & webhook Mayar. Gunakan Detail Proses atau Cek Status Mayar untuk melacak invoice.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            router.refresh();
+            toast.success("Data pembayaran diperbarui");
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-bg-well border border-border-default hover:border-text-primary text-xs font-bold text-text-primary transition-colors cursor-pointer self-start xl:self-auto"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Segarkan Data
+        </button>
       </div>
 
       {/* Summary Header Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Card 1: Masuk Hari Ini */}
         <div className="bg-bg-card border border-border-default rounded-2xl p-5 flex flex-col justify-between min-h-[120px]">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-text-secondary">
-              Total Masuk Hari Ini
-            </span>
+            <span className="text-xs font-semibold text-text-secondary">Total Masuk Hari Ini</span>
             <div className="p-1.5 rounded-lg bg-bg-well text-text-secondary">
               <TrendingUp className="w-4 h-4" />
             </div>
@@ -322,15 +265,12 @@ export default function PaymentClient({
               {formatCurrency(stats.todayRevenue)}
             </span>
           </div>
-          <p className="text-[10px] text-text-secondary">Akumulasi pembayaran terverifikasi hari ini</p>
+          <p className="text-[10px] text-text-secondary">Akumulasi pembayaran lunas hari ini</p>
         </div>
 
-        {/* Card 2: Masuk Bulan Ini */}
         <div className="bg-bg-card border border-border-default rounded-2xl p-5 flex flex-col justify-between min-h-[120px]">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-text-secondary">
-              Total Masuk Bulan Ini
-            </span>
+            <span className="text-xs font-semibold text-text-secondary">Total Masuk Bulan Ini</span>
             <div className="p-1.5 rounded-lg bg-bg-well text-text-secondary">
               <TrendingUp className="w-4 h-4" />
             </div>
@@ -340,15 +280,12 @@ export default function PaymentClient({
               {formatCurrency(stats.monthRevenue)}
             </span>
           </div>
-          <p className="text-[10px] text-text-secondary">Akumulasi pembayaran terverifikasi bulan ini</p>
+          <p className="text-[10px] text-text-secondary">Akumulasi pembayaran lunas bulan ini</p>
         </div>
 
-        {/* Card 3: Pending Approval */}
         <div className="bg-bg-card border border-border-default rounded-2xl p-5 flex flex-col justify-between min-h-[120px]">
           <div className="flex justify-between items-start">
-            <span className="text-xs font-semibold text-text-secondary">
-              Menunggu Konfirmasi
-            </span>
+            <span className="text-xs font-semibold text-text-secondary">Menunggu Pembayaran</span>
             <div className="p-1.5 rounded-lg bg-bg-well text-text-secondary">
               <Clock className="w-4 h-4" />
             </div>
@@ -358,15 +295,15 @@ export default function PaymentClient({
               {stats.pendingCount.toLocaleString("id-ID")}
             </span>
           </div>
-          <p className="text-[10px] text-text-secondary">Transaksi butuh validasi manual admin</p>
+          <p className="text-[10px] text-text-secondary">Transaksi QRIS belum terbayar</p>
         </div>
       </div>
 
       {/* Tabs & Search Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-1 border-b border-border-default">
-        {/* Navigation Tabs */}
         <div className="flex gap-4">
           <button
+            type="button"
             onClick={() => setActiveTab("pending")}
             className={`pb-2.5 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer ${
               activeTab === "pending"
@@ -377,6 +314,7 @@ export default function PaymentClient({
             Pending ({stats.pendingCount})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("all")}
             className={`pb-2.5 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer ${
               activeTab === "all"
@@ -388,8 +326,7 @@ export default function PaymentClient({
           </button>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative w-full sm:w-[280px]">
+        <div className="relative w-full sm:w-[320px]">
           <span className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-text-muted">
             <Search className="w-4 h-4" />
           </span>
@@ -397,362 +334,352 @@ export default function PaymentClient({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari order, member, atau referral..."
+            placeholder="Cari order, invoice Mayar, member, referral..."
             className="bg-bg-well border border-border-default rounded-full py-2 pl-9 pr-4 text-xs w-full text-text-primary focus:outline-none focus:border-text-primary transition-colors"
           />
         </div>
       </div>
 
-      {/* Main Grid View */}
-      {activeTab === "pending" ? (
-        pendingTransactions.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {pendingTransactions.map((tx) => {
-              const receiptUrl = tx.metadata?.receipt_url || tx.metadata?.proof_url || null;
-
-              return (
-                <div
-                  key={tx.id}
-                  className="bg-bg-card border border-border-default rounded-2xl p-5 flex flex-col justify-between min-h-[250px] hover:border-text-primary/30 transition-colors shadow-xs"
-                >
-                  <div className="space-y-3.5">
-                    {/* Card Header */}
-                    <div className="flex justify-between items-start">
-                      <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider font-mono">
-                        {tx.order_id}
-                      </span>
-                      <span className="text-[9px] font-bold text-[#5B67D8] bg-[#EEF0FF] dark:bg-[#5B67D8]/20 px-2 py-0.5 rounded-full">
-                        Pending
-                      </span>
-                    </div>
-
-                    {/* Member & Package Details */}
-                    <div>
-                      <h3 className="text-sm font-extrabold text-text-primary leading-tight">
-                        {tx.member_name}
-                      </h3>
-                      <p className="text-[10px] text-text-secondary mt-0.5">{tx.member_email}</p>
-                      <div className="mt-2.5 py-2 px-3 bg-bg-well border border-border-default rounded-xl flex items-center justify-between text-xs">
-                        <span className="font-semibold text-text-secondary">{tx.package_name}</span>
-                        <span className="font-black text-text-primary">{formatCurrency(tx.final_amount)}</span>
-                      </div>
-                    </div>
-
-                    {/* Referral Attribution Info */}
-                    {tx.referral_code && (
-                      <div className="p-2.5 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/40 rounded-xl space-y-1">
-                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-700 dark:text-blue-400">
-                          <Gift size={12} />
-                          <span>REFERRAL: {tx.referral_code}</span>
-                        </div>
-                        <p className="text-[10px] text-zinc-600 dark:text-zinc-400">
-                          Pemilik: <strong className="text-zinc-900 dark:text-zinc-200">{tx.referrer_name || "Admin/Member"}</strong>
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Transaction metadata */}
-                    <div className="text-[10px] text-text-secondary space-y-1">
-                      <p>• Metode: <span className="font-semibold text-text-primary uppercase">{tx.payment_method}</span></p>
-                      <p>• Tanggal: <span className="font-semibold text-text-primary">{formatDate(tx.created_at)}</span></p>
-                    </div>
-                  </div>
-
-                  {/* Actions area inside card */}
-                  <div className="border-t border-border-default/50 pt-4 mt-4 flex gap-2">
-                    {receiptUrl && (
-                      <button
-                        onClick={() => setSelectedProofUrl(receiptUrl)}
-                        className="flex-1 border border-border-default hover:bg-bg-well rounded-full py-2 text-[10px] font-bold uppercase tracking-wider text-text-primary flex items-center justify-center gap-1 cursor-pointer transition-colors"
-                      >
-                        <ImageIcon size={12} />
-                        Bukti Bayar
-                      </button>
-                    )}
-                    <button
-                      onClick={() => openConfirmModal(tx)}
-                      disabled={isSubmittingId === tx.id}
-                      className="flex-1 bg-text-primary text-bg-card border border-text-primary hover:opacity-90 rounded-full py-2 text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition-opacity disabled:opacity-50"
-                    >
-                      <CheckCircle size={12} />
-                      Konfirmasi Lunas
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="bg-bg-card border border-border-default rounded-2xl p-10 text-center">
-            <CheckCircle className="w-10 h-10 text-text-muted mx-auto mb-3" />
-            <p className="text-xs font-bold text-text-muted uppercase tracking-wider">
-              Tidak ada pembayaran pending yang perlu konfirmasi
-            </p>
-          </div>
-        )
+      {/* Transaction List */}
+      {filteredTransactions.length === 0 ? (
+        <div className="bg-bg-card border border-border-default rounded-2xl p-10 text-center text-xs text-text-secondary">
+          Tidak ada data transaksi yang cocok dengan filter saat ini.
+        </div>
       ) : (
-        /* All Transactions Grid-Style Table */
-        <div className="bg-bg-card border border-border-default rounded-2xl p-5 shadow-xs">
-          <div className="flex justify-between items-center mb-4 pb-2 border-b border-border-default/45">
-            <span className="text-xs font-bold text-text-primary">
-              RIWAYAT KESELURUHAN TRANSAKSI ({filteredTransactions.length})
-            </span>
-          </div>
-
-          {filteredTransactions.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="text-zinc-650 dark:text-zinc-400 font-semibold">
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Order ID</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Nama Member</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Paket Akademi</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Final Amount</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Referral & Komisi</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Metode Bayar</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Tanggal</th>
-                    <th className="py-4 px-6 border-b border-r border-border-default/70 bg-bg-well/50">Bukti</th>
-                    <th className="py-4 px-6 border-b border-border-default/70 bg-bg-well/50">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredTransactions.map((tx, index) => {
-                    const isLastRow = index === filteredTransactions.length - 1;
-                    const cellBorderClass = `${isLastRow ? "" : "border-b"} border-r border-border-default/30 last:border-r-0 py-4 px-6`;
-                    const receiptUrl = tx.metadata?.receipt_url || tx.metadata?.proof_url || null;
-
-                    return (
-                      <tr key={tx.id} className="hover:bg-bg-well/30 transition-colors group">
-                        <td className={`${cellBorderClass} font-bold text-text-primary font-mono text-[11px]`}>
-                          {tx.order_id}
-                        </td>
-                        <td className={cellBorderClass}>
-                          <span className="font-semibold text-text-primary block">{tx.member_name}</span>
-                          <span className="block text-[10px] text-text-secondary mt-0.5">
-                            {tx.member_email}
-                          </span>
-                        </td>
-                        <td className={`${cellBorderClass} font-semibold text-text-primary`}>
-                          {tx.package_name}
-                        </td>
-                        <td className={`${cellBorderClass} font-bold text-text-primary`}>
-                          {formatCurrency(tx.final_amount)}
-                        </td>
-                        <td className={cellBorderClass}>
-                          {tx.referral_code ? (
-                            <div className="space-y-0.5">
-                              <span className="inline-flex items-center gap-1 font-mono font-bold text-[10px] bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full border border-blue-200/50">
-                                <Gift size={10} />
-                                {tx.referral_code}
-                              </span>
-                              <span className="block text-[10px] text-zinc-500">
-                                {tx.referrer_name || "Pemilik"}
-                              </span>
-                              {tx.commission_earned > 0 && (
-                                <span className="block text-[10px] text-emerald-600 font-bold">
-                                  Komisi: +{formatCurrency(tx.commission_earned)}
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-text-muted text-[11px]">-</span>
-                          )}
-                        </td>
-                        <td className={`${cellBorderClass} text-text-secondary font-medium uppercase`}>
-                          {tx.payment_method}
-                        </td>
-                        <td className={`${cellBorderClass} text-text-secondary`}>
-                          {formatDate(tx.created_at)}
-                        </td>
-                        <td className={cellBorderClass}>
-                          {receiptUrl ? (
-                            <button
-                              onClick={() => setSelectedProofUrl(receiptUrl)}
-                              className="text-[#0369a1] hover:underline flex items-center gap-1 cursor-pointer font-bold"
-                            >
-                              <ImageIcon size={13} />
-                              <span>Lihat</span>
-                            </button>
-                          ) : (
-                            <span className="text-text-muted">-</span>
-                          )}
-                        </td>
-                        <td className={cellBorderClass}>
-                          <span
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full inline-block ${
-                              tx.status === "paid"
-                                ? "bg-[#EDFFF4] text-[#22C55E]"
-                                : tx.status === "pending"
-                                ? "bg-[#EEF0FF] text-[#5B67D8]"
-                                : "bg-[#FFF4EE] text-[#F97316]"
-                            }`}
-                          >
-                            {tx.status === "paid" ? "Complete" : tx.status === "pending" ? "In Progress" : tx.status}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="py-12 text-center">
-              <AlertCircle className="w-8 h-8 text-text-muted mx-auto mb-2.5" />
-              <p className="text-xs font-bold text-text-muted uppercase tracking-wider">
-                Tidak ada data transaksi yang ditemukan
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Modal Dialog: Konfirmasi Pembayaran & Pengaturan Reward Dinamis */}
-      {confirmModalTx && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-bg-card border border-border-default rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex justify-between items-center pb-3 border-b border-border-default">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-5 h-5 text-emerald-500" />
-                <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider">
-                  Konfirmasi Pembayaran Lunas
-                </h3>
-              </div>
-              <button
-                onClick={() => setConfirmModalTx(null)}
-                className="text-text-secondary hover:text-text-primary font-bold text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Rincian Member & Transaksi */}
-            <div className="bg-bg-well border border-border-default rounded-xl p-4 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-text-secondary">Nama Member:</span>
-                <strong className="text-text-primary font-semibold">{confirmModalTx.member_name}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-text-secondary">Paket Akademi:</span>
-                <span className="text-text-primary">{confirmModalTx.package_name}</span>
-              </div>
-              <div className="flex justify-between border-t border-border-default/40 pt-2 font-bold">
-                <span className="text-text-primary">Total Bayar:</span>
-                <span className="text-[#bc151b]">{formatCurrency(confirmModalTx.final_amount)}</span>
-              </div>
-            </div>
-
-            {/* Rincian & Input Reward Dinamis jika ada referral */}
-            {confirmModalTx.referral_code ? (
-              <div className="p-4 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-400">
-                  <Gift className="w-4 h-4" />
-                  <span>Referral Terdeteksi</span>
-                </div>
-                <div className="text-xs space-y-1 text-zinc-700 dark:text-zinc-300">
-                  <p>• Kode: <strong className="font-mono">{confirmModalTx.referral_code}</strong></p>
-                  <p>• Pemilik: <strong>{confirmModalTx.referrer_name || "Pemilik Kode"}</strong></p>
-                </div>
-
-                <div className="pt-2 border-t border-blue-200/60 dark:border-blue-800/40">
-                  <label className="block text-xs font-bold text-zinc-800 dark:text-zinc-200 mb-1.5">
-                    Nominal Reward Komisi (Rp):
-                  </label>
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-3 flex items-center text-xs font-bold text-zinc-400">
-                      Rp
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredTransactions.map((tx) => (
+            <div
+              key={tx.id}
+              className="bg-bg-card border border-border-default rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-text-primary/30 transition-colors shadow-xs"
+            >
+              <div className="space-y-3">
+                {/* Header */}
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider font-mono block truncate">
+                      {tx.order_id}
                     </span>
-                    <input
-                      type="number"
-                      value={rewardInput}
-                      onChange={(e) => setRewardInput(e.target.value)}
-                      placeholder="Contoh: 10000"
-                      className="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg py-2 pl-9 pr-3 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-[#bc151b]"
-                    />
+                    <span className="text-[10px] text-text-muted font-mono">
+                      Daftar: {formatDateTime(tx.created_at)}
+                    </span>
                   </div>
-                  <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">
-                    * Nominal ini akan langsung ditambahkan ke saldo komisi <strong>{confirmModalTx.referrer_name || "pemilik kode"}</strong> dan sistem akan mengirimkan email notifikasi otomatis.
-                  </p>
+                  {renderStatusBadge(tx.status)}
+                </div>
+
+                {/* Member & Package */}
+                <div>
+                  <h3 className="text-sm font-extrabold text-text-primary leading-tight truncate">
+                    {tx.member_name}
+                  </h3>
+                  <p className="text-[11px] text-text-secondary mt-0.5 truncate">{tx.member_email}</p>
+                  <div className="mt-2.5 py-2 px-3 bg-bg-well border border-border-default rounded-xl flex items-center justify-between text-xs">
+                    <span className="font-semibold text-text-secondary truncate pr-2">{tx.package_name}</span>
+                    <span className="font-black text-text-primary font-mono shrink-0">
+                      {formatCurrency(tx.final_amount)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Method + Delivery + Invoice Badges */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[9px] font-mono font-bold uppercase px-2 py-0.5 rounded-md bg-bg-well text-text-secondary border border-border-default">
+                    {tx.payment_method}
+                  </span>
+                  {tx.payment_fee > 0 && (
+                    <span className="text-[9px] font-mono px-2 py-0.5 rounded-md bg-bg-well text-text-muted border border-border-default">
+                      Fee QRIS: {formatCurrency(tx.payment_fee)}
+                    </span>
+                  )}
+                  {tx.unique_code > 0 && (
+                    <span className="text-[9px] font-mono px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-text-muted">
+                      Kode Unik (Lama): {tx.unique_code}
+                    </span>
+                  )}
+                  {renderDeliveryBadge(tx.delivery)}
+                </div>
+
+                {/* Referral Info */}
+                {tx.referral_code && (
+                  <div className="p-2.5 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/40 rounded-xl flex items-center justify-between text-[10px]">
+                    <span className="inline-flex items-center gap-1 font-bold text-blue-700 dark:text-blue-400">
+                      <Gift size={12} /> {tx.referral_code}
+                    </span>
+                    <span className="text-zinc-600 dark:text-zinc-400 truncate max-w-[140px]">
+                      {tx.referrer_name || "Referral"}
+                    </span>
+                  </div>
+                )}
+
+                {/* Quick timestamps */}
+                <div className="text-[10px] font-mono text-text-muted space-y-0.5 pt-1 border-t border-border-default/60">
+                  {tx.expired_at && (
+                    <div className="flex justify-between">
+                      <span>Expired QR:</span>
+                      <span>{formatDateTime(tx.expired_at)}</span>
+                    </div>
+                  )}
+                  {tx.paid_at && (
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                      <span>Lunas:</span>
+                      <span>{formatDateTime(tx.paid_at)}</span>
+                    </div>
+                  )}
+                  {tx.last_checked_at && (
+                    <div className="flex justify-between">
+                      <span>Cek Mayar:</span>
+                      <span>{formatDateTime(tx.last_checked_at)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
-            ) : (
-              <div className="p-3 bg-zinc-100 dark:bg-zinc-800/50 rounded-xl text-xs text-zinc-500">
-                ℹ️ Transaksi ini tidak menggunakan kode referral.
+
+              {/* Actions (No manual approve button!) */}
+              <div className="flex items-center gap-2 pt-3 border-t border-border-default/60">
+                {tx.status === "pending" && tx.mayar_transaction_id && (
+                  <button
+                    type="button"
+                    onClick={() => handleCheckMayarStatus(tx)}
+                    disabled={checkingId !== null}
+                    className="flex-1 py-2 px-3 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:bg-[#bc151b] dark:hover:bg-[#bc151b] dark:hover:text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${checkingId === tx.id ? "animate-spin" : ""}`} />
+                    {checkingId === tx.id ? "Mengecek..." : "Cek Status Mayar"}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setDetailTxId(tx.id)}
+                  className={`${
+                    tx.status === "pending" && tx.mayar_transaction_id ? "" : "flex-1"
+                  } py-2 px-3 rounded-xl bg-bg-well border border-border-default hover:border-text-primary text-text-primary text-[11px] font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Detail Proses
+                </button>
+
+                {tx.payment_link && (
+                  <a
+                    href={tx.payment_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-2 rounded-xl bg-bg-well border border-border-default hover:border-text-primary text-text-secondary hover:text-text-primary transition-colors"
+                    title="Buka Invoice Mayar"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
-            )}
-
-            {/* Catatan Admin */}
-            <div>
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
-                Catatan Verifikasi (Opsional):
-              </label>
-              <textarea
-                value={adminNotes}
-                onChange={(e) => setAdminNotes(e.target.value)}
-                placeholder="Contoh: Pembayaran valid via transfer BCA"
-                className="w-full bg-bg-well border border-border-default rounded-xl p-2.5 text-xs text-text-primary focus:outline-none focus:border-text-primary resize-none h-16"
-              />
             </div>
-
-            {/* Tombol Aksi */}
-            <div className="flex gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmModalTx(null)}
-                className="flex-1 border border-border-default hover:bg-bg-well rounded-full py-2.5 text-xs font-bold uppercase tracking-wider text-text-secondary transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleExecuteConfirmation}
-                disabled={isSubmittingId === confirmModalTx.id || isLoadingRewardDefault}
-                className="flex-1 bg-text-primary text-bg-card border border-text-primary hover:opacity-90 rounded-full py-2.5 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-opacity disabled:opacity-50"
-              >
-                <CheckCircle size={14} />
-                {isSubmittingId === confirmModalTx.id ? "Memproses..." : "Konfirmasi Lunas"}
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
       )}
 
-      {/* Modal for viewing Bank Transfer Proof */}
-      {selectedProofUrl && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-bg-card border border-border-default rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-xl">
-            <div className="flex justify-between items-center pb-2 border-b border-border-default/45">
-              <span className="text-xs font-bold text-text-primary">BUKTI TRANSFER PEMBAYARAN</span>
+      {/* DETAIL PROSES PENDAFTARAN & PEMBAYARAN MODAL */}
+      <Modal
+        isOpen={!!detailTx}
+        onClose={() => setDetailTxId(null)}
+        maxWidth="max-w-3xl"
+        icon={(detailTx?.member_name || "P")[0].toUpperCase()}
+        title={detailTx?.member_name || "Detail Pembayaran"}
+        subtitle={detailTx ? `${detailTx.order_id} · ${detailTx.member_email}` : ""}
+        footer={
+          <div className="flex flex-wrap gap-3 w-full">
+            <button
+              type="button"
+              onClick={() => setDetailTxId(null)}
+              className="flex-1 px-5 py-2.5 text-xs font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full transition-all cursor-pointer"
+            >
+              Tutup
+            </button>
+            {detailTx?.status === "pending" && detailTx.mayar_transaction_id && (
               <button
-                onClick={() => setSelectedProofUrl(null)}
-                className="text-text-secondary hover:text-text-primary font-bold text-sm cursor-pointer"
+                type="button"
+                onClick={() => handleCheckMayarStatus(detailTx)}
+                disabled={checkingId !== null}
+                className="flex-1 px-5 py-2.5 text-xs font-bold text-white bg-zinc-900 hover:bg-[#bc151b] dark:bg-white dark:text-zinc-900 dark:hover:bg-[#bc151b] dark:hover:text-white rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2"
               >
-                ✕ Close
+                <RefreshCw className={`w-3.5 h-3.5 ${checkingId === detailTx.id ? "animate-spin" : ""}`} />
+                {checkingId === detailTx.id ? "Mengecek ke Mayar..." : "Cek Status Mayar"}
               </button>
-            </div>
-
-            <div className="bg-bg-well border border-border-default rounded-xl overflow-hidden flex items-center justify-center p-2 min-h-[300px] max-h-[500px]">
-              <img
-                src={selectedProofUrl}
-                alt="Bukti Transfer"
-                className="max-w-full max-h-[480px] object-contain rounded-lg"
-              />
-            </div>
-
-            <div className="flex justify-end pt-1">
+            )}
+            {detailTx?.payment_link && (
               <a
-                href={selectedProofUrl}
+                href={detailTx.payment_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="border border-border-default hover:bg-bg-well rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider text-text-primary flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="flex-1 px-5 py-2.5 text-xs font-bold text-white bg-[#bc151b] hover:opacity-90 rounded-full transition-all inline-flex items-center justify-center gap-2"
               >
-                <ExternalLink size={12} />
-                Buka di Tab Baru
+                Buka Invoice Mayar
+                <ExternalLink className="w-3.5 h-3.5" />
               </a>
-            </div>
+            )}
           </div>
-        </div>
-      )}
+        }
+      >
+        {detailTx && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+            {/* 1. Timeline Waktu Pendaftaran & Pembayaran */}
+            <ModalSection title="Timeline Proses" titleColor="text-text-primary">
+              <div className="space-y-2.5 font-mono text-[11px]">
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400 font-sans">Akun Terdaftar:</span>
+                  <span className="font-semibold text-right">{formatDateTime(detailTx.member_registered_at)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400 font-sans">Order Dibuat:</span>
+                  <span className="font-semibold text-right">{formatDateTime(detailTx.created_at)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400 font-sans">Batas Expired QRIS:</span>
+                  <span className="font-semibold text-right">{formatDateTime(detailTx.expired_at)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400 font-sans">Terakhir Cek Mayar:</span>
+                  <span className="font-semibold text-right">{formatDateTime(detailTx.last_checked_at)}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400 font-sans">Waktu Lunas:</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400 text-right">
+                    {formatDateTime(detailTx.paid_at)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-400 font-sans">Settlement Selesai:</span>
+                  <span className="font-semibold text-right">
+                    {formatDateTime(detailTx.delivery?.completed_at)}
+                  </span>
+                </div>
+              </div>
+            </ModalSection>
+
+            {/* 2. Status Member & Delivery */}
+            <ModalSection title="Status Member & Delivery" titleColor="text-emerald-700 dark:text-emerald-400">
+              <div className="space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-zinc-400">Status Transaksi:</span>
+                  {renderStatusBadge(detailTx.status)}
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Status Member:</span>
+                  <span className="font-bold uppercase">
+                    {detailTx.member_payment_status} ({detailTx.member_tier})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Username / WA:</span>
+                  <span className="font-mono font-semibold">
+                    @{detailTx.member_username || "-"} · {detailTx.member_whatsapp || "-"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Sumber Pelunasan:</span>
+                  <span className="font-mono font-bold uppercase">
+                    {String(detailTx.metadata?.settled_by || detailTx.delivery?.source || "-")}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Status Delivery (T-34):</span>
+                  <span className="font-mono font-bold uppercase">
+                    {detailTx.delivery
+                      ? `${detailTx.delivery.status} (${detailTx.delivery.attempt_count}x)`
+                      : "Belum ada"}
+                  </span>
+                </div>
+                {detailTx.delivery?.last_error && (
+                  <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-[11px] text-red-700 dark:text-red-300 flex items-start gap-2">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>{detailTx.delivery.last_error}</span>
+                  </div>
+                )}
+              </div>
+            </ModalSection>
+
+            {/* 3. Data Invoice Mayar & Rincian Nominal */}
+            <ModalSection title="Data Invoice Mayar & Rincian Nominal" titleColor="text-[#bc151b]" className="md:col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-zinc-400">Mayar Invoice ID:</span>
+                  {detailTx.mayar_invoice_id ? (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("inv", detailTx.mayar_invoice_id!)}
+                      className="inline-flex items-center gap-1 font-mono font-bold text-text-primary hover:text-[#bc151b] cursor-pointer truncate max-w-[180px]"
+                      title={detailTx.mayar_invoice_id}
+                    >
+                      <span className="truncate">{detailTx.mayar_invoice_id}</span>
+                      {copiedKey === "inv" ? <Check className="w-3 h-3 shrink-0" /> : <Copy className="w-3 h-3 shrink-0" />}
+                    </button>
+                  ) : (
+                    <span className="font-mono">-</span>
+                  )}
+                </div>
+
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-zinc-400">Mayar Transaction ID:</span>
+                  {detailTx.mayar_transaction_id ? (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy("tx", detailTx.mayar_transaction_id!)}
+                      className="inline-flex items-center gap-1 font-mono font-bold text-text-primary hover:text-[#bc151b] cursor-pointer truncate max-w-[180px]"
+                      title={detailTx.mayar_transaction_id}
+                    >
+                      <span className="truncate">{detailTx.mayar_transaction_id}</span>
+                      {copiedKey === "tx" ? <Check className="w-3 h-3 shrink-0" /> : <Copy className="w-3 h-3 shrink-0" />}
+                    </button>
+                  ) : (
+                    <span className="font-mono">-</span>
+                  )}
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Paket:</span>
+                  <span className="font-bold">{detailTx.package_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Metode Bayar:</span>
+                  <span className="font-bold">{detailTx.payment_method}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Harga Paket:</span>
+                  <span className="font-mono">{formatCurrency(detailTx.gross_amount)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Diskon Voucher:</span>
+                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                    - {formatCurrency(detailTx.discount_amount)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Biaya Layanan QRIS (0,7%):</span>
+                  <span className="font-mono">+ {formatCurrency(detailTx.payment_fee)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Referral / Komisi:</span>
+                  <span className="font-mono">
+                    {detailTx.referral_code
+                      ? `${detailTx.referral_code} (${formatCurrency(detailTx.commission_earned)})`
+                      : "-"}
+                  </span>
+                </div>
+                {detailTx.unique_code > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-zinc-400">Kode Unik (Riwayat Lama):</span>
+                    <span className="font-mono">{detailTx.unique_code}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-between items-center pt-3 mt-3 border-t border-border-default">
+                <span className="font-bold text-text-secondary uppercase tracking-wider">Total Pembayaran</span>
+                <span className="font-extrabold text-base font-mono text-[#bc151b]">
+                  {formatCurrency(detailTx.final_amount)}
+                </span>
+              </div>
+            </ModalSection>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

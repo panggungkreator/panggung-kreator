@@ -1,7 +1,8 @@
 import React from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { redirect } from "next/navigation";
-import PaymentClient from "./PaymentClient";
+import PaymentClient, { type AdminPaymentTransaction } from "./PaymentClient";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,6 @@ export default async function PaymentPage() {
     redirect("/login");
   }
 
-  // Verify that the user is an admin
   const { data: member } = await supabase
     .from("members")
     .select("role")
@@ -27,77 +27,186 @@ export default async function PaymentPage() {
     redirect("/myprofile");
   }
 
-  // Fetch transactions (including member details, package details, metadata, and referral attribution)
-  const { data: rawTx } = await supabase
-    .from("transactions")
-    .select(`
-      id,
-      member_id,
-      package_id,
-      voucher_id,
-      referral_code,
-      referred_by_id,
-      affiliate_code_used,
-      commission_earned,
-      referral_credit_used,
-      order_id,
-      status,
-      gross_amount,
-      discount_amount,
-      final_amount,
-      payment_method,
-      paid_at,
-      expired_at,
-      metadata,
-      created_at,
-      members:member_id (
-        full_name,
-        email,
-        membership_tier
-      ),
-      referrer:referred_by_id (
+  const supabaseAdmin = createServiceRoleClient();
+
+  const [{ data: rawTx }, { data: rawDeliveries }] = await Promise.all([
+    supabaseAdmin
+      .from("transactions")
+      .select(`
         id,
-        full_name,
-        stage_name,
-        email
-      ),
-      packages (
-        name,
-        tier
-      )
-    `)
-    .order("created_at", { ascending: false });
+        member_id,
+        package_id,
+        voucher_id,
+        referral_code,
+        referred_by_id,
+        affiliate_code_used,
+        commission_earned,
+        referral_credit_used,
+        order_id,
+        status,
+        gross_amount,
+        discount_amount,
+        payment_fee,
+        unique_code,
+        final_amount,
+        payment_method,
+        mayar_invoice_id,
+        mayar_transaction_id,
+        payment_link,
+        last_checked_at,
+        paid_at,
+        expired_at,
+        metadata,
+        created_at,
+        members:member_id (
+          full_name,
+          stage_name,
+          username,
+          email,
+          whatsapp_number,
+          payment_status,
+          membership_tier,
+          created_at
+        ),
+        referrer:referred_by_id (
+          id,
+          full_name,
+          stage_name,
+          email
+        ),
+        packages (
+          name,
+          tier
+        )
+      `)
+      .order("created_at", { ascending: false }),
+    supabaseAdmin
+      .from("payment_deliveries")
+      .select("transaction_id, order_id, status, source, attempt_count, last_error, completed_at, updated_at"),
+  ]);
 
-  const transactions = rawTx || [];
+  type DeliveryRow = {
+    transaction_id: string;
+    order_id: string | null;
+    status: string;
+    source: string;
+    attempt_count: number | null;
+    last_error: string | null;
+    completed_at: string | null;
+    updated_at: string | null;
+  };
 
-  // Format transactions for strict typing
-  const formattedTransactions = transactions.map((tx: any) => ({
-    id: tx.id,
-    member_id: tx.member_id,
-    package_id: tx.package_id,
-    voucher_id: tx.voucher_id,
-    referral_code: tx.referral_code || tx.affiliate_code_used || null,
-    referred_by_id: tx.referred_by_id || null,
-    commission_earned: tx.commission_earned || 0,
-    referral_credit_used: tx.referral_credit_used || 0,
-    referrer_name: tx.referrer?.stage_name || tx.referrer?.full_name || null,
-    referrer_email: tx.referrer?.email || null,
-    order_id: tx.order_id,
-    status: tx.status,
-    gross_amount: tx.gross_amount || 0,
-    discount_amount: tx.discount_amount || 0,
-    final_amount: tx.final_amount || 0,
-    payment_method: tx.payment_method || "Transfer Bank",
-    paid_at: tx.paid_at,
-    expired_at: tx.expired_at,
-    created_at: tx.created_at,
-    metadata: tx.metadata || null,
-    member_name: tx.members?.full_name || "MEMBER TERHAPUS",
-    member_email: tx.members?.email || "",
-    member_tier: tx.members?.membership_tier || "free",
-    package_name: tx.packages?.name || "TIDAK ADA PAKET",
-    package_tier: tx.packages?.tier || "free",
-  }));
+  type RawTxRow = Record<string, unknown> & {
+    id: string;
+    member_id: string;
+    package_id: string | null;
+    voucher_id: string | null;
+    referral_code: string | null;
+    referred_by_id: string | null;
+    affiliate_code_used: string | null;
+    commission_earned: number | null;
+    referral_credit_used: number | null;
+    order_id: string;
+    status: string;
+    gross_amount: number | null;
+    discount_amount: number | null;
+    payment_fee: number | null;
+    unique_code: number | null;
+    final_amount: number | null;
+    payment_method: string | null;
+    mayar_invoice_id: string | null;
+    mayar_transaction_id: string | null;
+    payment_link: string | null;
+    last_checked_at: string | null;
+    paid_at: string | null;
+    expired_at: string | null;
+    metadata: Record<string, unknown> | null;
+    created_at: string;
+    members?: {
+      full_name?: string | null;
+      stage_name?: string | null;
+      username?: string | null;
+      email?: string | null;
+      whatsapp_number?: string | null;
+      payment_status?: string | null;
+      membership_tier?: string | null;
+      created_at?: string | null;
+    } | null;
+    referrer?: {
+      id?: string;
+      full_name?: string | null;
+      stage_name?: string | null;
+      email?: string | null;
+    } | null;
+    packages?: {
+      name?: string | null;
+      tier?: string | null;
+    } | null;
+  };
+
+  const deliveryByOrderId = new Map<string, DeliveryRow>();
+  const deliveryByMayarTxId = new Map<string, DeliveryRow>();
+  for (const d of (rawDeliveries || []) as DeliveryRow[]) {
+    if (d.order_id) deliveryByOrderId.set(d.order_id, d);
+    if (d.transaction_id) deliveryByMayarTxId.set(d.transaction_id, d);
+  }
+
+  const formattedTransactions: AdminPaymentTransaction[] = ((rawTx || []) as unknown as RawTxRow[]).map((tx) => {
+    const delivery =
+      (tx.mayar_transaction_id ? deliveryByMayarTxId.get(tx.mayar_transaction_id) : null) ||
+      deliveryByOrderId.get(tx.id) ||
+      null;
+
+    return {
+      id: tx.id,
+      member_id: tx.member_id,
+      package_id: tx.package_id,
+      voucher_id: tx.voucher_id,
+      referral_code: tx.referral_code || tx.affiliate_code_used || null,
+      referred_by_id: tx.referred_by_id || null,
+      commission_earned: Number(tx.commission_earned) || 0,
+      referral_credit_used: Number(tx.referral_credit_used) || 0,
+      referrer_name: tx.referrer?.stage_name || tx.referrer?.full_name || null,
+      referrer_email: tx.referrer?.email || null,
+      order_id: tx.order_id,
+      status: tx.status,
+      gross_amount: Number(tx.gross_amount) || 0,
+      discount_amount: Number(tx.discount_amount) || 0,
+      payment_fee: Number(tx.payment_fee) || 0,
+      unique_code: Number(tx.unique_code) || 0,
+      final_amount: Number(tx.final_amount) || 0,
+      payment_method: tx.payment_method || "QRIS (Mayar)",
+      mayar_invoice_id: tx.mayar_invoice_id || null,
+      mayar_transaction_id: tx.mayar_transaction_id || null,
+      payment_link: tx.payment_link || null,
+      last_checked_at: tx.last_checked_at || null,
+      paid_at: tx.paid_at || null,
+      expired_at: tx.expired_at || null,
+      created_at: tx.created_at,
+      metadata: tx.metadata || null,
+      member_name: tx.members?.full_name || "MEMBER TERHAPUS",
+      member_stage_name: tx.members?.stage_name || null,
+      member_username: tx.members?.username || null,
+      member_email: tx.members?.email || "",
+      member_whatsapp: tx.members?.whatsapp_number || null,
+      member_payment_status: tx.members?.payment_status || "pending",
+      member_tier: tx.members?.membership_tier || "new_member",
+      member_registered_at: tx.members?.created_at || tx.created_at,
+      package_name: tx.packages?.name || "TIDAK ADA PAKET",
+      package_tier: tx.packages?.tier || "membership",
+      delivery: delivery
+        ? {
+            transaction_id: delivery.transaction_id,
+            status: delivery.status,
+            source: delivery.source,
+            attempt_count: Number(delivery.attempt_count) || 0,
+            last_error: delivery.last_error || null,
+            completed_at: delivery.completed_at || null,
+            updated_at: delivery.updated_at || null,
+          }
+        : null,
+    };
+  });
 
   return <PaymentClient initialTransactions={formattedTransactions} />;
 }

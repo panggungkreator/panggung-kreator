@@ -2,6 +2,7 @@
 
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import Groq from "groq-sdk";
 import nodemailer from "nodemailer";
 import { createClient } from "@/lib/supabase/server";
@@ -11,6 +12,130 @@ import {
   sendReferralRewardNotificationEmail,
 } from "./referral-actions";
 import { getReferralCommissionSettingsAction } from "./settings-actions";
+import { createQrisInvoice } from "@/lib/mayar/invoice";
+import { MayarError } from "@/lib/mayar/client";
+import { parsePaymentDetail } from "@/lib/mayar/payment-detail";
+import {
+  computeCheckoutPricing,
+  parsePackagePrice,
+  type PricingBreakdown,
+} from "@/lib/payments/pricing";
+import { checkAndSettleMayarOrder } from "@/lib/payments/settle";
+import { checkPermission } from "@/lib/check-permission";
+
+function getActivePaymentProvider(): "mayar" | "manual" {
+  const configured = process.env.PAYMENT_PROVIDER?.trim().toLowerCase();
+  if (configured === "manual") return "manual";
+  if (configured === "mayar") return "mayar";
+  return process.env.MAYAR_API_KEY?.trim() ? "mayar" : "manual";
+}
+
+function isValidOrderId(orderId: unknown): orderId is string {
+  return (
+    typeof orderId === "string" &&
+    orderId.trim().length >= 4 &&
+    orderId.trim().length <= 120
+  );
+}
+
+/**
+ * Menghitung rincian harga checkout 100% di backend (packages.price + voucher + fee QRIS 0,7%)
+ * agar tidak dapat dimanipulasi melalui Inspect Element di browser.
+ */
+export async function getCheckoutPricingAction(
+  packageId?: string,
+  voucherCode?: string,
+): Promise<{
+  success: boolean;
+  data?: PricingBreakdown & {
+    provider: "mayar" | "manual";
+    packageName: string;
+    voucherApplied: boolean;
+    voucherCode: string | null;
+  };
+  error?: string;
+}> {
+  try {
+    const supabaseAdmin = createServiceRoleClient();
+    const provider = getActivePaymentProvider();
+
+    let basePrice = 49000;
+    let packageName = "Paket Advanced";
+
+    if (packageId) {
+      const { data: pkg } = await supabaseAdmin
+        .from("packages")
+        .select("name, price")
+        .eq("id", packageId)
+        .maybeSingle();
+
+      if (pkg) {
+        basePrice = parsePackagePrice(pkg.price, 49000);
+        if (pkg.name) packageName = pkg.name;
+      }
+    }
+
+    let discountType: string | null = null;
+    let discountValue: number | null = null;
+    let cleanVoucherCode: string | null = null;
+
+    if (voucherCode && voucherCode.trim()) {
+      const code = voucherCode.trim().toUpperCase();
+      const { data: voucher } = await supabaseAdmin
+        .from("vouchers")
+        .select("*")
+        .eq("code", code)
+        .maybeSingle();
+
+      if (!voucher) {
+        return {
+          success: false,
+          error: "Kode voucher tidak valid atau tidak ditemukan.",
+        };
+      }
+      if (!voucher.is_active) {
+        return { success: false, error: "Kode voucher sudah tidak aktif." };
+      }
+      if (voucher.max_uses > 0 && voucher.current_uses >= voucher.max_uses) {
+        return {
+          success: false,
+          error: "Batas penggunaan kode voucher ini sudah habis.",
+        };
+      }
+      if (voucher.expires_at && new Date(voucher.expires_at) < new Date()) {
+        return { success: false, error: "Kode voucher sudah kadaluarsa." };
+      }
+
+      discountType = voucher.discount_type;
+      discountValue = Number(voucher.discount_value) || 0;
+      cleanVoucherCode = voucher.code;
+    }
+
+    const breakdown = computeCheckoutPricing({
+      basePrice,
+      discountType,
+      discountValue,
+      includeQrisFee: provider === "mayar",
+    });
+
+    return {
+      success: true,
+      data: {
+        ...breakdown,
+        provider,
+        packageName,
+        voucherApplied: !!cleanVoucherCode,
+        voucherCode: cleanVoucherCode,
+      },
+    };
+  } catch (err) {
+    console.error("[getCheckoutPricingAction] Error:", err);
+    return {
+      success: false,
+      error: "Gagal menghitung rincian pembayaran dari server.",
+    };
+  }
+}
 
 type OnboardingPayload = {
   full_name: string;
@@ -215,25 +340,14 @@ export async function registerMemberAction(payload: CheckoutPayload) {
     const generatedPassword = `Panggung${Math.floor(1000 + Math.random() * 9000)}!`;
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-    const key = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY || "";
-
-    // Extract project ref & role from JWT key for server log diagnosis
-    let keyRefInfo = "INVALID_JWT";
-    try {
-      if (key.includes(".")) {
-        const payloadBase64 = key.split(".")[1];
-        const decoded = JSON.parse(Buffer.from(payloadBase64, "base64").toString("utf-8"));
-        keyRefInfo = `project_ref="${decoded.ref}" role="${decoded.role}"`;
-      }
-    } catch (e) {
-      keyRefInfo = "PARSE_ERROR";
-    }
-
-    console.log(`[REGISTER DEBUG] Target URL: "${url}" | Key Info: ${keyRefInfo}`);
+    const key =
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY ||
+      "";
 
     // Validasi environment variables sebelum memanggil Admin API
     if (!url || !key) {
-      console.error("[registerMemberAction] Missing env vars: NEXT_PUBLIC_SUPABASE_URL atau NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY tidak diset di production!");
+      console.error("[registerMemberAction] Missing Supabase server env vars.");
       return { success: false, error: "Konfigurasi server tidak lengkap. Hubungi Admin." };
     }
 
@@ -292,7 +406,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       Object.getOwnPropertyNames(authError).forEach((k) => {
         errorProps[k] = (authError as any)[k];
       });
-      console.error("[REGISTER AUTH ERROR DETAILS]:", JSON.stringify(errorProps), `KeyRef: ${keyRefInfo}`);
+      console.error("[REGISTER AUTH ERROR DETAILS]:", JSON.stringify(errorProps));
 
       let friendlyError = authError.message;
       const lowerMsg = (authError.message || "").toLowerCase();
@@ -314,49 +428,64 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       return { success: false, error: "Gagal membuat akun autentikasi." };
     }
 
-    // Determine Base Price from Package
+    // Determine Base Price & Package Name from DB (never trust client price)
+    const paymentProvider = getActivePaymentProvider();
     let validBasePrice = 49000;
+    let packageName = "Panggung Kreator Membership";
     if (payload.packageId) {
       const { data: pkg } = await supabaseAdmin
         .from("packages")
-        .select("price")
+        .select("name, price")
         .eq("id", payload.packageId)
         .single();
 
-      if (pkg?.price) {
-        const parsed = parseInt(pkg.price.replace(/\D/g, ""), 10);
-        if (!isNaN(parsed)) {
-          validBasePrice = parsed;
-        }
+      if (pkg) {
+        validBasePrice = parsePackagePrice(pkg.price, 49000);
+        if (pkg.name) packageName = pkg.name;
       }
     }
 
-    // Server-side recalculate finalPrice if voucher is used to prevent tampering
-    let validFinalPrice = validBasePrice;
+    // Server-side recalculate pricing (voucher + 0.7% QRIS fee for Mayar)
+    let voucherDiscountType: string | null = null;
+    let voucherDiscountValue: number | null = null;
+    let voucherId: string | null = null;
+
     if (payload.usedVoucherCode) {
+      const cleanVoucherCode = payload.usedVoucherCode.trim().toUpperCase();
       const { data: voucher } = await supabaseAdmin
         .from("vouchers")
         .select("*")
-        .eq("code", payload.usedVoucherCode)
+        .eq("code", cleanVoucherCode)
         .single();
 
-      if (voucher && voucher.is_active && (voucher.max_uses === 0 || voucher.current_uses < voucher.max_uses)) {
-        if (voucher.discount_type === 'nominal') {
-          validFinalPrice = Math.max(0, validBasePrice - voucher.discount_value);
-        } else if (voucher.discount_type === 'percentage') {
-          validFinalPrice = Math.max(0, validBasePrice - (validBasePrice * voucher.discount_value / 100));
-        }
+      if (
+        voucher &&
+        voucher.is_active &&
+        (voucher.max_uses === 0 || voucher.current_uses < voucher.max_uses) &&
+        (!voucher.expires_at || new Date(voucher.expires_at) >= new Date())
+      ) {
+        voucherId = voucher.id;
+        voucherDiscountType = voucher.discount_type;
+        voucherDiscountValue = Number(voucher.discount_value) || 0;
 
-        // Increment current_uses
         await supabaseAdmin
           .from("vouchers")
           .update({ current_uses: voucher.current_uses + 1 })
           .eq("id", voucher.id);
       } else {
-        // Fallback if voucher is invalid at the last moment
-        return { success: false, error: "Voucher yang Anda gunakan sudah tidak berlaku atau kuota habis." };
+        return {
+          success: false,
+          error: "Voucher yang Anda gunakan sudah tidak berlaku atau kuota habis.",
+        };
       }
     }
+
+    const pricing = computeCheckoutPricing({
+      basePrice: validBasePrice,
+      discountType: voucherDiscountType,
+      discountValue: voucherDiscountValue,
+      includeQrisFee: paymentProvider === "mayar",
+    });
 
     // Handle Referral Code Validation & Attribution
     let referralOwnerId: string | null = null;
@@ -375,14 +504,12 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         if (refCode.max_usage === 0 || refCode.usage_count < refCode.max_usage) {
           referralOwnerId = refCode.owner_member_id;
 
-          // Panggil RPC function use_referral_code
           await supabaseAdmin.rpc("use_referral_code", {
             p_code: cleanReferralCode,
             p_member_id: user.id,
           });
         }
       } else {
-        // Fallback: Jika kode tidak ada di referral_codes, cari di tabel members (affiliate_code / my_referral_code)
         const { data: refMember } = await supabaseAdmin
           .from("members")
           .select("id")
@@ -395,9 +522,17 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       }
     }
 
-    // 3. Generate Unique Code (100 - 999) if price is greater than 0
-    const uniqueCode = validFinalPrice > 0 ? Math.floor(100 + Math.random() * 900) : 0;
-    const finalPriceWithUniqueCode = validFinalPrice > 0 ? validFinalPrice + uniqueCode : 0;
+    // 3. Unique code only applies in legacy manual mode; Mayar uses exact amount + 0.7% QRIS fee
+    const uniqueCode =
+      paymentProvider === "manual" && pricing.subtotal > 0
+        ? Math.floor(100 + Math.random() * 900)
+        : 0;
+    const finalPayableAmount =
+      paymentProvider === "mayar"
+        ? pricing.finalAmount
+        : pricing.subtotal > 0
+          ? pricing.subtotal + uniqueCode
+          : 0;
 
     // Generate order ID
     const orderId = `PK-AKAD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -405,7 +540,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
     const cleanIg = cleanSocialUsername(payload.instagram);
     const cleanTt = cleanSocialUsername(payload.tiktok);
 
-    // 4. Save/Update Member Details in Database (using upsert to support DB triggers and bypass RLS)
+    // 4. Save/Update Member Details in Database
     const { error: dbError } = await supabaseAdmin
       .from("members")
       .upsert({
@@ -421,26 +556,24 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         occupation: payload.profession?.trim() || "Lainnya",
         username: generatedUsername,
         temporary_password: generatedPassword,
-        payment_status: 'pending',
-        membership_tier: 'new_member',
-        role: 'member',
+        payment_status: "pending",
+        membership_tier: "new_member",
+        role: "member",
         used_voucher_code: payload.usedVoucherCode || null,
         package_id: payload.packageId || null,
-        final_price: finalPriceWithUniqueCode,
+        final_price: finalPayableAmount,
         payment_order_id: orderId,
         referred_by: referralOwnerId || null,
         referred_by_member_id: referralOwnerId || null,
       });
 
     if (dbError) {
-      console.error("Database insert error:", dbError);
+      console.error("[registerMemberAction] Database insert error:", dbError);
 
-      // Rollback Auth user creation if DB insert fails to prevent orphaned Auth user
       try {
         await supabaseAdmin.auth.admin.deleteUser(user.id);
-        console.log(`[REGISTER ROLLBACK] Deleted orphaned Auth user ${user.id} due to DB error.`);
       } catch (rollbackErr) {
-        console.error("[REGISTER ROLLBACK ERROR]: Failed to delete Auth user after DB error:", rollbackErr);
+        console.error("[registerMemberAction] Rollback auth error:", rollbackErr);
       }
 
       const dbErrMsg = dbError.message || "";
@@ -457,20 +590,14 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       return { success: false, error: dbError.message };
     }
 
-    // Get voucher ID if applicable
-    let voucherId = null;
-    if (payload.usedVoucherCode) {
-      const { data: voucher } = await supabaseAdmin
-        .from("vouchers")
-        .select("id")
-        .eq("code", payload.usedVoucherCode)
-        .maybeSingle();
-      if (voucher) {
-        voucherId = voucher.id;
-      }
-    }
+    // 5. Save Transaction BEFORE calling Mayar (TR-23)
+    const txPaymentMethod =
+      pricing.subtotal === 0
+        ? "Gratis (Voucher 100%)"
+        : paymentProvider === "mayar"
+          ? "QRIS (Mayar)"
+          : "Transfer Bank";
 
-    // Save Transaction Details to Database
     const { error: txError } = await supabaseAdmin
       .from("transactions")
       .insert({
@@ -481,34 +608,52 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         referred_by_id: referralOwnerId || null,
         affiliate_code_used: cleanReferralCode || null,
         order_id: orderId,
-        status: 'pending',
-        gross_amount: validBasePrice,
-        final_amount: finalPriceWithUniqueCode,
-        discount_amount: validBasePrice - validFinalPrice,
+        status: "pending",
+        gross_amount: pricing.basePrice,
+        discount_amount: pricing.discountAmount,
+        payment_fee: pricing.paymentFee,
+        final_amount: finalPayableAmount,
         unique_code: uniqueCode,
-        payment_method: 'Transfer Bank'
+        payment_method: txPaymentMethod,
       });
 
     if (txError) {
-      console.error("Transaction insert error:", txError);
+      console.error("[registerMemberAction] Transaction insert error:", txError);
       try {
         await supabaseAdmin.auth.admin.deleteUser(user.id);
-        console.log(`[REGISTER ROLLBACK] Deleted orphaned Auth user ${user.id} due to Transaction error.`);
       } catch (rollbackErr) {
-        console.error("[REGISTER ROLLBACK ERROR]: Failed to delete Auth user after TX error:", rollbackErr);
+        console.error("[registerMemberAction] Rollback auth error after tx:", rollbackErr);
       }
       return { success: false, error: txError.message };
     }
 
-    // Note: Do NOT automatically sign in the pending member into the browser session.
-    // The member must login themselves after their payment is confirmed by Admin and credentials are sent to their email.
+    // 6. Create Mayar QRIS invoice (no rollback on failure - TR-25)
+    let invoiceData:
+      | {
+          qrString: string | null;
+          link: string;
+          expiredAt: string;
+          amount: number;
+          paymentFee: number;
+        }
+      | undefined;
+    let invoiceError: string | undefined;
 
-    // Send Registration & Payment Instruction Email via Nodemailer
+    if (paymentProvider === "mayar" && pricing.subtotal > 0) {
+      const invRes = await createMayarInvoiceAction(orderId);
+      if (invRes.success && invRes.data) {
+        invoiceData = invRes.data;
+      } else {
+        invoiceError = invRes.error || "Gagal membuat QRIS pembayaran. Silakan klik Coba Lagi.";
+      }
+    }
+
+    // 7. Send Registration Email (NFR-07: email failure never fails registration)
     if (process.env.SMTP_USER && process.env.SMTP_PASS) {
       try {
         const transporter = nodemailer.createTransport({
           host: process.env.SMTP_HOST || "smtp.gmail.com",
-          port: parseInt(process.env.SMTP_PORT || "465"),
+          port: parseInt(process.env.SMTP_PORT || "465", 10),
           secure: process.env.SMTP_SECURE === "false" ? false : true,
           auth: {
             user: process.env.SMTP_USER,
@@ -516,75 +661,75 @@ export async function registerMemberAction(payload: CheckoutPayload) {
           },
         });
 
-        const waConfirmText = encodeURIComponent(
-          `Halo Admin Panggung Kreator, saya sudah melakukan pembayaran pendaftaran Membership dengan keterangan di bawah ini.\n\nNama: ${payload.fullName}\nKode Unik: ${uniqueCode}`
-        );
+        const appUrl =
+          process.env.NEXT_PUBLIC_SITE_URL ||
+          process.env.NEXT_PUBLIC_APP_URL ||
+          "https://panggungkreator.web.id";
+        const checkoutUrl = `${appUrl.replace(/\/+$/, "")}/registration`;
 
         await transporter.sendMail({
           from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
           to: payload.email.trim(),
-          subject: "Instruksi Pembayaran - Panggung Kreator Akademi",
+          subject: "Selesaikan Pembayaran QRIS - Panggung Kreator Akademi",
           html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
               <div style="background-color: #bc151b; color: white; padding: 25px; text-align: center; border-radius: 8px 8px 0 0;">
                 <h1 style="margin: 0; font-size: 22px;">Pendaftaran Berhasil Diproses! 🎉</h1>
-                <p style="margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;">Satu langkah lagi untuk bergabung di Akademi</p>
+                <p style="margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;">Satu langkah lagi untuk mengaktifkan akun Akademi Anda</p>
               </div>
               <div style="padding: 25px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; background-color: #ffffff;">
                 <p>Halo <strong>${payload.fullName}</strong>,</p>
-                <p>Terima kasih telah mendaftar di <strong>Panggung Kreator Akademi</strong>. Pendaftaran Anda telah kami terima dengan status <strong>Menunggu Pembayaran</strong>.</p>
-                <p style="font-size: 13px; color: #475569;">Informasi akun dan kredensial login (username & password) akan dikirimkan secara otomatis melalui email setelah pembayaran Anda dikonfirmasi oleh Admin.</p>
+                <p>Terima kasih telah mendaftar paket <strong>${packageName}</strong> di <strong>Panggung Kreator Akademi</strong>. Pembayaran diverifikasi secara otomatis — setelah QRIS terbayar, kredensial login akan langsung dikirim ke email ini.</p>
 
-                <!-- INSTRUKSI PEMBAYARAN -->
-                <div style="border: 2px dashed #e2e8f0; padding: 20px; border-radius: 12px; margin: 25px 0; background-color: #fffdf5;">
-                  <h3 style="margin-top: 0; color: #bc151b; font-size: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 8px; text-transform: uppercase; letter-spacing: 1px;">💰 Rincian Transfer Manual (QRIS)</h3>
-                  
-                  <p style="font-size: 13px; margin: 10px 0;">Silakan lakukan transfer dengan nominal presisi berikut:</p>
-                  
-                  <div style="background-color: #fff; border: 1px solid #fef08a; padding: 15px; text-align: center; border-radius: 8px; margin-bottom: 15px;">
-                    <span style="font-size: 12px; color: #713f12; font-weight: bold; display: block; margin-bottom: 5px;">TOTAL PEMBAYARAN</span>
-                    <strong style="font-size: 24px; color: #bc151b; display: block; letter-spacing: 0.5px;">Rp ${finalPriceWithUniqueCode.toLocaleString('id-ID')}</strong>
-                    ${uniqueCode > 0 ? `<span style="font-size: 11px; color: #16a34a; font-weight: bold; display: block; margin-top: 5px;">* Termasuk kode unik: Rp ${uniqueCode} (Wajib sama persis)</span>` : ''}
-                  </div>
-
-                  <h4 style="margin: 15px 0 8px 0; font-size: 13px; color: #334155;">Langkah Pembayaran & Verifikasi:</h4>
-                  <ol style="margin: 0; padding-left: 20px; font-size: 13px; color: #475569; line-height: 1.8;">
-                    <li>Pindai QRIS Panggung Kreator pada layar checkout atau lakukan pembayaran ke QRIS resmi Panggung Kreator.</li>
-                    <li>Transfer sebesar nominal di atas (harus sama persis hingga 3 digit terakhir).</li>
-                    <li>Ambil tangkapan layar (screenshot) bukti pembayaran Anda.</li>
-                    <li>Kirimkan bukti pembayaran ke WhatsApp Admin untuk verifikasi & aktivasi instan.</li>
-                  </ol>
+                <div style="border: 1px solid #e2e8f0; padding: 20px; border-radius: 8px; margin: 20px 0; background-color: #f8fafc;">
+                  <div style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 10px;">Rincian Tagihan (${orderId})</div>
+                  <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
+                    <tr>
+                      <td style="padding: 4px 0; color: #64748b;">Harga Paket</td>
+                      <td style="padding: 4px 0; text-align: right; font-weight: 600;">Rp ${pricing.basePrice.toLocaleString("id-ID")}</td>
+                    </tr>
+                    ${pricing.discountAmount > 0 ? `<tr><td style="padding: 4px 0; color: #16a34a;">Diskon Voucher</td><td style="padding: 4px 0; text-align: right; color: #16a34a; font-weight: 600;">- Rp ${pricing.discountAmount.toLocaleString("id-ID")}</td></tr>` : ""}
+                    ${pricing.paymentFee > 0 ? `<tr><td style="padding: 4px 0; color: #64748b;">Biaya Layanan QRIS (0,7%)</td><td style="padding: 4px 0; text-align: right; font-weight: 600;">Rp ${pricing.paymentFee.toLocaleString("id-ID")}</td></tr>` : ""}
+                    <tr style="border-top: 1px solid #e2e8f0;">
+                      <td style="padding: 10px 0 4px 0; font-weight: bold; font-size: 14px;">Total Bayar</td>
+                      <td style="padding: 10px 0 4px 0; text-align: right; font-weight: bold; font-size: 16px; color: #bc151b;">Rp ${finalPayableAmount.toLocaleString("id-ID")}</td>
+                    </tr>
+                  </table>
                 </div>
 
-                <!-- TOMBOL KONFIRMASI WA -->
-                <div style="margin: 30px 0; text-align: center;">
-                  <a href="https://wa.me/6287823239575?text=${waConfirmText}" style="background-color: #25d366; color: white; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; font-size: 14px;">Kirim Bukti Pembayaran ke WhatsApp</a>
+                <div style="margin: 24px 0; text-align: center;">
+                  <a href="${invoiceData?.link || checkoutUrl}" style="background-color: #18181b; color: white; padding: 13px 26px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 14px;">Buka Halaman Pembayaran QRIS</a>
                 </div>
 
-                <p style="font-size: 13px; color: #64748b; margin-top: 30px; border-top: 1px solid #f1f5f9; padding-top: 15px;">Jika Anda memiliki kendala atau pertanyaan, silakan balas email ini untuk menghubungi tim support kami.</p>
-                
+                <p style="font-size: 13px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 15px;">Jika Anda memiliki kendala atau pertanyaan, silakan balas email ini untuk menghubungi tim support kami.</p>
+
                 <p style="margin-top: 20px; font-size: 13px; color: #334155;">
                   Salam hangat,<br/>
                   <strong>Tim Panggung Kreator</strong>
                 </p>
               </div>
             </div>
-          `
+          `,
         });
       } catch (emailError) {
-        console.error("Gagal mengirim email pendaftaran & instruksi pembayaran:", emailError);
+        console.error("[registerMemberAction] Gagal mengirim email pendaftaran:", emailError);
       }
-    } else {
-      console.warn("SMTP_USER atau SMTP_PASS tidak diatur, email pendaftaran tidak terkirim.");
     }
 
     return {
       success: true,
       userId: user.id,
-      orderId: orderId,
+      orderId,
       username: generatedUsername,
-      finalPrice: finalPriceWithUniqueCode,
-      uniqueCode: uniqueCode
+      basePrice: pricing.basePrice,
+      discountAmount: pricing.discountAmount,
+      subtotal: pricing.subtotal,
+      paymentFee: pricing.paymentFee,
+      finalPrice: finalPayableAmount,
+      uniqueCode,
+      paymentProvider,
+      invoice: invoiceData,
+      invoiceError,
     };
 
   } catch (error: any) {
@@ -896,4 +1041,366 @@ export async function deleteMembersAction(memberIds: string[]) {
     return { success: false, error: error.message || "Terjadi kesalahan saat menghapus data." };
   }
 }
+
+/**
+ * Membuat (atau menggunakan ulang) invoice QRIS Mayar untuk order yang masih pending.
+ * Tidak pernah mengembalikan data pribadi buyer (NFR-03).
+ */
+export async function createMayarInvoiceAction(orderId: string): Promise<{
+  success: boolean;
+  data?: {
+    qrString: string | null;
+    link: string;
+    expiredAt: string;
+    amount: number;
+    paymentFee: number;
+  };
+  error?: string;
+}> {
+  try {
+    if (!isValidOrderId(orderId)) {
+      return { success: false, error: "Order ID tidak valid." };
+    }
+
+    const supabaseAdmin = createServiceRoleClient();
+    const { data: tx, error: txErr } = await supabaseAdmin
+      .from("transactions")
+      .select(`
+        id,
+        order_id,
+        status,
+        final_amount,
+        payment_fee,
+        mayar_invoice_id,
+        mayar_transaction_id,
+        payment_link,
+        payment_detail,
+        expired_at,
+        members:member_id (
+          full_name,
+          email,
+          whatsapp_number
+        ),
+        packages:package_id (
+          name
+        )
+      `)
+      .eq("order_id", orderId.trim())
+      .maybeSingle();
+
+    if (txErr || !tx) {
+      return { success: false, error: "Pesanan tidak ditemukan." };
+    }
+
+    if (tx.status === "paid") {
+      return { success: false, error: "Pesanan ini sudah lunas." };
+    }
+
+    // Jika invoice sebelumnya masih berlaku, pakai ulang data tersimpan
+    if (
+      tx.status === "pending" &&
+      tx.payment_link &&
+      tx.expired_at &&
+      new Date(tx.expired_at).getTime() > Date.now()
+    ) {
+      const parsedDetail = parsePaymentDetail(tx.payment_detail);
+      return {
+        success: true,
+        data: {
+          qrString: parsedDetail?.qrString ?? null,
+          link: tx.payment_link,
+          expiredAt: tx.expired_at,
+          amount: Number(tx.final_amount) || 0,
+          paymentFee: Number(tx.payment_fee) || 0,
+        },
+      };
+    }
+
+    const finalAmount = Number(tx.final_amount) || 0;
+    if (finalAmount <= 0) {
+      return { success: false, error: "Nominal pembayaran harus lebih dari Rp 0." };
+    }
+
+    const member = tx.members as any;
+    const pkg = tx.packages as any;
+    const expiryDate = new Date(Date.now() + 60 * 60 * 1000); // 60 menit (D-2)
+
+    const invoice = await createQrisInvoice({
+      orderId: tx.order_id,
+      name: member?.full_name || "Member Panggung Kreator",
+      email: member?.email || "",
+      mobile: member?.whatsapp_number || "",
+      amount: finalAmount,
+      description: `Pendaftaran ${pkg?.name || "Panggung Kreator Akademi"} (${tx.order_id})`,
+      itemDescription: pkg?.name || "Panggung Kreator Membership",
+      expiredAt: expiryDate,
+    });
+
+    const { error: updateErr } = await supabaseAdmin
+      .from("transactions")
+      .update({
+        status: "pending",
+        mayar_invoice_id: invoice.invoiceId,
+        mayar_transaction_id: invoice.transactionId,
+        payment_link: invoice.link,
+        payment_detail: invoice.paymentDetail,
+        expired_at: invoice.expiredAt,
+        payment_method: "QRIS (Mayar)",
+      })
+      .eq("id", tx.id);
+
+    if (updateErr) {
+      console.error("[createMayarInvoiceAction] Gagal simpan invoice ke DB:", updateErr.message);
+    }
+
+    return {
+      success: true,
+      data: {
+        qrString: invoice.paymentDetail?.qrString ?? null,
+        link: invoice.link,
+        expiredAt: invoice.expiredAt,
+        amount: finalAmount,
+        paymentFee: Number(tx.payment_fee) || 0,
+      },
+    };
+  } catch (err) {
+    if (err instanceof MayarError) {
+      if (err.statusCode === 429 && err.isDuplicateCreate) {
+        return {
+          success: false,
+          error: "Tunggu 1 menit lalu coba lagi.",
+        };
+      }
+      if (err.statusCode === 429) {
+        return {
+          success: false,
+          error: "Sistem pembayaran sedang sibuk. Silakan tunggu sebentar lalu coba lagi.",
+        };
+      }
+      console.error("[createMayarInvoiceAction] MayarError:", err.statusCode, err.message);
+      return {
+        success: false,
+        error: "Gagal membuat QRIS pembayaran di Mayar. Silakan coba lagi.",
+      };
+    }
+
+    console.error("[createMayarInvoiceAction] Unexpected error:", err);
+    return {
+      success: false,
+      error: "Terjadi kendala saat membuat QRIS. Silakan coba lagi.",
+    };
+  }
+}
+
+/**
+ * Mengambil state order checkout dari server (tanpa PII) agar reload halaman aman.
+ */
+export async function getCheckoutOrderStateAction(orderId: string): Promise<{
+  success: boolean;
+  data?: {
+    orderId: string;
+    status: "pending" | "paid" | "expired";
+    basePrice: number;
+    discountAmount: number;
+    paymentFee: number;
+    finalAmount: number;
+    uniqueCode: number;
+    paymentMethod: string;
+    qrString: string | null;
+    link: string | null;
+    expiredAt: string | null;
+    packageName: string;
+  };
+  error?: string;
+}> {
+  try {
+    if (!isValidOrderId(orderId)) {
+      return { success: false, error: "Order ID tidak valid." };
+    }
+
+    const supabaseAdmin = createServiceRoleClient();
+    const { data: tx, error } = await supabaseAdmin
+      .from("transactions")
+      .select(`
+        order_id,
+        status,
+        gross_amount,
+        discount_amount,
+        payment_fee,
+        final_amount,
+        unique_code,
+        payment_method,
+        payment_link,
+        payment_detail,
+        expired_at,
+        packages:package_id ( name )
+      `)
+      .eq("order_id", orderId.trim())
+      .maybeSingle();
+
+    if (error || !tx) {
+      return { success: false, error: "Pesanan tidak ditemukan." };
+    }
+
+    const parsedDetail = parsePaymentDetail(tx.payment_detail);
+    const normalizedStatus: "pending" | "paid" | "expired" =
+      tx.status === "paid"
+        ? "paid"
+        : tx.status === "expired"
+          ? "expired"
+          : "pending";
+
+    return {
+      success: true,
+      data: {
+        orderId: tx.order_id,
+        status: normalizedStatus,
+        basePrice: Number(tx.gross_amount) || 0,
+        discountAmount: Number(tx.discount_amount) || 0,
+        paymentFee: Number(tx.payment_fee) || 0,
+        finalAmount: Number(tx.final_amount) || 0,
+        uniqueCode: Number(tx.unique_code) || 0,
+        paymentMethod: tx.payment_method || "QRIS (Mayar)",
+        qrString: parsedDetail?.qrString ?? null,
+        link: tx.payment_link ?? null,
+        expiredAt: tx.expired_at ?? null,
+        packageName: (tx.packages as any)?.name || "Panggung Kreator Membership",
+      },
+    };
+  } catch (err) {
+    console.error("[getCheckoutOrderStateAction] Error:", err);
+    return { success: false, error: "Gagal memuat status pesanan." };
+  }
+}
+
+/**
+ * Polling status pembayaran dari browser buyer.
+ * Mengembalikan status saja (tanpa PII) dan menghormati TR-24 (jeda 15d di 2 menit pertama, 60d setelahnya).
+ */
+export async function checkPaymentStatusAction(orderId: string): Promise<{
+  success: boolean;
+  status?: "pending" | "paid" | "expired";
+  error?: string;
+}> {
+  try {
+    if (!isValidOrderId(orderId)) {
+      return { success: false, error: "Order ID tidak valid." };
+    }
+
+    const supabaseAdmin = createServiceRoleClient();
+    const { data: tx } = await supabaseAdmin
+      .from("transactions")
+      .select("status, created_at")
+      .eq("order_id", orderId.trim())
+      .maybeSingle();
+
+    if (!tx) {
+      return { success: false, error: "Pesanan tidak ditemukan." };
+    }
+
+    if (tx.status === "paid") {
+      return { success: true, status: "paid" };
+    }
+    if (tx.status === "expired") {
+      return { success: true, status: "expired" };
+    }
+
+    const ageMs = Date.now() - new Date(tx.created_at).getTime();
+    const minGapSeconds = ageMs <= 2 * 60 * 1000 ? 15 : 60;
+
+    const result = await checkAndSettleMayarOrder({
+      orderIdOrTxId: orderId.trim(),
+      source: "poll",
+      minGapSeconds,
+    });
+
+    if (result.status === "not_found") {
+      return { success: false, error: "Pesanan tidak ditemukan." };
+    }
+
+    return {
+      success: true,
+      status: result.status,
+    };
+  } catch (err) {
+    console.error("[checkPaymentStatusAction] Error:", err);
+    return { success: false, error: "Gagal memeriksa status pembayaran." };
+  }
+}
+
+/**
+ * Admin Action untuk tombol "Cek Status Mayar" di /admin/payment.
+ * Memverifikasi status ke API Mayar (TR-21) lalu settle otomatis bila sudah `paid`.
+ */
+export async function checkMayarStatusAdminAction(txId: string): Promise<{
+  success: boolean;
+  status?: "pending" | "paid" | "expired";
+  settled?: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    const allowed = await checkPermission("payment", "edit", "button");
+    if (!allowed) {
+      return {
+        success: false,
+        error: "Anda tidak memiliki izin untuk memeriksa status pembayaran.",
+      };
+    }
+
+    if (!txId || typeof txId !== "string") {
+      return { success: false, error: "ID transaksi tidak valid." };
+    }
+
+    const result = await checkAndSettleMayarOrder({
+      orderIdOrTxId: txId.trim(),
+      source: "admin_check",
+      minGapSeconds: 10,
+    });
+
+    if (result.status === "not_found") {
+      return { success: false, error: "Transaksi tidak ditemukan." };
+    }
+
+    revalidatePath("/admin/payment");
+
+    if (result.rateLimited) {
+      return { success: false, error: result.error };
+    }
+
+    if (result.status === "paid") {
+      return {
+        success: true,
+        status: "paid",
+        settled: result.settled,
+        message: result.settled
+          ? "Pembayaran terverifikasi lunas dari Mayar. Akun member aktif & kredensial dikirim."
+          : "Transaksi sudah berstatus lunas.",
+      };
+    }
+
+    if (result.status === "expired") {
+      return {
+        success: true,
+        status: "expired",
+        message: "Invoice QRIS sudah kedaluwarsa di Mayar.",
+      };
+    }
+
+    return {
+      success: true,
+      status: "pending",
+      message: result.checkedProvider
+        ? "Pembayaran masih berstatus menunggu di Mayar."
+        : "Baru saja dicek beberapa detik lalu, status masih menunggu.",
+    };
+  } catch (err) {
+    console.error("[checkMayarStatusAdminAction] Error:", err);
+    return {
+      success: false,
+      error: "Terjadi kesalahan saat memeriksa status ke Mayar.",
+    };
+  }
+}
+
 
