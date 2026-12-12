@@ -1,6 +1,7 @@
 import "server-only";
 
-export const QRIS_FEE_RATE = 0.007; // 0.7%
+export const QRIS_FEE_FLAT = 1000; // Rp 1.000 flat
+export const QRIS_FEE_RATE = 0;
 
 export interface PricingBreakdown {
   basePrice: number;
@@ -27,7 +28,7 @@ export function parsePackagePrice(rawPrice: unknown, fallback = 49000): number {
 export function calculateQrisFee(subtotal: number): number {
   const cleanSubtotal = Math.max(0, Math.round(subtotal));
   if (cleanSubtotal <= 0) return 0;
-  return Math.ceil(cleanSubtotal * QRIS_FEE_RATE);
+  return QRIS_FEE_FLAT;
 }
 
 export function computeCheckoutPricing({

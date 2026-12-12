@@ -651,7 +651,7 @@ export default function PaymentClient({ initialTransactions }: PaymentClientProp
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-zinc-400">Biaya Layanan QRIS (0,7%):</span>
+                  <span className="text-zinc-400">Biaya Layanan:</span>
                   <span className="font-mono">+ {formatCurrency(detailTx.payment_fee)}</span>
                 </div>
                 <div className="flex justify-between">

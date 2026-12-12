@@ -78,7 +78,7 @@ export default function CheckoutClient({
   const fallbackBase = selectedPackage?.price
     ? Number.parseInt(String(selectedPackage.price).replace(/\D/g, ""), 10) || 49000
     : 49000;
-  const fallbackFee = Math.ceil(fallbackBase * 0.007);
+  const fallbackFee = fallbackBase > 0 ? 1000 : 0;
 
   const [pricing, setPricing] = useState<PricingState>(
     initialPricing ?? {
@@ -87,7 +87,7 @@ export default function CheckoutClient({
       subtotal: fallbackBase,
       paymentFee: fallbackFee,
       finalAmount: fallbackBase + fallbackFee,
-      feeRate: 0.007,
+      feeRate: 0,
       provider: "mayar",
       packageName: selectedPackage?.name || "Paket Advanced",
     },
@@ -582,7 +582,7 @@ export default function CheckoutClient({
 
     if (invoiceError && !activeOrder.qrString && !activeOrder.link) {
       return (
-        <div className="w-full max-w-xs mx-auto border border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/20 p-6 text-center space-y-4 rounded-none">
+        <div className="w-full border border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/20 p-6 text-center space-y-4 rounded-none">
           <AlertTriangle className="w-8 h-8 text-[#bc151b] mx-auto" />
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white">
@@ -604,7 +604,7 @@ export default function CheckoutClient({
     }
 
     return (
-      <div className="w-full max-w-xs mx-auto border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#1a1a1a] p-5 text-center space-y-4 rounded-none">
+      <div className="w-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#1a1a1a] p-5 text-center space-y-4 rounded-none">
         <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2.5 text-[10px] font-mono uppercase tracking-widest">
           <span className="font-bold text-zinc-900 dark:text-white">QRIS Dinamis</span>
           {activeOrder.expiredAt && (
@@ -732,85 +732,47 @@ export default function CheckoutClient({
             </Link>
           </div>
         ) : activeOrder ? (
-          /* TAHAP 3: LAYAR PEMBAYARAN QRIS DINAMIS MAYAR (TANPA KODE UNIK & TANPA KONFIRMASI WA) */
-          <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-stretch w-full max-w-5xl mx-auto">
-            <div className="w-full lg:w-7/12 flex flex-col justify-between space-y-4 lg:border-r lg:border-zinc-200 dark:lg:border-zinc-800 lg:pr-8">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3 border-b border-zinc-200 dark:border-white/10 pb-3">
-                  <div className="w-5 h-5 rounded-none bg-black dark:bg-white text-white dark:text-black flex items-center justify-center text-[10px] font-bold">
-                    ✓
-                  </div>
-                  <div>
-                    <h2 className="font-title font-bold text-xs uppercase tracking-[0.2em] text-zinc-900 dark:text-white">
-                      Menunggu Pembayaran QRIS
-                    </h2>
-                    <p className="text-[10px] text-zinc-400 uppercase tracking-wider font-mono">
-                      Order {activeOrder.orderId} · Verifikasi Otomatis
-                    </p>
-                  </div>
-                </div>
+          /* TAHAP 3: LAYAR PEMBAYARAN QRIS DINAMIS — LANGSUNG QRIS & TOTAL PEMBAYARAN */
+          <div className="w-full max-w-md mx-auto space-y-4">
+            {/* QRIS Langsung di Depan */}
+            {renderQrisPanel()}
 
-                {/* Rincian Tagihan */}
-                <div className="bg-zinc-50 dark:bg-zinc-900/60 rounded-none p-4 border border-zinc-300 dark:border-zinc-700 text-xs">
-                  <div className="flex justify-between items-center mb-2 font-bold text-zinc-900 dark:text-white uppercase tracking-wider">
-                    <span>Panggung Kreator Akademi</span>
-                    <span className="font-mono text-[11px]">({activeOrder.packageName})</span>
-                  </div>
-                  <div className="space-y-1.5 text-zinc-600 dark:text-zinc-400 text-xs font-mono">
-                    <div className="flex justify-between">
-                      <span>Harga Paket</span>
-                      <span>Rp {activeOrder.basePrice.toLocaleString("id-ID")}</span>
-                    </div>
-                    {activeOrder.discountAmount > 0 && (
-                      <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                        <span>Diskon Voucher</span>
-                        <span>- Rp {activeOrder.discountAmount.toLocaleString("id-ID")}</span>
-                      </div>
-                    )}
-                    {activeOrder.paymentFee > 0 && (
-                      <div className="flex justify-between">
-                        <span>Biaya Layanan QRIS (0,7%)</span>
-                        <span>+ Rp {activeOrder.paymentFee.toLocaleString("id-ID")}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="border-t border-zinc-200 dark:border-zinc-800 my-2.5 pt-2.5 flex justify-between items-center font-bold text-zinc-900 dark:text-white text-sm">
-                    <span className="uppercase tracking-wider text-xs">Total Pembayaran</span>
-                    <span className="text-[#bc151b] text-base font-mono">
-                      Rp {activeOrder.finalAmount.toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                </div>
-
-                {/* QRIS Panel (Mobile) */}
-                <div className="lg:hidden mt-2">{renderQrisPanel()}</div>
-
-                {/* Cara Pembayaran */}
-                <div className="text-xs text-zinc-600 dark:text-zinc-400 space-y-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
-                  <div className="flex gap-2">
-                    <span className="font-bold text-zinc-900 dark:text-white font-mono">01.</span>
-                    <span>Buka aplikasi m-banking atau e-wallet (GoPay, OVO, DANA, ShopeePay, BCA, Mandiri, dll).</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="font-bold text-zinc-900 dark:text-white font-mono">02.</span>
-                    <span>Pindai kode QRIS dan konfirmasi pembayaran sebesar <strong className="font-mono text-zinc-900 dark:text-white">Rp {activeOrder.finalAmount.toLocaleString("id-ID")}</strong>.</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="font-bold text-zinc-900 dark:text-white font-mono">03.</span>
-                    <span>Tunggu beberapa detik — status pembayaran akan terverifikasi otomatis dan kredensial login dikirim langsung ke email Anda.</span>
-                  </div>
-                </div>
+            {/* Ringkasan Total Pembayaran Ringkas */}
+            <div className="bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-300 dark:border-zinc-700 p-4 rounded-none text-xs space-y-2">
+              <div className="flex justify-between items-center font-bold text-zinc-900 dark:text-white text-sm">
+                <span className="uppercase tracking-wider text-xs">Total Pembayaran</span>
+                <span className="text-[#bc151b] text-lg font-mono">
+                  Rp {activeOrder.finalAmount.toLocaleString("id-ID")}
+                </span>
               </div>
 
-              <div className="flex mb-2 items-center gap-1.5 justify-center text-[10px] text-zinc-400 uppercase tracking-widest font-mono pt-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Menunggu konfirmasi otomatis dari Mayar Payment</span>
+              <div className="border-t border-zinc-200 dark:border-zinc-800 pt-2 space-y-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                <div className="flex justify-between">
+                  <span>Paket ({activeOrder.packageName})</span>
+                  <span>Rp {activeOrder.basePrice.toLocaleString("id-ID")}</span>
+                </div>
+                {activeOrder.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span>Diskon Voucher</span>
+                    <span>- Rp {activeOrder.discountAmount.toLocaleString("id-ID")}</span>
+                  </div>
+                )}
+                {activeOrder.paymentFee > 0 && (
+                  <div className="flex justify-between">
+                    <span>Biaya Layanan</span>
+                    <span>+ Rp {activeOrder.paymentFee.toLocaleString("id-ID")}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1 text-[10px] text-zinc-400">
+                  <span>Order ID</span>
+                  <span>{activeOrder.orderId}</span>
+                </div>
               </div>
             </div>
 
-            {/* QRIS Panel (Desktop) */}
-            <div className="hidden lg:flex w-full lg:w-5/12 flex-col justify-center items-center space-y-4 lg:pl-8">
-              {renderQrisPanel()}
+            <div className="flex items-center gap-1.5 justify-center text-[10px] text-zinc-400 uppercase tracking-widest font-mono pt-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Menunggu konfirmasi otomatis · Kredensial dikirim ke email</span>
             </div>
           </div>
         ) : (
@@ -956,7 +918,7 @@ export default function CheckoutClient({
                     )}
                     <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400 pb-1">
                       <span className="font-sans uppercase tracking-wider text-[11px]">
-                        Biaya Layanan QRIS (0,7%)
+                        Biaya Layanan
                       </span>
                       <span>+ Rp {pricing.paymentFee.toLocaleString("id-ID")}</span>
                     </div>
