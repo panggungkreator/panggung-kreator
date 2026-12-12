@@ -327,6 +327,105 @@ export async function validateVoucherAction(code: string) {
   }
 }
 
+const REGISTRATION_EXPIRY_MS = 60 * 60 * 1000; // 60 menit
+
+function isTxPastExpiry(
+  tx: { status?: string | null; expired_at?: string | null; created_at?: string | null },
+  nowMs = Date.now(),
+): boolean {
+  if (tx.status === "expired") return true;
+  if (tx.expired_at) {
+    const expMs = new Date(tx.expired_at).getTime();
+    if (!Number.isNaN(expMs) && expMs <= nowMs) return true;
+  }
+  if (tx.created_at) {
+    const createdMs = new Date(tx.created_at).getTime();
+    if (!Number.isNaN(createdMs) && createdMs + REGISTRATION_EXPIRY_MS <= nowMs) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Membersihkan akun member + transaksi yang belum dibayar dan sudah melewati batas 60 menit.
+ * Menolak keras menyentuh admin, member yang sudah paid, atau transaksi yang sudah paid.
+ */
+async function cleanupExpiredUnpaidMemberById(
+  supabaseAdmin: ReturnType<typeof createServiceRoleClient>,
+  memberId: string,
+): Promise<boolean> {
+  const [{ data: memberRow }, { data: memberTxs }] = await Promise.all([
+    supabaseAdmin
+      .from("members")
+      .select("id, role, payment_status")
+      .eq("id", memberId)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("transactions")
+      .select("id, status, expired_at, created_at")
+      .eq("member_id", memberId),
+  ]);
+
+  if (!memberRow) return false;
+  if (memberRow.role === "admin" || memberRow.payment_status === "paid") {
+    return false;
+  }
+
+  const txs = memberTxs || [];
+  if (txs.some((t) => t.status === "paid")) {
+    return false;
+  }
+
+  // Jika masih ada transaksi pending yang belum expired, jangan hapus
+  if (txs.length > 0 && txs.some((t) => !isTxPastExpiry(t))) {
+    return false;
+  }
+
+  // Semua transaksi sudah expired (atau tidak ada transaksi tersisa) -> bersihkan total
+  if (txs.length > 0) {
+    await supabaseAdmin
+      .from("transactions")
+      .delete()
+      .eq("member_id", memberId)
+      .neq("status", "paid");
+  }
+
+  await supabaseAdmin.from("members").delete().eq("id", memberId);
+  await supabaseAdmin.auth.admin.deleteUser(memberId);
+  revalidatePath("/admin/payment");
+  revalidatePath("/admin/members");
+  return true;
+}
+
+async function cleanupExpiredUnpaidOrder(
+  supabaseAdmin: ReturnType<typeof createServiceRoleClient>,
+  orderId: string,
+): Promise<boolean> {
+  const { data: tx } = await supabaseAdmin
+    .from("transactions")
+    .select("id, status, member_id, expired_at, created_at")
+    .eq("order_id", orderId.trim())
+    .maybeSingle();
+
+  if (!tx || tx.status === "paid") return false;
+  if (!isTxPastExpiry(tx)) return false;
+
+  await supabaseAdmin
+    .from("transactions")
+    .delete()
+    .eq("id", tx.id)
+    .neq("status", "paid");
+
+  if (tx.member_id) {
+    await cleanupExpiredUnpaidMemberById(supabaseAdmin, tx.member_id);
+  } else {
+    revalidatePath("/admin/payment");
+  }
+
+  return true;
+}
+
 export async function registerMemberAction(payload: CheckoutPayload) {
   try {
     const supabase = await createClient();
@@ -358,6 +457,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
     const cleanWhatsapp = payload.whatsapp ? payload.whatsapp.trim() : "";
 
     // 1.5 Pre-submission validation: Check existing email or WhatsApp before calling createUser
+    // Jika akun lama belum bayar dan sudah melewati batas waktu 60 menit, bersihkan otomatis agar bisa daftar ulang.
     if (cleanEmail) {
       const { data: existingEmailMember } = await supabaseAdmin
         .from("members")
@@ -366,10 +466,13 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         .maybeSingle();
 
       if (existingEmailMember) {
-        return {
-          success: false,
-          error: "Email ini sudah terdaftar. Silakan gunakan email lain atau hubungi Admin.",
-        };
+        const cleaned = await cleanupExpiredUnpaidMemberById(supabaseAdmin, existingEmailMember.id);
+        if (!cleaned) {
+          return {
+            success: false,
+            error: "Email ini sudah terdaftar. Silakan gunakan email lain atau hubungi Admin.",
+          };
+        }
       }
     }
 
@@ -381,10 +484,13 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         .maybeSingle();
 
       if (existingWaMember) {
-        return {
-          success: false,
-          error: "Nomor WhatsApp ini sudah terdaftar oleh akun lain. Gunakan nomor WhatsApp yang berbeda.",
-        };
+        const cleaned = await cleanupExpiredUnpaidMemberById(supabaseAdmin, existingWaMember.id);
+        if (!cleaned) {
+          return {
+            success: false,
+            error: "Nomor WhatsApp ini sudah terdaftar oleh akun lain. Gunakan nomor WhatsApp yang berbeda.",
+          };
+        }
       }
     }
 
@@ -598,6 +704,8 @@ export async function registerMemberAction(payload: CheckoutPayload) {
           ? "QRIS (Mayar)"
           : "Transfer Bank";
 
+    const initialExpiredAt = new Date(Date.now() + REGISTRATION_EXPIRY_MS).toISOString();
+
     const { error: txError } = await supabaseAdmin
       .from("transactions")
       .insert({
@@ -615,6 +723,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         final_amount: finalPayableAmount,
         unique_code: uniqueCode,
         payment_method: txPaymentMethod,
+        expired_at: initialExpiredAt,
       });
 
     if (txError) {
@@ -648,73 +757,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       }
     }
 
-    // 7. Send Registration Email (NFR-07: email failure never fails registration)
-    if (process.env.SMTP_USER && process.env.SMTP_PASS) {
-      try {
-        const transporter = nodemailer.createTransport({
-          host: process.env.SMTP_HOST || "smtp.gmail.com",
-          port: parseInt(process.env.SMTP_PORT || "465", 10),
-          secure: process.env.SMTP_SECURE === "false" ? false : true,
-          auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
-          },
-        });
-
-        const appUrl =
-          process.env.NEXT_PUBLIC_SITE_URL ||
-          process.env.NEXT_PUBLIC_APP_URL ||
-          "https://panggungkreator.web.id";
-        const checkoutUrl = `${appUrl.replace(/\/+$/, "")}/registration`;
-
-        await transporter.sendMail({
-          from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
-          to: payload.email.trim(),
-          subject: "Selesaikan Pembayaran QRIS - Panggung Kreator Akademi",
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
-              <div style="background-color: #bc151b; color: white; padding: 25px; text-align: center; border-radius: 8px 8px 0 0;">
-                <h1 style="margin: 0; font-size: 22px;">Pendaftaran Berhasil Diproses! 🎉</h1>
-                <p style="margin: 5px 0 0 0; font-size: 14px; opacity: 0.9;">Satu langkah lagi untuk mengaktifkan akun Akademi Anda</p>
-              </div>
-              <div style="padding: 25px; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; background-color: #ffffff;">
-                <p>Halo <strong>${payload.fullName}</strong>,</p>
-                <p>Terima kasih telah mendaftar paket <strong>${packageName}</strong> di <strong>Panggung Kreator Akademi</strong>. Pembayaran diverifikasi secara otomatis — setelah QRIS terbayar, kredensial login akan langsung dikirim ke email ini.</p>
-
-                <div style="border: 1px solid #e2e8f0; padding: 20px; border-radius: 8px; margin: 20px 0; background-color: #f8fafc;">
-                  <div style="font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: bold; margin-bottom: 10px;">Rincian Tagihan (${orderId})</div>
-                  <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
-                    <tr>
-                      <td style="padding: 4px 0; color: #64748b;">Harga Paket</td>
-                      <td style="padding: 4px 0; text-align: right; font-weight: 600;">Rp ${pricing.basePrice.toLocaleString("id-ID")}</td>
-                    </tr>
-                    ${pricing.discountAmount > 0 ? `<tr><td style="padding: 4px 0; color: #16a34a;">Diskon Voucher</td><td style="padding: 4px 0; text-align: right; color: #16a34a; font-weight: 600;">- Rp ${pricing.discountAmount.toLocaleString("id-ID")}</td></tr>` : ""}
-                    ${pricing.paymentFee > 0 ? `<tr><td style="padding: 4px 0; color: #64748b;">Biaya Layanan QRIS (0,7%)</td><td style="padding: 4px 0; text-align: right; font-weight: 600;">Rp ${pricing.paymentFee.toLocaleString("id-ID")}</td></tr>` : ""}
-                    <tr style="border-top: 1px solid #e2e8f0;">
-                      <td style="padding: 10px 0 4px 0; font-weight: bold; font-size: 14px;">Total Bayar</td>
-                      <td style="padding: 10px 0 4px 0; text-align: right; font-weight: bold; font-size: 16px; color: #bc151b;">Rp ${finalPayableAmount.toLocaleString("id-ID")}</td>
-                    </tr>
-                  </table>
-                </div>
-
-                <div style="margin: 24px 0; text-align: center;">
-                  <a href="${invoiceData?.link || checkoutUrl}" style="background-color: #18181b; color: white; padding: 13px 26px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; font-size: 14px;">Buka Halaman Pembayaran QRIS</a>
-                </div>
-
-                <p style="font-size: 13px; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 15px;">Jika Anda memiliki kendala atau pertanyaan, silakan balas email ini untuk menghubungi tim support kami.</p>
-
-                <p style="margin-top: 20px; font-size: 13px; color: #334155;">
-                  Salam hangat,<br/>
-                  <strong>Tim Panggung Kreator</strong>
-                </p>
-              </div>
-            </div>
-          `,
-        });
-      } catch (emailError) {
-        console.error("[registerMemberAction] Gagal mengirim email pendaftaran:", emailError);
-      }
-    }
+    // 7. Email kredensial & konfirmasi hanya dikirim setelah pembayaran berhasil (paid) oleh settlement engine.
 
     return {
       success: true,
@@ -728,6 +771,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       finalPrice: finalPayableAmount,
       uniqueCode,
       paymentProvider,
+      expiredAt: invoiceData?.expiredAt ?? initialExpiredAt,
       invoice: invoiceData,
       invoiceError,
     };
@@ -1233,6 +1277,7 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
         payment_link,
         payment_detail,
         expired_at,
+        created_at,
         packages:package_id ( name )
       `)
       .eq("order_id", orderId.trim())
@@ -1242,6 +1287,14 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
       return { success: false, error: "Pesanan tidak ditemukan." };
     }
 
+    if (tx.status !== "paid" && isTxPastExpiry(tx)) {
+      await cleanupExpiredUnpaidOrder(supabaseAdmin, orderId);
+      return {
+        success: false,
+        error: "Waktu pembayaran 60 menit telah habis. Silakan daftar ulang.",
+      };
+    }
+
     const parsedDetail = parsePaymentDetail(tx.payment_detail);
     const normalizedStatus: "pending" | "paid" | "expired" =
       tx.status === "paid"
@@ -1249,6 +1302,10 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
         : tx.status === "expired"
           ? "expired"
           : "pending";
+
+    const fallbackExpiry = tx.created_at
+      ? new Date(new Date(tx.created_at).getTime() + REGISTRATION_EXPIRY_MS).toISOString()
+      : null;
 
     return {
       success: true,
@@ -1263,7 +1320,7 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
         paymentMethod: tx.payment_method || "QRIS (Mayar)",
         qrString: parsedDetail?.qrString ?? null,
         link: tx.payment_link ?? null,
-        expiredAt: tx.expired_at ?? null,
+        expiredAt: tx.expired_at ?? fallbackExpiry,
         packageName: (tx.packages as any)?.name || "Panggung Kreator Membership",
       },
     };
@@ -1290,7 +1347,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
     const supabaseAdmin = createServiceRoleClient();
     const { data: tx } = await supabaseAdmin
       .from("transactions")
-      .select("status, created_at")
+      .select("status, created_at, expired_at")
       .eq("order_id", orderId.trim())
       .maybeSingle();
 
@@ -1302,6 +1359,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
       return { success: true, status: "paid" };
     }
     if (tx.status === "expired") {
+      await cleanupExpiredUnpaidOrder(supabaseAdmin, orderId);
       return { success: true, status: "expired" };
     }
 
@@ -1318,6 +1376,11 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
       return { success: false, error: "Pesanan tidak ditemukan." };
     }
 
+    if (result.status === "expired" || (result.status === "pending" && isTxPastExpiry(tx))) {
+      await cleanupExpiredUnpaidOrder(supabaseAdmin, orderId);
+      return { success: true, status: "expired" };
+    }
+
     return {
       success: true,
       status: result.status,
@@ -1325,6 +1388,58 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
   } catch (err) {
     console.error("[checkPaymentStatusAction] Error:", err);
     return { success: false, error: "Gagal memeriksa status pembayaran." };
+  }
+}
+
+/**
+ * Dipanggil otomatis ketika countdown 60 menit di halaman registrasi mencapai 00:00.
+ * Memverifikasi dulu ke Mayar (jika ada invoice) agar pembayaran detik terakhir tetap ter-settle;
+ * jika tetap belum dibayar, otomatis hapus data transaksi + members + auth.users agar email bebas dipakai lagi.
+ */
+export async function expireAndCleanupOrderAction(orderId: string): Promise<{
+  success: boolean;
+  status?: "paid" | "expired" | "pending";
+}> {
+  try {
+    if (!isValidOrderId(orderId)) {
+      return { success: false };
+    }
+
+    const supabaseAdmin = createServiceRoleClient();
+    const { data: tx } = await supabaseAdmin
+      .from("transactions")
+      .select("id, status, member_id, mayar_transaction_id, expired_at, created_at")
+      .eq("order_id", orderId.trim())
+      .maybeSingle();
+
+    if (!tx) {
+      return { success: true, status: "expired" };
+    }
+
+    if (tx.status === "paid") {
+      return { success: true, status: "paid" };
+    }
+
+    if (tx.mayar_transaction_id) {
+      const checkRes = await checkAndSettleMayarOrder({
+        orderIdOrTxId: orderId.trim(),
+        source: "poll",
+        minGapSeconds: 0,
+      });
+      if (checkRes.status === "paid") {
+        return { success: true, status: "paid" };
+      }
+    }
+
+    if (isTxPastExpiry(tx)) {
+      await cleanupExpiredUnpaidOrder(supabaseAdmin, orderId);
+      return { success: true, status: "expired" };
+    }
+
+    return { success: true, status: "pending" };
+  } catch (err) {
+    console.error("[expireAndCleanupOrderAction] Error:", err);
+    return { success: false };
   }
 }
 
@@ -1438,7 +1553,7 @@ export async function deleteUnpaidTransactionAction(transactionId: string): Prom
     const supabaseAdmin = createServiceRoleClient();
     const { data: tx, error: fetchErr } = await supabaseAdmin
       .from("transactions")
-      .select("id, status")
+      .select("id, status, member_id")
       .eq("id", transactionId)
       .maybeSingle();
 
@@ -1464,7 +1579,35 @@ export async function deleteUnpaidTransactionAction(transactionId: string): Prom
       return { success: false, error: "Gagal menghapus transaksi." };
     }
 
+    // Jika member terkait belum pernah bayar, bukan admin, dan tidak punya transaksi lain,
+    // bersihkan juga record members & auth.users agar email bisa didaftarkan ulang.
+    if (tx.member_id) {
+      const [{ data: memberRow }, { count: remainingTxCount }] = await Promise.all([
+        supabaseAdmin
+          .from("members")
+          .select("id, role, payment_status")
+          .eq("id", tx.member_id)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("transactions")
+          .select("id", { count: "exact", head: true })
+          .eq("member_id", tx.member_id),
+      ]);
+
+      const isSafeToRemoveMember =
+        memberRow &&
+        memberRow.role !== "admin" &&
+        memberRow.payment_status !== "paid" &&
+        (remainingTxCount ?? 0) === 0;
+
+      if (isSafeToRemoveMember) {
+        await supabaseAdmin.from("members").delete().eq("id", tx.member_id);
+        await supabaseAdmin.auth.admin.deleteUser(tx.member_id);
+      }
+    }
+
     revalidatePath("/admin/payment");
+    revalidatePath("/admin/members");
     return { success: true };
   } catch (err) {
     console.error("[deleteUnpaidTransactionAction] Error:", err);

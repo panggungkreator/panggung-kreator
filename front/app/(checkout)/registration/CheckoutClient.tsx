@@ -11,6 +11,7 @@ import {
   createMayarInvoiceAction,
   checkPaymentStatusAction,
   getCheckoutOrderStateAction,
+  expireAndCleanupOrderAction,
 } from "@/lib/actions/checkout-actions";
 import { validateReferralCodeAction } from "@/lib/actions/referral-actions";
 import { Modal } from "@/components/ui/Modal";
@@ -217,19 +218,34 @@ export default function CheckoutClient({
   const activeOrderCreatedAtMs = activeOrder?.createdAtMs ?? 0;
 
   useEffect(() => {
-    if (activeOrderStatus !== "pending" || !activeOrderExpiredAt) {
+    if (activeOrderStatus !== "pending" || !activeOrderExpiredAt || !activeOrderId) {
       return;
     }
 
     const expiryMs = new Date(activeOrderExpiredAt).getTime();
+    let expiredTriggered = false;
+
     const tick = () => {
       const diff = Math.max(0, expiryMs - Date.now());
       setRemainingMs(diff);
-      if (diff === 0) {
-        setActiveOrder((prev) =>
-          prev && prev.status === "pending" ? { ...prev, status: "expired" } : prev,
-        );
-        setStatusMessage("QRIS telah kedaluwarsa. Silakan buat QR baru untuk melanjutkan pembayaran.");
+      if (diff === 0 && !expiredTriggered) {
+        expiredTriggered = true;
+        void (async () => {
+          const res = await expireAndCleanupOrderAction(activeOrderId);
+          if (res.success && res.status === "paid") {
+            localStorage.removeItem(ORDER_STORAGE_KEY);
+            setActiveOrder((prev) => (prev ? { ...prev, status: "paid" } : prev));
+            setStatusMessage("Pembayaran berhasil! Kredensial login telah dikirim ke email Anda.");
+          } else {
+            localStorage.removeItem(ORDER_STORAGE_KEY);
+            setActiveOrder((prev) =>
+              prev && prev.status === "pending" ? { ...prev, status: "expired" } : prev,
+            );
+            setStatusMessage(
+              "Waktu pembayaran 60 menit telah habis. Data pendaftaran telah dibersihkan agar Anda dapat mendaftar ulang.",
+            );
+          }
+        })();
       }
     };
 
@@ -255,8 +271,9 @@ export default function CheckoutClient({
       setActiveOrder((prev) => (prev ? { ...prev, status: "paid" } : prev));
       setStatusMessage("Pembayaran berhasil! Kredensial login telah dikirim ke email Anda.");
     } else if (res.status === "expired") {
+      localStorage.removeItem(ORDER_STORAGE_KEY);
       setActiveOrder((prev) => (prev ? { ...prev, status: "expired" } : prev));
-      setStatusMessage("QRIS telah kedaluwarsa. Silakan buat QR baru.");
+      setStatusMessage("Waktu pembayaran 60 menit telah habis. Silakan daftar ulang.");
     }
   }, []);
 
@@ -475,7 +492,10 @@ export default function CheckoutClient({
           finalAmount: result.finalPrice ?? pricing.finalAmount,
           qrString: result.invoice?.qrString ?? null,
           link: result.invoice?.link ?? null,
-          expiredAt: result.invoice?.expiredAt ?? null,
+          expiredAt:
+            result.invoice?.expiredAt ??
+            result.expiredAt ??
+            new Date(Date.now() + 60 * 60 * 1000).toISOString(),
           packageName: selectedPackage?.name || pricing.packageName || "Paket Advanced",
           createdAtMs: Date.now(),
         };
@@ -554,27 +574,28 @@ export default function CheckoutClient({
 
     if (activeOrder.status === "expired") {
       return (
-        <div className="w-full max-w-xs mx-auto border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 p-6 text-center space-y-4 rounded-none">
+        <div className="w-full border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 p-6 text-center space-y-4 rounded-none">
           <AlertTriangle className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" />
           <div>
             <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white">
-              QRIS Kedaluwarsa
+              Waktu Pembayaran Habis (60 Menit)
             </p>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-              Batas waktu pembayaran telah habis. Buat QR baru untuk melanjutkan dari pesanan yang sama.
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
+              Batas waktu pembayaran telah berakhir. Data pembayaran dan email pendaftaran sebelumnya sudah dibersihkan otomatis sehingga Anda dapat mendaftar ulang dengan email yang sama.
             </p>
           </div>
-          {invoiceError && (
-            <p className="text-[11px] font-mono text-[#bc151b]">{invoiceError}</p>
-          )}
           <button
             type="button"
-            onClick={handleRetryOrRenewInvoice}
-            disabled={isRetryingInvoice}
-            className="w-full py-3 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+            onClick={() => {
+              localStorage.removeItem(ORDER_STORAGE_KEY);
+              setActiveOrder(null);
+              setInvoiceError(null);
+              setError("");
+            }}
+            className="w-full py-3 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all cursor-pointer flex items-center justify-center gap-2"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRetryingInvoice ? "animate-spin" : ""}`} />
-            {isRetryingInvoice ? "Membuat QR Baru..." : "Buat QR Baru"}
+            <RefreshCw className="w-3.5 h-3.5" />
+            Daftar Ulang
           </button>
         </div>
       );
@@ -732,8 +753,21 @@ export default function CheckoutClient({
             </Link>
           </div>
         ) : activeOrder ? (
-          /* TAHAP 3: LAYAR PEMBAYARAN QRIS DINAMIS — LANGSUNG QRIS & TOTAL PEMBAYARAN */
+          /* TAHAP 3: LAYAR PEMBAYARAN QRIS DINAMIS — LANGSUNG COUNTDOWN 60 MENIT, QRIS & TOTAL PEMBAYARAN */
           <div className="w-full max-w-md mx-auto space-y-4">
+            {/* Banner Countdown 60 Menit */}
+            {activeOrder.status === "pending" && activeOrder.expiredAt && (
+              <div className="flex items-center justify-between gap-3 px-4 py-3 border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 rounded-none">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                  <Clock className="w-4 h-4 text-[#bc151b] shrink-0" />
+                  <span>Batas Waktu Pembayaran</span>
+                </div>
+                <span className="font-mono font-black text-base text-[#bc151b] tabular-nums">
+                  {formatCountdown(remainingMs)}
+                </span>
+              </div>
+            )}
+
             {/* QRIS Langsung di Depan */}
             {renderQrisPanel()}
 
