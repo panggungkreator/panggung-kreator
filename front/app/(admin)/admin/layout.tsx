@@ -88,6 +88,7 @@ const staticNavGroups: NavGroup[] = [
     title: "DATA CENTER",
     items: [
       { label: "Membership", href: "/admin/members", icon: getIconComponent("users"), module: "members" },
+      { label: "Payment", href: "/admin/payment", icon: getIconComponent("credit-card"), module: "confirmation" },
       { label: "Affiliate Payout", href: "/admin/affiliate-payout", icon: getIconComponent("dollar-sign"), module: "affiliate_payout" },
       { label: "Transactions", href: "/admin/transactions", icon: getIconComponent("credit-card"), module: "transactions" },
       { label: "Attendance", href: "/admin/attendance", icon: getIconComponent("check-square"), module: "attendance" },
@@ -193,13 +194,16 @@ export default function AdminLayout({
           const groups: NavGroup[] = groupsData.map((g: any) => {
             const groupItems = itemsData
               .filter((item: any) => item.group_id === g.id)
-              .map((item: any) => ({
-                id: item.id,
-                label: item.name,
-                href: item.href,
-                icon: getIconComponent(item.icon_name),
-                module: item.slug
-              }));
+              .map((item: any) => {
+                const isLegacyConfirmation = item.href === "/admin/confirmation";
+                return {
+                  id: item.id,
+                  label: isLegacyConfirmation ? "Payment" : item.name,
+                  href: isLegacyConfirmation ? "/admin/payment" : item.href,
+                  icon: getIconComponent(isLegacyConfirmation ? "credit-card" : item.icon_name),
+                  module: item.slug,
+                };
+              });
 
             return {
               title: g.name,

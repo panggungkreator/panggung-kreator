@@ -1403,4 +1403,73 @@ export async function checkMayarStatusAdminAction(txId: string): Promise<{
   }
 }
 
+/**
+ * Menghapus transaksi yang BELUM dibayar (pending/expired/failed) dari halaman Admin Payment.
+ * Menolak keras penghapusan transaksi yang sudah lunas (paid).
+ */
+export async function deleteUnpaidTransactionAction(transactionId: string): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  try {
+    if (!transactionId) {
+      return { success: false, error: "ID transaksi tidak valid." };
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, error: "Sesi tidak valid. Silakan login kembali." };
+    }
+
+    const { data: adminMember } = await supabase
+      .from("members")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (!adminMember || adminMember.role !== "admin") {
+      return { success: false, error: "Akses ditolak. Hanya admin yang dapat menghapus transaksi." };
+    }
+
+    const supabaseAdmin = createServiceRoleClient();
+    const { data: tx, error: fetchErr } = await supabaseAdmin
+      .from("transactions")
+      .select("id, status")
+      .eq("id", transactionId)
+      .maybeSingle();
+
+    if (fetchErr || !tx) {
+      return { success: false, error: "Transaksi tidak ditemukan." };
+    }
+
+    if (tx.status === "paid") {
+      return {
+        success: false,
+        error: "Transaksi yang sudah lunas tidak dapat dihapus.",
+      };
+    }
+
+    const { error: deleteErr } = await supabaseAdmin
+      .from("transactions")
+      .delete()
+      .eq("id", transactionId)
+      .neq("status", "paid");
+
+    if (deleteErr) {
+      console.error("[deleteUnpaidTransactionAction] Delete error:", deleteErr.message);
+      return { success: false, error: "Gagal menghapus transaksi." };
+    }
+
+    revalidatePath("/admin/payment");
+    return { success: true };
+  } catch (err) {
+    console.error("[deleteUnpaidTransactionAction] Error:", err);
+    return { success: false, error: "Terjadi kesalahan saat menghapus transaksi." };
+  }
+}
+
 
