@@ -21,12 +21,14 @@ import { getTabVisibilitySettingsAction, TabVisibilitySettings } from "@/lib/act
 import TabSkeleton from "./components/TabSkeleton";
 import UnderConstruction from "./components/UnderConstruction";
 import { isDedicatedAdmin } from "@/lib/constants";
+import { getMyMembershipWhatsAppAction } from "@/lib/actions/membership-whatsapp-actions";
 
 const TAB_ORDER: ProfileTab[] = ["overview", "attendance", "portfolio", "affiliate"];
 
 export default function MyProfilePage() {
   const router = useRouter();
   const [member, setMember] = useState<MemberProfile | null>(null);
+  const [membershipWhatsApp, setMembershipWhatsApp] = useState<Awaited<ReturnType<typeof getMyMembershipWhatsAppAction>>>(null);
   const [referrals, setReferrals] = useState<ReferralMember[]>([]);
   const [ledger, setLedger] = useState<any[]>([]);
   const [attendanceCount, setAttendanceCount] = useState(0);
@@ -203,6 +205,9 @@ export default function MyProfilePage() {
 
       const records = (attendanceCountRes.data as unknown as AttendanceRecord[]) || [];
       setMember(profileData as MemberProfile);
+      setMembershipWhatsApp(profileData?.payment_status === "paid"
+        ? await getMyMembershipWhatsAppAction().catch(() => null)
+        : null);
       setAttendanceRecords(records);
       setAttendanceCount(records.length);
       setReferrals((referralRes as any)?.data || []);
@@ -298,12 +303,36 @@ export default function MyProfilePage() {
         ) : (
           <>
             {activeTab === "overview" && (
-              <ProfileOverviewContent
-                member={member}
-                totalAttended={attendanceCount}
-                totalReferrals={referrals.length}
-                attendanceRecords={attendanceRecords}
-              />
+              <>
+                {membershipWhatsApp && (
+                  <section className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/5 px-4 py-3 sm:mx-0">
+                    <div>
+                      <h2 className="text-sm font-bold">Grup WhatsApp Membership</h2>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                        {membershipWhatsApp.inviteUrl
+                          ? "Gunakan tautan ini untuk bergabung dengan grup member."
+                          : "Tautan undangan belum tersedia."}
+                      </p>
+                    </div>
+                    {membershipWhatsApp.inviteUrl && (
+                      <a
+                        href={membershipWhatsApp.inviteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                      >
+                        Gabung ke Grup WhatsApp
+                      </a>
+                    )}
+                  </section>
+                )}
+                <ProfileOverviewContent
+                  member={member}
+                  totalAttended={attendanceCount}
+                  totalReferrals={referrals.length}
+                  attendanceRecords={attendanceRecords}
+                />
+              </>
             )}
 
             {activeTab === "attendance" && (

@@ -81,6 +81,10 @@ export async function POST(
   // Never log raw payload, secret, or PII.
   const eventName =
     typeof payload.event === "string" ? payload.event : "unknown";
+  if (eventName.toLowerCase() !== "payment.received") {
+    return NextResponse.json({ received: true });
+  }
+
   const data =
     payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
       ? (payload.data as Record<string, unknown>)
@@ -108,6 +112,31 @@ export async function POST(
 
   try {
     const supabaseAdmin = createServiceRoleClient();
+
+    if (typeof data.transactionId === "string" && data.transactionId.trim()) {
+      const { data: transaction, error } = await supabaseAdmin
+        .from("transactions")
+        .select("id")
+        .eq("mayar_transaction_id", data.transactionId.trim())
+        .maybeSingle();
+
+      if (error) {
+        console.error("[mayar-webhook] DB lookup error:", error.message);
+        return NextResponse.json({ received: false }, { status: 503 });
+      }
+
+      if (!transaction) return NextResponse.json({ received: true });
+
+      const result = await checkAndSettleMayarOrder({
+        orderIdOrTxId: transaction.id,
+        source: "webhook",
+        minGapSeconds: 0,
+      });
+
+      return result.status === "paid"
+        ? NextResponse.json({ received: true })
+        : NextResponse.json({ received: false }, { status: 503 });
+    }
 
     let query = supabaseAdmin
       .from("transactions")
@@ -160,6 +189,7 @@ export async function POST(
     }
   } catch (err) {
     console.error("[mayar-webhook] Unexpected processing error:", err);
+    return NextResponse.json({ received: false }, { status: 503 });
   }
 
   return NextResponse.json({ received: true }, { status: 200 });

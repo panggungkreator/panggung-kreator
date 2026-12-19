@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { settleFromMayar, settleTransaction } from "../settle";
 
 vi.mock("@/lib/actions/settings-actions", () => ({
@@ -17,14 +17,16 @@ vi.mock("@/lib/actions/referral-actions", () => ({
  * In-memory atomic mock of Supabase service role client to test concurrent settlement
  * idempotency (TESTING-GUIDE #2: two concurrent calls -> 1 reward, 1 ledger).
  */
-function createMockSupabase() {
+function createMockSupabase({ failMemberUpdate = false } = {}) {
   let txStatus: "pending" | "paid" = "pending";
+  let memberStatus: "pending" | "paid" = "pending";
+  let notificationStatus: string | null = null;
   const rewards: any[] = [];
   const ledger: any[] = [];
   const deliveries = new Map<string, { status: string }>();
 
   const client: any = {
-    _state: () => ({ txStatus, rewards, ledger, deliveries }),
+    _state: () => ({ txStatus, memberStatus, notificationStatus, rewards, ledger, deliveries }),
     rpc: vi.fn(async (fnName: string, params: any) => {
       if (fnName === "claim_payment_delivery") {
         const existing = deliveries.get(params.p_transaction_id);
@@ -33,6 +35,13 @@ function createMockSupabase() {
           return { data: "claimed", error: null };
         }
         return { data: existing.status, error: null };
+      }
+      if (fnName === "settle_membership_payment") {
+        if (failMemberUpdate) return { data: null, error: { message: "member update failed" } };
+        if (txStatus === "paid") return { data: "paid", error: null };
+        txStatus = "paid";
+        memberStatus = "paid";
+        return { data: "settled", error: null };
       }
       return { data: null, error: null };
     }),
@@ -69,26 +78,12 @@ function createMockSupabase() {
               }),
             }),
           }),
-          update: (payload: any) => ({
-            eq: (_col1: string, _val1: any) => {
-              const chain: any = {
-                eq: (_col2: string, val2: any) => ({
-                  select: async () => {
-                    // Simulate atomic UPDATE ... WHERE id=$1 AND status='pending' RETURNING id
-                    if (val2 === "pending" && payload.status === "paid") {
-                      if (txStatus === "pending") {
-                        txStatus = "paid";
-                        return { data: [{ id: "tx-uuid-1" }], error: null };
-                      }
-                      return { data: [], error: null };
-                    }
-                    return { data: [], error: null };
-                  },
-                }),
-              };
-              // Also allow direct await for non-chained .eq() update (e.g. commission_earned)
-              chain.then = (resolve: any) => resolve({ data: null, error: null });
-              return chain;
+          update: (payload: { whatsapp_notification_status?: string }) => ({
+            eq: async () => {
+              if (payload.whatsapp_notification_status) {
+                notificationStatus = payload.whatsapp_notification_status;
+              }
+              return { data: null, error: null };
             },
           }),
         };
@@ -170,11 +165,21 @@ function createMockSupabase() {
 
 describe("settleTransaction & settleFromMayar", () => {
   beforeEach(() => {
-    delete process.env.SMTP_USER;
-    delete process.env.SMTP_PASS;
+    vi.stubEnv("SMTP_USER", "");
+    vi.stubEnv("SMTP_PASS", "");
+    vi.stubEnv("FONNTE_TOKEN", "test-token");
+    vi.stubEnv("FONNTE_ADMIN_GROUP_ID", "120363000000000000@g.us");
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () =>
+      Response.json({ status: true, id: ["test-delivery"] }),
+    ));
   });
 
-  it("concurrent settleTransaction calls record exactly 1 reward and 1 ledger entry", async () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("concurrent settlement activates the member and queues one group notification, reward, and ledger entry", async () => {
     const mockDb = createMockSupabase();
 
     const [res1, res2] = await Promise.all([
@@ -187,11 +192,54 @@ describe("settleTransaction & settleFromMayar", () => {
 
     const state = mockDb._state();
     expect(state.txStatus).toBe("paid");
+    expect(state.memberStatus).toBe("paid");
+    expect(state.notificationStatus).toBe("queued");
+    const fonnteFetch = vi.mocked(fetch);
+    expect(fonnteFetch).toHaveBeenCalledTimes(1);
+    const [destination, request] = fonnteFetch.mock.calls[0];
+    expect(destination).toBe("https://api.fonnte.com/send");
+    const form = request?.body as URLSearchParams;
+    expect(form.get("target")).toBe("120363000000000000@g.us");
+    expect(form.get("message")).toContain("Member: Budi");
+    expect(form.get("message")).toContain("Order ID: PK-AKAD-123");
+    expect(form.get("message")).toContain("https://admin.panggungkreator.web.id/payment?order=PK-AKAD-123");
+    expect(form.get("message")).not.toContain("budi@example.com");
     expect(state.rewards).toHaveLength(1);
     expect(state.ledger).toHaveLength(1);
     // 20% of pure subtotal 100000 (excluding 700 QRIS fee)
     expect(state.rewards[0].reward_amount).toBe(20000);
     expect(state.ledger[0].amount).toBe(20000);
+  });
+
+  it("records a provider rejection while retaining the paid transaction and member", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ status: false }));
+    const mockDb = createMockSupabase();
+    await expect(settleTransaction({ txId: "tx-uuid-1", source: "webhook", supabaseAdmin: mockDb }))
+      .resolves.toMatchObject({ settled: true });
+    expect(mockDb._state()).toMatchObject({
+      txStatus: "paid", memberStatus: "paid", notificationStatus: "failed",
+    });
+  });
+
+  it("keeps settlement active when the admin group bot is not configured", async () => {
+    vi.stubEnv("FONNTE_TOKEN", "");
+    const mockDb = createMockSupabase();
+    await expect(settleTransaction({ txId: "tx-uuid-1", source: "webhook", supabaseAdmin: mockDb }))
+      .resolves.toMatchObject({ settled: true });
+    expect(mockDb._state()).toMatchObject({
+      txStatus: "paid", memberStatus: "paid", notificationStatus: "not_configured",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("does not send a notification when the atomic member update fails", async () => {
+    const mockDb = createMockSupabase({ failMemberUpdate: true });
+    await expect(settleTransaction({ txId: "tx-uuid-1", source: "webhook", supabaseAdmin: mockDb }))
+      .resolves.toMatchObject({ settled: false });
+    expect(mockDb._state()).toMatchObject({
+      txStatus: "pending", memberStatus: "pending", notificationStatus: null,
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("TR-21: rejects Mayar transaction if status is not paid, orderId mismatches, or amount mismatches", async () => {

@@ -746,11 +746,14 @@ export default function CheckoutClient({
               </div>
             </div>
             <Link
-              href="/login"
+              href="/myprofile"
               className="w-full py-3.5 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all inline-flex items-center justify-center"
             >
-              Masuk ke Akun Saya &rarr;
+              Buka Akun Membership &rarr;
             </Link>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+              Tautan untuk gabung ke grup WhatsApp tersedia di akun membership dan email konfirmasi.
+            </p>
           </div>
         ) : activeOrder ? (
           /* TAHAP 3: LAYAR PEMBAYARAN QRIS DINAMIS — LANGSUNG COUNTDOWN 60 MENIT, QRIS & TOTAL PEMBAYARAN */

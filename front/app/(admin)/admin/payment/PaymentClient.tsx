@@ -61,6 +61,7 @@ export interface AdminPaymentTransaction {
   last_checked_at: string | null;
   paid_at: string | null;
   expired_at: string | null;
+  whatsapp_notification_status: "queued" | "failed" | "not_configured" | null;
   metadata: Record<string, unknown> | null;
   created_at: string;
   member_name: string;
@@ -79,7 +80,14 @@ export interface AdminPaymentTransaction {
 interface PaymentClientProps {
   initialTransactions: AdminPaymentTransaction[];
   paginationLimit?: number;
+  selectedOrder: string;
 }
+
+const adminNotificationLabels = {
+  queued: "Masuk antrean Fonnte",
+  failed: "Gagal dikirim ke Fonnte",
+  not_configured: "Fonnte belum dikonfigurasi",
+};
 
 const formatCurrency = (amount: number) =>
   new Intl.NumberFormat("id-ID", {
@@ -122,14 +130,17 @@ const formatTimeShort = (dateStr: string | null | undefined) => {
 export default function PaymentClient({
   initialTransactions,
   paginationLimit = 10,
+  selectedOrder,
 }: PaymentClientProps) {
   const router = useRouter();
   const [transactions, setTransactions] = useState<AdminPaymentTransaction[]>(initialTransactions);
-  const [activeTab, setActiveTab] = useState<"pending" | "all">("pending");
-  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<"pending" | "all">(selectedOrder ? "all" : "pending");
+  const [search, setSearch] = useState(selectedOrder);
   const [currentPage, setCurrentPage] = useState(1);
   const [checkingId, setCheckingId] = useState<string | null>(null);
-  const [detailTxId, setDetailTxId] = useState<string | null>(null);
+  const [detailTxId, setDetailTxId] = useState(() =>
+    initialTransactions.find((tx) => tx.order_id === selectedOrder)?.id ?? null,
+  );
   const [deleteTarget, setDeleteTarget] = useState<AdminPaymentTransaction | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -147,7 +158,6 @@ export default function PaymentClient({
     () => (detailTxId ? transactions.find((t) => t.id === detailTxId) ?? null : null),
     [transactions, detailTxId],
   );
-
   const handleCopy = async (key: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -226,7 +236,7 @@ export default function PaymentClient({
   const filteredTransactions = useMemo(() => {
     const q = search.trim().toLowerCase();
     return transactions.filter((tx) => {
-      const matchesTab = activeTab === "pending" ? tx.status === "pending" : true;
+      const matchesTab = activeTab === "all" || tx.status === "pending";
       if (!matchesTab) return false;
       if (!q) return true;
       return (
@@ -718,6 +728,16 @@ export default function PaymentClient({
                 )}
               </div>
             </ModalSection>
+
+            {detailTx.status === "paid" && (
+              <ModalSection title="Notifikasi Grup WhatsApp Admin" titleColor="text-emerald-700 dark:text-emerald-400">
+                <p className="text-text-secondary">
+                  {detailTx.whatsapp_notification_status
+                    ? adminNotificationLabels[detailTx.whatsapp_notification_status]
+                    : "Belum tercatat"}
+                </p>
+              </ModalSection>
+            )}
 
             {/* 2. Data Invoice Mayar & Rincian Nominal */}
             <ModalSection title="Data Invoice & Rincian Nominal" titleColor="text-[#bc151b]">

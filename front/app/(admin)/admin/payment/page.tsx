@@ -6,7 +6,11 @@ import PaymentClient, { type AdminPaymentTransaction } from "./PaymentClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function PaymentPage() {
+export default async function PaymentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ order?: string | string[] }>;
+}) {
   const supabase = await createClient();
 
   const {
@@ -56,6 +60,7 @@ export default async function PaymentPage() {
         last_checked_at,
         paid_at,
         expired_at,
+        whatsapp_notification_status,
         metadata,
         created_at,
         members:member_id (
@@ -120,6 +125,7 @@ export default async function PaymentPage() {
     last_checked_at: string | null;
     paid_at: string | null;
     expired_at: string | null;
+    whatsapp_notification_status: AdminPaymentTransaction["whatsapp_notification_status"];
     metadata: Record<string, unknown> | null;
     created_at: string;
     members?: {
@@ -184,6 +190,7 @@ export default async function PaymentPage() {
       expired_at: tx.expired_at || null,
       created_at: tx.created_at,
       metadata: tx.metadata || null,
+      whatsapp_notification_status: tx.whatsapp_notification_status,
       member_name: tx.members?.full_name || "MEMBER TERHAPUS",
       member_stage_name: tx.members?.stage_name || null,
       member_username: tx.members?.username || null,
@@ -208,5 +215,7 @@ export default async function PaymentPage() {
     };
   });
 
-  return <PaymentClient initialTransactions={formattedTransactions} />;
+  const { order } = await searchParams;
+  const selectedOrder = typeof order === "string" ? order.slice(0, 128) : "";
+  return <PaymentClient key={selectedOrder} initialTransactions={formattedTransactions} selectedOrder={selectedOrder} />;
 }

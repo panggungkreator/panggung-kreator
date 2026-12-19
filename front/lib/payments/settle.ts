@@ -6,6 +6,8 @@ import { getTransaction, type MayarTransactionDetail } from "@/lib/mayar/invoice
 import { MayarError } from "@/lib/mayar/client";
 import { getReferralCommissionSettingsAction } from "@/lib/actions/settings-actions";
 import { sendReferralRewardNotificationEmail } from "@/lib/actions/referral-actions";
+import { notifyAdminGroupPaymentPaid } from "@/lib/notifications/whatsapp-admin";
+import { getMembershipGroupInvite } from "./membership-whatsapp";
 
 export type SettlementSource = "webhook" | "poll" | "admin_check";
 
@@ -28,7 +30,7 @@ export interface CheckAndSettleResult {
 
 /**
  * Single idempotent settlement function (TR-22).
- * Gate 1: atomic UPDATE transactions SET status='paid' WHERE id=$1 AND status='pending' RETURNING id.
+ * Gate 1: update the pending transaction and activate its member atomically.
  * Gate 2: UNIQUE (transaction_id) on referral_rewards prevents duplicate rewards/ledger.
  */
 export async function settleTransaction({
@@ -42,11 +44,11 @@ export async function settleTransaction({
 }): Promise<SettleTransactionResult> {
   const nowStr = new Date().toISOString();
 
-  // Fetch current metadata first so we can merge settled_by cleanly
   const { data: existingTx, error: fetchTxError } = await supabaseAdmin
     .from("transactions")
     .select(`
       id,
+      order_id,
       member_id,
       package_id,
       referral_code,
@@ -56,7 +58,6 @@ export async function settleTransaction({
       payment_fee,
       final_amount,
       status,
-      metadata,
       members:member_id (
         id,
         full_name,
@@ -68,9 +69,7 @@ export async function settleTransaction({
         referred_by_member_id
       ),
       packages:package_id (
-        id,
-        name,
-        tier
+        name
       )
     `)
     .eq("id", txId)
@@ -85,35 +84,6 @@ export async function settleTransaction({
     return { settled: false, alreadyPaid: true };
   }
 
-  const mergedMetadata = {
-    ...(typeof existingTx.metadata === "object" && existingTx.metadata !== null
-      ? existingTx.metadata
-      : {}),
-    settled_by: source,
-    settled_at: nowStr,
-  };
-
-  // Atomic gate: only ONE caller can transition pending -> paid
-  const { data: lockedRows, error: lockError } = await supabaseAdmin
-    .from("transactions")
-    .update({
-      status: "paid",
-      paid_at: nowStr,
-      metadata: mergedMetadata,
-    })
-    .eq("id", txId)
-    .eq("status", "pending")
-    .select("id");
-
-  if (lockError) {
-    console.error("[settleTransaction] Gagal atomic update transaksi:", lockError.message);
-    return { settled: false, error: `Gagal memperbarui transaksi: ${lockError.message}` };
-  }
-
-  if (!lockedRows || lockedRows.length === 0) {
-    return { settled: false, alreadyPaid: true };
-  }
-
   type PayingMemberRow = {
     id: string;
     full_name?: string | null;
@@ -125,9 +95,7 @@ export async function settleTransaction({
     referred_by_member_id?: string | null;
   };
   type PackageRow = {
-    id: string;
     name?: string | null;
-    tier?: string | null;
   };
   type ReferrerRow = {
     id: string;
@@ -166,6 +134,45 @@ export async function settleTransaction({
         referrerId = refMem.id;
       }
     }
+  }
+
+  const { data: paymentState, error: paymentError } = await supabaseAdmin.rpc(
+    "settle_membership_payment",
+    {
+      p_transaction_id: txId,
+      p_source: source,
+      p_referrer_id: referrerId,
+    },
+  );
+
+  if (paymentError) {
+    console.error("[settleTransaction] Gagal menyimpan pelunasan:", paymentError.message);
+    return { settled: false, error: "Gagal menyimpan status pembayaran dan member." };
+  }
+
+  if (paymentState !== "settled") {
+    return paymentState === "paid"
+      ? { settled: false, alreadyPaid: true }
+      : { settled: false, error: "Transaksi sudah tidak menunggu pembayaran." };
+  }
+
+  const memberName = payingMember?.full_name || payingMember?.stage_name || "Kreator";
+  const notification = await notifyAdminGroupPaymentPaid({
+    orderId: existingTx.order_id,
+    memberName,
+    packageName: pkg?.name || "Panggung Kreator Membership",
+    finalAmount: Number(existingTx.final_amount) || 0,
+  });
+  const { error: notificationError } = await supabaseAdmin
+    .from("transactions")
+    .update({
+      whatsapp_notification_status: notification.status,
+      whatsapp_notification_id: notification.messageId,
+    })
+    .eq("id", txId);
+
+  if (notificationError) {
+    console.error("[settleTransaction] Gagal mencatat notifikasi WhatsApp:", notificationError.message);
   }
 
   // Calculate referral reward from pure product subtotal (excluding QRIS payment fee)
@@ -217,29 +224,6 @@ export async function settleTransaction({
         referred_by_id: referrerId || existingTx.referred_by_id,
       })
       .eq("id", txId);
-  }
-
-  // Upgrade member tier (automatic settlement -> tier_changed_by = null)
-  const targetTier = pkg?.tier || "membership";
-  const updateMemberPayload: Record<string, unknown> = {
-    payment_status: "paid",
-    membership_tier: targetTier,
-    tier_changed_at: nowStr,
-    tier_changed_by: null,
-  };
-
-  if (referrerId) {
-    updateMemberPayload.referred_by = referrerId;
-    updateMemberPayload.referred_by_member_id = referrerId;
-  }
-
-  const { error: updateMemberError } = await supabaseAdmin
-    .from("members")
-    .update(updateMemberPayload)
-    .eq("id", existingTx.member_id);
-
-  if (updateMemberError) {
-    console.error("[settleTransaction] Gagal upgrade tier member:", updateMemberError.message);
   }
 
   // Record referral reward & commission ledger (protected by UNIQUE transaction_id)
@@ -423,10 +407,10 @@ export async function settleTransaction({
 
               <div style="margin: 28px 0; padding: 20px; background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; text-align: center;">
                 <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 600; color: #166534;">
-                  Silakan klik tombol di bawah ini untuk bergabung dengan Grup WhatsApp Akademi:
+                  Akses Grup WhatsApp Panggung Kreator tersedia untuk member aktif.
                 </p>
-                <a href="https://chat.whatsapp.com/JrJ9oXeYmdG4zC40HXMXjt" style="background-color: #25d366; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
-                  Gabung ke Grup WhatsApp
+                <a href="${getMembershipGroupInvite() ?? loginUrl}" style="background-color: #25d366; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
+                  ${getMembershipGroupInvite() ? "Gabung ke Grup WhatsApp" : "Buka Akun Membership"}
                 </a>
               </div>
 
