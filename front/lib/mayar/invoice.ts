@@ -144,7 +144,26 @@ export async function getTransaction(
   transactionId: string,
 ): Promise<MayarTransactionDetail> {
   const safeId = encodeURIComponent(transactionId.trim());
-  return mayarFetch<MayarTransactionDetail>(`/transactions/${safeId}`, {
+  const data = await mayarFetch<
+    Omit<MayarTransactionDetail, "extraData"> & { extraData?: unknown }
+  >(`/transactions/${safeId}`, {
     method: "GET",
   });
+
+  let extraData = data.extraData;
+  if (typeof extraData === "string") {
+    try {
+      extraData = JSON.parse(extraData) as unknown;
+    } catch {
+      extraData = null;
+    }
+  }
+
+  return {
+    ...data,
+    extraData:
+      extraData && typeof extraData === "object" && !Array.isArray(extraData)
+        ? (extraData as Record<string, unknown>)
+        : null,
+  };
 }

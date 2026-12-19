@@ -1483,6 +1483,13 @@ export async function checkMayarStatusAdminAction(txId: string): Promise<{
       return { success: false, error: result.error };
     }
 
+    if (result.error) {
+      return {
+        success: false,
+        error: "Sinkronisasi pembayaran gagal. Status transaksi belum diperbarui.",
+      };
+    }
+
     if (result.status === "paid") {
       return {
         success: true,
