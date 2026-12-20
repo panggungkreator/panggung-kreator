@@ -10,8 +10,8 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import {
-  getAttendanceEmailSettingAction,
-  saveAttendanceEmailSettingAction,
+  getAttendanceEmailSettingsAction,
+  saveAttendanceEmailSettingsAction,
   getReferralCommissionSettingsAction,
   saveReferralCommissionSettingsAction,
   getTabVisibilitySettingsAction,
@@ -23,6 +23,10 @@ import {
   ReferralCommissionSettings,
   TabVisibilitySettings,
 } from "@/lib/actions/settings-actions";
+import {
+  DEFAULT_ATTENDANCE_EMAIL_SETTINGS,
+  type AttendanceEmailSettings,
+} from "@/lib/email-templates/attendance-confirmation";
 import SettingsSidebar, { TabId } from "./SettingsSidebar";
 import UnsavedChangesBar from "./UnsavedChangesBar";
 import GeneralPanel from "./panels/GeneralPanel";
@@ -41,7 +45,7 @@ export default function SettingsClient() {
   // Saved States (from DB)
   const [savedPaginationLimit, setSavedPaginationLimit] = useState(10);
   const [savedCheckoutEnabled, setSavedCheckoutEnabled] = useState(true);
-  const [savedEmailEnabled, setSavedEmailEnabled] = useState(true);
+  const [savedAttendanceEmail, setSavedAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [savedReferral, setSavedReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
     flatAmount: "10000",
@@ -56,7 +60,7 @@ export default function SettingsClient() {
   // Current Working States (Form)
   const [currentPaginationLimit, setCurrentPaginationLimit] = useState(10);
   const [currentCheckoutEnabled, setCurrentCheckoutEnabled] = useState(true);
-  const [currentEmailEnabled, setCurrentEmailEnabled] = useState(true);
+  const [currentAttendanceEmail, setCurrentAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [currentReferral, setCurrentReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
     flatAmount: "10000",
@@ -75,7 +79,7 @@ export default function SettingsClient() {
       try {
         const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal] = await Promise.all([
           getPaginationLimitSettingAction(),
-          getAttendanceEmailSettingAction(),
+          getAttendanceEmailSettingsAction(),
           getReferralCommissionSettingsAction(),
           getTabVisibilitySettingsAction(),
           getCheckoutEnabledSettingAction(),
@@ -87,8 +91,8 @@ export default function SettingsClient() {
         setSavedCheckoutEnabled(checkoutVal);
         setCurrentCheckoutEnabled(checkoutVal);
 
-        setSavedEmailEnabled(emailVal);
-        setCurrentEmailEnabled(emailVal);
+        setSavedAttendanceEmail(emailVal);
+        setCurrentAttendanceEmail(emailVal);
 
         setSavedReferral(referralVal);
         setCurrentReferral(referralVal);
@@ -110,7 +114,10 @@ export default function SettingsClient() {
     const isGeneralUnsaved =
       currentPaginationLimit !== savedPaginationLimit ||
       currentCheckoutEnabled !== savedCheckoutEnabled;
-    const isAbsensiUnsaved = currentEmailEnabled !== savedEmailEnabled;
+    const isAbsensiUnsaved =
+      currentAttendanceEmail.enabled !== savedAttendanceEmail.enabled ||
+      currentAttendanceEmail.copy.subject !== savedAttendanceEmail.copy.subject ||
+      currentAttendanceEmail.copy.body !== savedAttendanceEmail.copy.body;
     const isReferralUnsaved =
       currentReferral.mode !== savedReferral.mode ||
       currentReferral.flatAmount !== savedReferral.flatAmount ||
@@ -131,8 +138,8 @@ export default function SettingsClient() {
     savedPaginationLimit,
     currentCheckoutEnabled,
     savedCheckoutEnabled,
-    currentEmailEnabled,
-    savedEmailEnabled,
+    currentAttendanceEmail,
+    savedAttendanceEmail,
     currentReferral,
     savedReferral,
     currentTabVis,
@@ -159,7 +166,7 @@ export default function SettingsClient() {
       setCurrentPaginationLimit(savedPaginationLimit);
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
     } else if (activeTab === "absensi") {
-      setCurrentEmailEnabled(savedEmailEnabled);
+      setCurrentAttendanceEmail(savedAttendanceEmail);
     } else if (activeTab === "referral") {
       setCurrentReferral(savedReferral);
     } else if (activeTab === "myprofile") {
@@ -179,7 +186,7 @@ export default function SettingsClient() {
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
       toast.info("Perubahan pengaturan umum dibuang.");
     } else if (activeTab === "absensi") {
-      setCurrentEmailEnabled(savedEmailEnabled);
+      setCurrentAttendanceEmail(savedAttendanceEmail);
       toast.info("Perubahan pengaturan Absensi dibuang.");
     } else if (activeTab === "referral") {
       setCurrentReferral(savedReferral);
@@ -207,14 +214,10 @@ export default function SettingsClient() {
           toast.error(pagRes.error || checkRes.error || "Gagal menyimpan pengaturan umum.");
         }
       } else if (activeTab === "absensi") {
-        const res = await saveAttendanceEmailSettingAction(currentEmailEnabled);
+        const res = await saveAttendanceEmailSettingsAction(currentAttendanceEmail);
         if (res.success) {
-          setSavedEmailEnabled(currentEmailEnabled);
-          toast.success(
-            currentEmailEnabled
-              ? "Pengaturan disetujui: Email absensi DIAKTIFKAN."
-              : "Pengaturan disetujui: Email absensi DINONAKTIFKAN."
-          );
+          setSavedAttendanceEmail(currentAttendanceEmail);
+          toast.success("Pengaturan email absensi berhasil disimpan.");
         } else {
           toast.error(res.error || "Gagal menyimpan pengaturan absensi.");
         }
@@ -315,8 +318,8 @@ export default function SettingsClient() {
 
             {activeTab === "absensi" && (
               <AbsensiPanel
-                value={currentEmailEnabled}
-                onChange={setCurrentEmailEnabled}
+                value={currentAttendanceEmail}
+                onChange={setCurrentAttendanceEmail}
               />
             )}
 

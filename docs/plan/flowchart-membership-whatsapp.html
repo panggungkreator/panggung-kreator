@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pelunasan membership dan konfirmasi WhatsApp</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; color: var(--foreground, CanvasText); font: 16px/1.5 var(--font-sans, system-ui, sans-serif); }
+    figure { max-width: 520px; margin: 0 auto; }
+    figcaption { margin: 0 0 14px; font-size: 14px; color: var(--muted-foreground, inherit); }
+    svg { display: block; width: 100%; height: auto; }
+    .node { fill: var(--card, Canvas); stroke: var(--foreground, CanvasText); stroke-width: 1.1; }
+    .highlight { fill: var(--secondary, Canvas); stroke-width: 1.8; }
+    .edge { fill: none; stroke: currentColor; stroke-width: 1.3; marker-end: url(#membership-arrow); }
+    .label { fill: currentColor; font-size: 16px; font-weight: 650; }
+    .detail, .branch { fill: currentColor; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <figure>
+    <figcaption>Usulan alur setelah pembayaran membership</figcaption>
+    <svg viewBox="0 0 480 792" role="img" aria-labelledby="membership-title membership-desc">
+      <title id="membership-title">Pelunasan membership dan konfirmasi WhatsApp</title>
+      <desc id="membership-desc">Sistem memverifikasi pelunasan di Mayar dan mengaktifkan membership. Member menghubungi admin melalui WhatsApp. Admin mencocokkan order dan nomor WhatsApp, lalu menambahkan member ke grup, mengirim konfirmasi, dan memperbarui status di admin.</desc>
+      <defs>
+        <marker id="membership-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0 0 8 4 0 8z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <g class="edges">
+        <path class="edge" d="M156 52V76"/>
+        <path class="edge" d="M156 136V164"/>
+        <path class="edge" d="M304 208H332"/>
+        <path class="edge" d="M156 252V288"/>
+        <path class="edge" d="M156 352V380"/>
+        <path class="edge" d="M156 448V476"/>
+        <path class="edge" d="M304 520H332"/>
+        <path class="edge" d="M156 564V604"/>
+        <path class="edge" d="M400 556V628"/>
+        <path class="edge" d="M324 674H316Q308 674 308 666V576Q308 568 300 568H245Q237 568 237 560V541"/>
+        <path class="edge" d="M156 680V720"/>
+      </g>
+      <g text-anchor="middle">
+        <rect class="node" x="12" y="4" width="288" height="48" rx="24"/>
+        <text class="label" x="156" y="34">Member bayar via Mayar</text>
+
+        <rect class="node" x="12" y="76" width="288" height="60" rx="8"/>
+        <text class="label" x="156" y="101">Sistem cek pembayaran ke Mayar</text>
+        <text class="detail" x="156" y="122">Verifikasi status, Order ID, dan nominal</text>
+
+        <polygon class="node" points="156,164 304,208 156,252 8,208"/>
+        <text class="label" x="156" y="213">Lunas dan cocok?</text>
+        <text class="branch" x="314" y="195">Tidak</text>
+        <text class="branch" x="174" y="275">Ya</text>
+
+        <rect class="node" x="332" y="176" width="136" height="64" rx="8"/>
+        <text class="label" x="400" y="202">Cek ulang</text>
+        <text class="detail" x="400" y="223">Akses tertunda</text>
+
+        <rect class="node highlight" x="12" y="288" width="288" height="64" rx="8"/>
+        <text class="label" x="156" y="314">Membership aktif otomatis</text>
+        <text class="detail" x="156" y="336">Status admin berubah menjadi Lunas</text>
+
+        <rect class="node" x="12" y="380" width="288" height="68" rx="8"/>
+        <text class="label" x="156" y="407">Member klik “Minta Masuk Grup”</text>
+        <text class="detail" x="156" y="430">WhatsApp admin terbuka dengan Order ID</text>
+
+        <polygon class="node" points="156,476 304,520 156,564 8,520"/>
+        <text class="label" x="156" y="515">Admin cocokkan order</text>
+        <text class="label" x="156" y="535">dan nomor WhatsApp?</text>
+        <text class="branch" x="314" y="507">Tidak</text>
+        <text class="branch" x="174" y="590">Ya</text>
+
+        <rect class="node" x="332" y="484" width="136" height="72" rx="8"/>
+        <text class="label" x="400" y="513">Minta data</text>
+        <text class="label" x="400" y="534">yang kurang</text>
+
+        <rect class="node" x="324" y="628" width="144" height="76" rx="8"/>
+        <text class="label" x="396" y="657">Member kirim</text>
+        <text class="detail" x="396" y="679">detail yang diminta</text>
+
+        <rect class="node highlight" x="12" y="604" width="280" height="76" rx="8"/>
+        <text class="label" x="152" y="634">Admin tambahkan member ke grup</text>
+        <text class="detail" x="152" y="657">Lalu konfirmasi lewat chat WhatsApp</text>
+
+        <rect class="node" x="12" y="720" width="280" height="52" rx="26"/>
+        <text class="label" x="152" y="752">Admin tandai “Sudah Masuk Grup”</text>
+      </g>
+    </svg>
+  </figure>
+</body>
+</html>

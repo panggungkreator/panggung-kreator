@@ -3,7 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import nodemailer from "nodemailer";
-import { getAttendanceEmailSettingAction } from "@/lib/actions/settings-actions";
+import { getAttendanceEmailSettingsAction } from "@/lib/actions/settings-actions";
+import { renderAttendanceConfirmation } from "@/lib/email-templates/attendance-confirmation";
 
 export async function checkAttendanceStatusAction(eventId: string) {
   try {
@@ -185,9 +186,9 @@ export async function recordAttendanceAction(eventId: string) {
 
 
     // 6. Kirim Email Konfirmasi (jika fitur aktif di Settings & SMTP dikonfigurasi)
-    const isEmailEnabled = await getAttendanceEmailSettingAction();
+    const emailSettings = await getAttendanceEmailSettingsAction();
 
-    if (isEmailEnabled && userEmail && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    if (emailSettings.enabled && userEmail && process.env.SMTP_USER && process.env.SMTP_PASS) {
       try {
         const transporter = nodemailer.createTransport({
           host: process.env.SMTP_HOST || "smtp.gmail.com",
@@ -199,43 +200,10 @@ export async function recordAttendanceAction(eventId: string) {
           },
         });
 
-        const formattedDate = event.event_date
-          ? new Date(event.event_date).toLocaleDateString("id-ID", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })
-          : "-";
-
         await transporter.sendMail({
           from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
           to: userEmail,
-          subject: `Konfirmasi Kehadiran: ${event.title}`,
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #111; background-color: #ffffff; border: 1px solid #e5e7eb;">
-              <h2 style="color: #000; border-bottom: 2px solid #ffe78a; padding-bottom: 8px;">Konfirmasi Kehadiran Acara 🎟️</h2>
-              <p style="font-size: 14px;">Halo <strong>${userName}</strong>,</p>
-              <p style="font-size: 14px; line-height: 1.6;">
-                Terima kasih telah hadir di acara komunitas Panggung Kreator. Presensi Anda telah berhasil dicatat oleh sistem.
-              </p>
-              
-              <div style="background-color: #f9fafb; border-left: 4px solid #000; padding: 16px; margin: 20px 0;">
-                <h3 style="margin-top: 0; font-size: 16px; color: #111;">${event.title}</h3>
-                <p style="margin: 4px 0; font-size: 13px; color: #4b5563;">📅 <strong>Tanggal:</strong> ${formattedDate}</p>
-                <p style="margin: 4px 0; font-size: 13px; color: #4b5563;">⏰ <strong>Waktu:</strong> ${event.start_time || "-"} - ${event.end_time || "Selesai"}</p>
-                <p style="margin: 4px 0; font-size: 13px; color: #4b5563;">📍 <strong>Tempat:</strong> ${event.location || "Venue Komunitas"}</p>
-              </div>
-
-              <p style="font-size: 13px; color: #6b7280;">
-                Terus bertumbuh dan nikmati proses berkembang bersama lingkungan yang suportif!
-              </p>
-              <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-              <p style="font-size: 11px; color: #9ca3af; text-align: center; font-family: monospace;">
-                PANGGUNG KREATOR · BANDUNG
-              </p>
-            </div>
-          `,
+          ...renderAttendanceConfirmation(emailSettings.copy, userName, event),
         });
       } catch (emailErr) {
         console.error("Gagal mengirim email konfirmasi presensi:", emailErr);
@@ -321,9 +289,9 @@ export async function manualAttendanceAddAction(eventId: string, memberIds: stri
     }
 
     // 6. CEK SYSTEM SETTINGS: Apakah Email Absensi Aktif?
-    const isEmailEnabled = await getAttendanceEmailSettingAction();
+    const emailSettings = await getAttendanceEmailSettingsAction();
 
-    if (isEmailEnabled && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    if (emailSettings.enabled && process.env.SMTP_USER && process.env.SMTP_PASS) {
       // Fetch member details (email & name) for selected member IDs
       const { data: targetMembers } = await supabase
         .from("members")
@@ -342,16 +310,6 @@ export async function manualAttendanceAddAction(eventId: string, memberIds: stri
             },
           });
 
-          const formattedDate = event.event_date
-            ? new Date(event.event_date).toLocaleDateString("id-ID", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })
-            : "-";
-
-          // Send confirmation email to each registered member
           for (const m of targetMembers) {
             if (!m.email) continue;
             const userName = m.stage_name || m.full_name || "Kreator";
@@ -359,31 +317,7 @@ export async function manualAttendanceAddAction(eventId: string, memberIds: stri
             await transporter.sendMail({
               from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
               to: m.email,
-              subject: `Konfirmasi Kehadiran: ${event.title}`,
-              html: `
-                <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; color: #111; background-color: #ffffff; border: 1px solid #e5e7eb;">
-                  <h2 style="color: #000; border-bottom: 2px solid #ffe78a; padding-bottom: 8px;">Konfirmasi Kehadiran Acara 🎟️</h2>
-                  <p style="font-size: 14px;">Halo <strong>${userName}</strong>,</p>
-                  <p style="font-size: 14px; line-height: 1.6;">
-                    Terima kasih telah hadir di acara komunitas Panggung Kreator. Presensi Anda telah berhasil dicatat oleh admin.
-                  </p>
-                  
-                  <div style="background-color: #f9fafb; border-left: 4px solid #000; padding: 16px; margin: 20px 0;">
-                    <h3 style="margin-top: 0; font-size: 16px; color: #111;">${event.title}</h3>
-                    <p style="margin: 4px 0; font-size: 13px; color: #4b5563;">📅 <strong>Tanggal:</strong> ${formattedDate}</p>
-                    <p style="margin: 4px 0; font-size: 13px; color: #4b5563;">⏰ <strong>Waktu:</strong> ${event.start_time || "-"} - ${event.end_time || "Selesai"}</p>
-                    <p style="margin: 4px 0; font-size: 13px; color: #4b5563;">📍 <strong>Tempat:</strong> ${event.location || "Venue Komunitas"}</p>
-                  </div>
-
-                  <p style="font-size: 13px; color: #6b7280;">
-                    Terus bertumbuh dan nikmati proses berkembang bersama lingkungan yang suportif!
-                  </p>
-                  <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;" />
-                  <p style="font-size: 11px; color: #9ca3af; text-align: center; font-family: monospace;">
-                    PANGGUNG KREATOR · BANDUNG
-                  </p>
-                </div>
-              `,
+              ...renderAttendanceConfirmation(emailSettings.copy, userName, event),
             });
           }
         } catch (emailErr) {

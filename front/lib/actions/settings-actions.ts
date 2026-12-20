@@ -4,6 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { syncDualOperation } from "@/lib/supabase/dual-sync";
 import { revalidatePath } from "next/cache";
+import {
+  DEFAULT_ATTENDANCE_EMAIL_SETTINGS,
+  isAttendanceEmailCopy,
+  type AttendanceEmailSettings,
+} from "@/lib/email-templates/attendance-confirmation";
 
 // ═══ PAGINATION LIMIT SETTINGS ═══
 
@@ -86,50 +91,66 @@ export interface ReferralCommissionSettings {
   percentage: string;
 }
 
-export async function getAttendanceEmailSettingAction(): Promise<boolean> {
+export async function getAttendanceEmailSettingsAction(): Promise<AttendanceEmailSettings> {
+  const defaults = DEFAULT_ATTENDANCE_EMAIL_SETTINGS;
   try {
-    const supabase = createServiceRoleClient();
-    const { data, error } = await supabase
+    const { data, error } = await createServiceRoleClient()
       .from("system_settings")
-      .select("value")
-      .eq("key", "attendance_email_enabled")
-      .maybeSingle();
+      .select("key, value")
+      .in("key", ["attendance_email_enabled", "attendance_email_copy"]);
 
-    if (error) {
-      console.warn("system_settings query error:", error.message);
+    if (error) throw error;
+
+    const enabled = data.find((setting) => setting.key === "attendance_email_enabled")?.value;
+    const savedCopy = data.find((setting) => setting.key === "attendance_email_copy")?.value;
+    let copy = defaults.copy;
+    if (typeof savedCopy === "string") {
+      try {
+        const parsed: unknown = JSON.parse(savedCopy);
+        if (isAttendanceEmailCopy(parsed)) copy = parsed;
+      } catch {
+        console.warn("[attendance-email] Invalid saved template");
+      }
     }
 
-    if (data && data.value !== undefined && data.value !== null) {
-      return data.value === "true" || data.value === true;
-    }
-  } catch (err) {
-    console.warn("system_settings table query error, fallback to true:", err);
+    return {
+      enabled: enabled == null ? defaults.enabled : enabled === "true" || enabled === true,
+      copy,
+    };
+  } catch (error) {
+    console.warn("[attendance-email] Could not read settings:", error);
+    return defaults;
   }
-  return true;
 }
 
-export async function saveAttendanceEmailSettingAction(enabled: boolean) {
+export async function saveAttendanceEmailSettingsAction(settings: AttendanceEmailSettings) {
   try {
-    const now = new Date().toISOString();
-    await syncDualOperation(async (client) => {
-      const { error } = await client
-        .from("system_settings")
-        .upsert(
-          {
-            key: "attendance_email_enabled",
-            value: enabled ? "true" : "false",
-            updated_at: now,
-          },
-          { onConflict: "key" }
-        );
+    const client = await createClient();
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) return { success: false, error: "Silakan masuk sebagai admin." };
+
+    const { data: member } = await client.from("members").select("role").eq("id", user.id).maybeSingle();
+    if (member?.role !== "admin") {
+      return { success: false, error: "Pengaturan email absensi hanya dapat diubah oleh admin." };
+    }
+
+    if (typeof settings?.enabled !== "boolean" || !isAttendanceEmailCopy(settings.copy)) {
+      return { success: false, error: "Isi subjek dan pesan email sesuai batas karakter." };
+    }
+
+    const updatedAt = new Date().toISOString();
+    await syncDualOperation(async (db) => {
+      const { error } = await db.from("system_settings").upsert([
+        { key: "attendance_email_enabled", value: String(settings.enabled), updated_at: updatedAt },
+        { key: "attendance_email_copy", value: JSON.stringify(settings.copy), updated_at: updatedAt },
+      ], { onConflict: "key" });
       if (error) throw error;
-      return true;
     });
 
-    return { success: true, enabled };
-  } catch (err: any) {
-    console.error("saveAttendanceEmailSettingAction error:", err);
-    return { success: false, error: err.message || "Gagal menyimpan ke database." };
+    return { success: true };
+  } catch (error) {
+    console.error("[attendance-email] Could not save settings:", error);
+    return { success: false, error: "Gagal menyimpan pengaturan email absensi." };
   }
 }
 
