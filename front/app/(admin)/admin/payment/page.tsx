@@ -1,6 +1,8 @@
 import React from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
+import { getReferralCommissionSettingsAction } from "@/lib/actions/settings-actions";
+import { calculateReferralCommission } from "@/lib/payments/referral-commission";
 import { redirect } from "next/navigation";
 import PaymentClient, { type AdminPaymentTransaction } from "./PaymentClient";
 
@@ -33,7 +35,7 @@ export default async function PaymentPage({
 
   const supabaseAdmin = createServiceRoleClient();
 
-  const [{ data: rawTx }, { data: rawDeliveries }] = await Promise.all([
+  const [{ data: rawTx }, { data: rawDeliveries }, referralSettings] = await Promise.all([
     supabaseAdmin
       .from("transactions")
       .select(`
@@ -88,6 +90,7 @@ export default async function PaymentPage({
     supabaseAdmin
       .from("payment_deliveries")
       .select("transaction_id, order_id, status, source, attempt_count, last_error, completed_at, updated_at"),
+    getReferralCommissionSettingsAction(),
   ]);
 
   type DeliveryRow = {
@@ -157,30 +160,58 @@ export default async function PaymentPage({
     if (d.transaction_id) deliveryByMayarTxId.set(d.transaction_id, d);
   }
 
-  const formattedTransactions: AdminPaymentTransaction[] = ((rawTx || []) as unknown as RawTxRow[]).map((tx) => {
+  const transactions = (rawTx ?? []) as unknown as RawTxRow[];
+  const pendingReferralCodes = Array.from(new Set(transactions.flatMap((tx) => {
+    const code = tx.referral_code || tx.affiliate_code_used;
+    return tx.status === "pending" && code ? [code] : [];
+  })));
+  const codeRewards = new Map<string, number>();
+  if (pendingReferralCodes.length) {
+    const { data: referralCodes, error } = await supabaseAdmin
+      .from("referral_codes")
+      .select("code, default_reward")
+      .in("code", pendingReferralCodes);
+
+    if (error) console.error("[admin/payment] Gagal memuat komisi per kode:", error.code);
+    for (const referral of referralCodes ?? []) {
+      codeRewards.set(referral.code, Number(referral.default_reward) || 0);
+    }
+  }
+
+  const formattedTransactions: AdminPaymentTransaction[] = transactions.map((tx) => {
     const delivery =
       (tx.mayar_transaction_id ? deliveryByMayarTxId.get(tx.mayar_transaction_id) : null) ||
       deliveryByOrderId.get(tx.id) ||
       null;
+    const referralCode = tx.referral_code || tx.affiliate_code_used || null;
+    const amounts = {
+      gross: Number(tx.gross_amount) || 0,
+      discount: Number(tx.discount_amount) || 0,
+      final: Number(tx.final_amount) || 0,
+      fee: Number(tx.payment_fee) || 0,
+    };
 
     return {
       id: tx.id,
       member_id: tx.member_id,
       package_id: tx.package_id,
       voucher_id: tx.voucher_id,
-      referral_code: tx.referral_code || tx.affiliate_code_used || null,
+      referral_code: referralCode,
       referred_by_id: tx.referred_by_id || null,
       commission_earned: Number(tx.commission_earned) || 0,
+      estimated_commission: tx.status === "pending" && (referralCode || tx.referred_by_id)
+        ? calculateReferralCommission(referralSettings, amounts, referralCode ? codeRewards.get(referralCode) : undefined)
+        : null,
       referral_credit_used: Number(tx.referral_credit_used) || 0,
       referrer_name: tx.referrer?.stage_name || tx.referrer?.full_name || null,
       referrer_email: tx.referrer?.email || null,
       order_id: tx.order_id,
       status: tx.status,
-      gross_amount: Number(tx.gross_amount) || 0,
-      discount_amount: Number(tx.discount_amount) || 0,
-      payment_fee: Number(tx.payment_fee) || 0,
+      gross_amount: amounts.gross,
+      discount_amount: amounts.discount,
+      payment_fee: amounts.fee,
       unique_code: Number(tx.unique_code) || 0,
-      final_amount: Number(tx.final_amount) || 0,
+      final_amount: amounts.final,
       payment_method: tx.payment_method || "QRIS (Mayar)",
       mayar_invoice_id: tx.mayar_invoice_id || null,
       mayar_transaction_id: tx.mayar_transaction_id || null,

@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Gift, Info, Percent, DollarSign, Sparkles } from "lucide-react";
-import { ReferralCommissionSettings } from "@/lib/actions/settings-actions";
+import type { ReferralCommissionSettings } from "@/lib/actions/settings-actions";
+import { calculateReferralCommission } from "@/lib/payments/referral-commission";
 
 interface ReferralPanelProps {
   value: ReferralCommissionSettings;
@@ -10,15 +11,8 @@ interface ReferralPanelProps {
 }
 
 export default function ReferralPanel({ value, onChange }: ReferralPanelProps) {
-  const sampleAmount = 49000;
-
-  const calculatedSampleReward = () => {
-    if (value.mode === "percentage") {
-      const pct = parseFloat(value.percentage) || 0;
-      return Math.round((sampleAmount * pct) / 100);
-    }
-    return parseInt(value.flatAmount.replace(/\D/g, ""), 10) || 0;
-  };
+  const samplePackage = 99000;
+  const sampleReward = calculateReferralCommission(value, { gross: samplePackage, discount: 0, final: 100000, fee: 1000 });
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("id-ID", {
@@ -101,10 +95,10 @@ export default function ReferralPanel({ value, onChange }: ReferralPanelProps) {
               </div>
               <div>
                 <span className="text-xs font-bold text-text-primary block">
-                  Persentase (%) dari Total Bayar
+                  Persentase dari Subtotal Paket
                 </span>
                 <span className="text-[11px] text-text-secondary block mt-0.5">
-                  Reward dihitung proporsional dari harga yang dibayar member.
+                  Komisi dihitung dari harga paket setelah diskon.
                 </span>
               </div>
             </button>
@@ -130,7 +124,7 @@ export default function ReferralPanel({ value, onChange }: ReferralPanelProps) {
               />
             </div>
             <p className="text-[11px] text-text-secondary">
-              Nominal ini akan otomatis mengisi nilai reward saat admin mengonfirmasi pembayaran lunas di halaman Payment.
+              Nominal ini dipakai saat pembayaran terverifikasi dan kode referral memakai pengaturan global.
             </p>
           </div>
         ) : (
@@ -154,20 +148,20 @@ export default function ReferralPanel({ value, onChange }: ReferralPanelProps) {
               </span>
             </div>
             <p className="text-[11px] text-text-secondary">
-              Persentase dihitung dari tagihan akhir yang dibayarkan peserta saat checkout.
+              Biaya layanan QRIS dikeluarkan dari dasar perhitungan.
             </p>
           </div>
         )}
 
         {/* LIVE CALCULATION PREVIEW */}
         <div className="p-4 bg-bg-well/40 border border-border-default rounded-xl space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
               <Sparkles size={14} className="text-amber-500" />
               Preview Simulasi Kalkulasi
             </span>
             <span className="text-[10px] font-mono text-text-secondary">
-              Sample Transaksi: {formatCurrency(sampleAmount)}
+              Subtotal paket {formatCurrency(samplePackage)}
             </span>
           </div>
 
@@ -176,7 +170,7 @@ export default function ReferralPanel({ value, onChange }: ReferralPanelProps) {
               Est. Reward ke Pemilik Kode:
             </span>
             <span className="text-sm font-extrabold text-emerald-600 font-mono">
-              {formatCurrency(calculatedSampleReward())}
+              {formatCurrency(sampleReward)}
             </span>
           </div>
         </div>
@@ -189,13 +183,10 @@ export default function ReferralPanel({ value, onChange }: ReferralPanelProps) {
           </div>
           <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed text-blue-600/90 dark:text-blue-400/90">
             <li>
-              <strong>Override Manual Admin (Tertinggi):</strong> Ditentukan admin saat klik &apos;Konfirmasi Lunas&apos; di <code>/admin/payment</code>.
+              Nominal khusus pada kode referral dipakai jika lebih dari nol.
             </li>
             <li>
-              <strong>Default Kode Referral:</strong> Ditentukan khusus per kode di halaman <code>/admin/referral</code>.
-            </li>
-            <li>
-              <strong>Pengaturan Global (Terendah):</strong> Pengaturan di halaman ini sebagai acuan bawaan utama sistem.
+              Pengaturan global dipakai untuk kode dengan nominal bawaan.
             </li>
           </ol>
         </div>

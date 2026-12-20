@@ -8,6 +8,7 @@ import { getReferralCommissionSettingsAction } from "@/lib/actions/settings-acti
 import { sendReferralRewardNotificationEmail } from "@/lib/actions/referral-actions";
 import { notifyAdminGroupPaymentPaid } from "@/lib/notifications/whatsapp-admin";
 import { getMembershipGroupInvite } from "./membership-whatsapp";
+import { calculateReferralCommission } from "./referral-commission";
 
 export type SettlementSource = "webhook" | "poll" | "admin_check";
 
@@ -52,6 +53,7 @@ export async function settleTransaction({
       member_id,
       package_id,
       referral_code,
+      affiliate_code_used,
       referred_by_id,
       gross_amount,
       discount_amount,
@@ -108,6 +110,8 @@ export async function settleTransaction({
   const payingMember = existingTx.members as unknown as PayingMemberRow | null;
   const pkg = existingTx.packages as unknown as PackageRow | null;
 
+  const referralCode = existingTx.referral_code || existingTx.affiliate_code_used;
+
   // Resolve Referrer ID
   let referrerId: string | null = existingTx.referred_by_id;
 
@@ -115,11 +119,11 @@ export async function settleTransaction({
     referrerId = payingMember.referred_by || payingMember.referred_by_member_id || null;
   }
 
-  if (!referrerId && existingTx.referral_code) {
+  if (!referrerId && referralCode) {
     const { data: rc } = await supabaseAdmin
       .from("referral_codes")
       .select("owner_member_id")
-      .eq("code", existingTx.referral_code)
+      .eq("code", referralCode)
       .maybeSingle();
 
     if (rc?.owner_member_id) {
@@ -128,7 +132,7 @@ export async function settleTransaction({
       const { data: refMem } = await supabaseAdmin
         .from("members")
         .select("id")
-        .or(`affiliate_code.eq.${existingTx.referral_code},my_referral_code.eq.${existingTx.referral_code}`)
+        .or(`affiliate_code.eq.${referralCode},my_referral_code.eq.${referralCode}`)
         .maybeSingle();
       if (refMem?.id) {
         referrerId = refMem.id;
@@ -177,42 +181,27 @@ export async function settleTransaction({
 
   // Calculate referral reward from pure product subtotal (excluding QRIS payment fee)
   let cleanRewardAmount = 0;
-  if (referrerId || existingTx.referral_code) {
+  if (referrerId || referralCode) {
     const settings = await getReferralCommissionSettingsAction();
 
     let customReward = 0;
-    if (existingTx.referral_code) {
+    if (referralCode) {
       const { data: rc } = await supabaseAdmin
         .from("referral_codes")
         .select("default_reward")
-        .eq("code", existingTx.referral_code)
+        .eq("code", referralCode)
         .maybeSingle();
       if (rc?.default_reward && Number(rc.default_reward) > 0) {
         customReward = Number(rc.default_reward);
       }
     }
 
-    if (customReward > 0) {
-      cleanRewardAmount = customReward;
-    } else if (settings.mode === "percentage") {
-      const pct = parseFloat(settings.percentage) || 30;
-      const gross = Number(existingTx.gross_amount) || 0;
-      const discount = Number(existingTx.discount_amount) || 0;
-      let pureProductPrice = Math.max(0, gross - discount);
-
-      if (pureProductPrice <= 0) {
-        const finalAmt = Number(existingTx.final_amount) || 0;
-        const fee = Number(existingTx.payment_fee) || 0;
-        pureProductPrice = Math.max(0, finalAmt - fee);
-      }
-      if (pureProductPrice <= 0) {
-        pureProductPrice = 49000;
-      }
-
-      cleanRewardAmount = Math.round((pureProductPrice * pct) / 100);
-    } else {
-      cleanRewardAmount = parseInt(settings.flatAmount.replace(/\D/g, ""), 10) || 10000;
-    }
+    cleanRewardAmount = calculateReferralCommission(settings, {
+      gross: Number(existingTx.gross_amount) || 0,
+      discount: Number(existingTx.discount_amount) || 0,
+      final: Number(existingTx.final_amount) || 0,
+      fee: Number(existingTx.payment_fee) || 0,
+    }, customReward);
   }
 
   // Update commission_earned & referred_by_id on transactions
@@ -243,11 +232,11 @@ export async function settleTransaction({
       newReferrerBalance = currentBalance + cleanRewardAmount;
 
       let referralCodeId: string | null = null;
-      if (existingTx.referral_code) {
+      if (referralCode) {
         const { data: rc } = await supabaseAdmin
           .from("referral_codes")
           .select("id, total_revenue")
-          .eq("code", existingTx.referral_code)
+          .eq("code", referralCode)
           .maybeSingle();
 
         if (rc) {
@@ -303,7 +292,7 @@ export async function settleTransaction({
           sendReferralRewardNotificationEmail({
             recipientEmail: refUser.email,
             recipientName: refUser.stage_name || refUser.full_name || "Kreator",
-            referralCode: existingTx.referral_code || "KODE REFERRAL",
+            referralCode: referralCode || "KODE REFERRAL",
             newMemberName: payingMember?.full_name || "Member Baru",
             packageName: pkg?.name || "Akademi Membership",
             finalAmount: Number(existingTx.final_amount || 0),

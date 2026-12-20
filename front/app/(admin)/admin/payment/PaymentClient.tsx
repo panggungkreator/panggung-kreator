@@ -44,6 +44,7 @@ export interface AdminPaymentTransaction {
   referral_code: string | null;
   referred_by_id: string | null;
   commission_earned: number;
+  estimated_commission: number | null;
   referral_credit_used: number;
   referrer_name: string | null;
   referrer_email: string | null;
@@ -635,11 +636,11 @@ export default function PaymentClient({
         title={detailTx?.member_name || "Detail Pembayaran"}
         subtitle={detailTx ? `${detailTx.order_id} · ${detailTx.member_email}` : ""}
         footer={
-          <div className="flex flex-wrap gap-2.5 w-full">
+          <div className="grid w-full grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setDetailTxId(null)}
-              className="flex-1 px-4 py-2.5 text-xs font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full transition-all cursor-pointer"
+              className="min-h-11 px-2 py-2.5 text-xs font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full transition-all cursor-pointer"
             >
               Tutup
             </button>
@@ -648,7 +649,7 @@ export default function PaymentClient({
                 type="button"
                 disabled={deletingId === detailTx.id}
                 onClick={() => setDeleteTarget(detailTx)}
-                className="px-4 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="min-h-11 px-2 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Hapus
@@ -659,10 +660,10 @@ export default function PaymentClient({
                 type="button"
                 onClick={() => handleCheckMayarStatus(detailTx)}
                 disabled={checkingId !== null}
-                className="flex-1 px-4 py-2.5 text-xs font-bold text-white bg-zinc-900 hover:bg-[#bc151b] dark:bg-white dark:text-zinc-900 dark:hover:bg-[#bc151b] dark:hover:text-white rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="min-h-11 px-2 py-2.5 text-center text-xs font-bold text-white bg-zinc-900 hover:bg-[#bc151b] dark:bg-white dark:text-zinc-900 dark:hover:bg-[#bc151b] dark:hover:text-white rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${checkingId === detailTx.id ? "animate-spin" : ""}`} />
-                {checkingId === detailTx.id ? "Mengecek..." : "Cek Status Mayar"}
+                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingId === detailTx.id ? "animate-spin" : ""}`} />
+                {checkingId === detailTx.id ? "Mengecek..." : "Cek Mayar"}
               </button>
             )}
             {detailTx?.payment_link && (
@@ -670,10 +671,10 @@ export default function PaymentClient({
                 href={detailTx.payment_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 px-4 py-2.5 text-xs font-bold text-white bg-[#bc151b] hover:opacity-90 rounded-full transition-all inline-flex items-center justify-center gap-1.5"
+                className="min-h-11 px-2 py-2.5 text-center text-xs font-bold text-white bg-[#bc151b] hover:opacity-90 rounded-full transition-all inline-flex items-center justify-center gap-1.5"
               >
                 Invoice Mayar
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               </a>
             )}
           </div>
@@ -803,14 +804,28 @@ export default function PaymentClient({
                   <span className="font-mono text-right">+ {formatCurrency(detailTx.payment_fee)}</span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-zinc-500 dark:text-zinc-400 shrink-0">Referral / Komisi</span>
-                  <span className="font-mono text-right">
-                    {detailTx.referral_code
-                      ? `${detailTx.referral_code} (${formatCurrency(detailTx.commission_earned)})`
-                      : "-"}
-                  </span>
-                </div>
+                {(detailTx.referral_code || detailTx.referred_by_id) && (
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-zinc-500 dark:text-zinc-400">Komisi Referral</p>
+                      {detailTx.referral_code && <p className="mt-1 break-all font-mono">{detailTx.referral_code}</p>}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {detailTx.status === "paid" || detailTx.estimated_commission !== null ? (
+                        <>
+                          <p className="font-mono font-bold">{formatCurrency(
+                            detailTx.status === "paid" ? detailTx.commission_earned : detailTx.estimated_commission ?? 0,
+                          )}</p>
+                          <p className="mt-1 text-text-secondary">
+                            {detailTx.status === "paid" ? "Tercatat" : "Estimasi saat lunas"}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-text-secondary">Tidak dibukukan</p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {detailTx.unique_code > 0 && (
                   <div className="flex items-center justify-between gap-4">
