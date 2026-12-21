@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import Image from "next/image";
 import Link from "next/link";
@@ -28,7 +28,7 @@ export default function Header() {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
     };
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
 
     let active = true;
     let unsubscribe: (() => void) | undefined;
@@ -77,44 +77,6 @@ export default function Header() {
     { label: "Galeri", href: "/galeri" },
     { label: "Kolaborasi", href: "/kolaborasi" },
   ];
-
-  /**
-   * Smooth-scroll to an anchor target using the global Lenis instance.
-   * Closes the mobile menu first if open, then scrolls after a brief delay
-   * so the layout has time to reflow.
-   */
-  const handleSmoothScroll = useCallback(
-    (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
-      e.preventDefault();
-      const wasMenuOpen = isMobileMenuOpen;
-      if (wasMenuOpen) setIsMobileMenuOpen(false);
-
-      const scrollToTarget = () => {
-        const el = document.querySelector(hash);
-        if (!el) return;
-
-        if (window.__lenis) {
-          window.__lenis.scrollTo(el as HTMLElement, {
-            offset: -90,
-            duration: 1.8,
-            easing: (t: number) => 1 - Math.pow(1 - t, 4),
-          });
-        } else {
-          el.scrollIntoView({ behavior: "smooth" });
-        }
-
-        window.history.pushState(null, "", hash);
-      };
-
-      // If mobile menu was open, give it time to close before scrolling
-      if (wasMenuOpen) {
-        setTimeout(scrollToTarget, 150);
-      } else {
-        scrollToTarget();
-      }
-    },
-    [isMobileMenuOpen]
-  );
 
   return (
     <>

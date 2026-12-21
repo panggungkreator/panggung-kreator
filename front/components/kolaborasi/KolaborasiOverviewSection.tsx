@@ -84,7 +84,7 @@ export default function KolaborasiOverviewSection() {
                   ref={stat.ref}
                   className="text-3xl md:text-5xl font-black tracking-tighter text-[#2c2c2c] dark:text-white leading-none mb-3"
                 >
-                  0{stat.suffix}
+                  300{stat.suffix}
                 </div>
               ) : (
                 <div className="text-xl md:text-3xl font-black tracking-tighter text-[#2c2c2c] dark:text-white leading-none mb-3 uppercase">

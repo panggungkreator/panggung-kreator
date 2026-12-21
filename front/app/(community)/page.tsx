@@ -10,6 +10,7 @@ import ValuesSection from "@/components/community/ValuesSection";
 import CollaborationsSection from "@/components/community/CollaborationsSection";
 import { publicPageMetadata, siteDescription, siteLogo, siteName, siteTitle, siteUrl } from "@/lib/seo";
 
+export const revalidate = 300;
 export const metadata = publicPageMetadata("/", siteTitle, siteDescription);
 
 const structuredData = {

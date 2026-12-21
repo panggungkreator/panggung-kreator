@@ -63,6 +63,18 @@ export async function proxy(request: NextRequest) {
     );
   }
 
+  // Fast-path: skip Supabase Auth round-trip on public marketing routes when no auth cookie is present.
+  const PUBLIC_ROOT_PREFIXES = ["/tentang", "/galeri", "/kolaborasi", "/media-kit", "/privacy", "/terms"];
+  const isPublicRootRoute =
+    isRootDomain &&
+    (pathname === "/" ||
+      PUBLIC_ROOT_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`)));
+  const hasSupabaseCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+
+  if (isPublicRootRoute && !hasSupabaseCookie) {
+    return NextResponse.next();
+  }
+
   // 4. Initialize Supabase Client with dynamic cookie domain
   let response = NextResponse.next({
     request: {

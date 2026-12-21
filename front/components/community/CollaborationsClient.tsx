@@ -2,10 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
 
 export interface PartnerItem {
   id: string;
@@ -23,98 +19,43 @@ interface CollaborationsClientProps {
   partners: PartnerItem[];
 }
 
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 export default function CollaborationsClient({ partners }: CollaborationsClientProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const logoRefs = useRef<(HTMLElement | null)[]>([]);
+  const [isVisible, setIsVisible] = useState(false);
 
   // State to track images that fail to load, falling back to typography badge
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const cardEl = cardRef.current;
     const sectionEl = containerRef.current;
-    if (!sectionEl || !cardEl) return;
+    if (!sectionEl) return;
 
-    const validLogos = logoRefs.current.filter((el): el is HTMLElement => el !== null);
-
-    // Initial state: hidden slightly below
-    gsap.set(cardEl, { opacity: 0, y: 30 });
-    if (validLogos.length > 0) {
-      gsap.set(validLogos, { opacity: 0, y: 20 });
+    if (
+      typeof window === "undefined" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !("IntersectionObserver" in window)
+    ) {
+      setIsVisible(true);
+      return;
     }
 
-    let isTriggered = false;
-
-    const triggerEntrance = () => {
-      if (isTriggered) return;
-      isTriggered = true;
-
-      const tl = gsap.timeline();
-      tl.to(cardEl, {
-        opacity: 1,
-        y: 0,
-        duration: 0.7,
-        ease: "power3.out",
-      });
-
-      if (validLogos.length > 0) {
-        tl.to(
-          validLogos,
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.5,
-            stagger: 0.05,
-            ease: "power2.out",
-          },
-          "-=0.35"
-        );
-      }
-    };
-
-    // 1. Primary: IntersectionObserver to guarantee trigger on mobile (triggers as soon as 10% enters viewport)
-    let observer: IntersectionObserver | null = null;
-    if (typeof window !== "undefined" && "IntersectionObserver" in window) {
-      observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
-            triggerEntrance();
-            observer?.disconnect();
-          }
-        },
-        {
-          threshold: 0.08,
-          rootMargin: "0px 0px -50px 0px",
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
         }
-      );
-      observer.observe(sectionEl);
-    }
-
-    // 2. ScrollTrigger with early start threshold and once: true
-    const st = ScrollTrigger.create({
-      trigger: sectionEl,
-      start: "top 92%",
-      onEnter: triggerEntrance,
-      invalidateOnRefresh: true,
-      once: true,
-    });
-
-    ScrollTrigger.refresh();
-
-    return () => {
-      if (observer) observer.disconnect();
-      st.kill();
-      // Ensure elements remain visible on unmount
-      if (cardEl) {
-        cardEl.style.opacity = "1";
-        cardEl.style.transform = "none";
+      },
+      {
+        threshold: 0.08,
+        rootMargin: "0px 0px -40px 0px",
       }
-      validLogos.forEach((el) => {
-        el.style.opacity = "1";
-        el.style.transform = "none";
-      });
-    };
+    );
+    observer.observe(sectionEl);
+
+    return () => observer.disconnect();
   }, []);
 
   const handleImageError = (partnerId: string) => {
@@ -125,12 +66,16 @@ export default function CollaborationsClient({ partners }: CollaborationsClientP
     <section
       id="kolaborasi"
       ref={containerRef}
-      className="relative bg-white py-16 md:py-24 px-4 sm:px-6 md:px-12 lg:px-16 transition-colors duration-300"
+      className="relative bg-white dark:bg-[#2c2c2c] py-16 md:py-24 px-4 sm:px-6 md:px-12 lg:px-16 transition-colors duration-300"
     >
       {/* Main Container (Clean, Minimalist & Focused) */}
       <div
-        ref={cardRef}
-        className="max-w-6xl mx-auto bg-white dark:bg-[#2c2c2c]  p-8 sm:p-12 md:p-16 lg:p-20 relative rounded-none shadow-none"
+        className="max-w-6xl mx-auto bg-white dark:bg-[#2c2c2c] p-8 sm:p-12 md:p-16 lg:p-20 relative rounded-none shadow-none"
+        style={{
+          opacity: isVisible ? 1 : 0,
+          transform: isVisible ? "translate3d(0, 0, 0)" : "translate3d(0, 30px, 0)",
+          transition: `opacity 0.7s ${EASE_OUT}, transform 0.7s ${EASE_OUT}`,
+        }}
       >
         {/* Centered Heading Block (Matching the reference layout) */}
         <div className="text-center max-w-2xl mx-auto mb-8 md:mb-12">
@@ -163,11 +108,13 @@ export default function CollaborationsClient({ partners }: CollaborationsClientP
               return (
                 <div
                   key={partner.id}
-                  ref={(el: any) => {
-                    logoRefs.current[idx] = el as HTMLElement | null;
-                  }}
                   title={`${partner.name}${partner.type ? ` (${partner.type})` : ""}`}
                   className="flex items-center justify-center transition-all duration-300"
+                  style={{
+                    opacity: isVisible ? 1 : 0,
+                    transform: isVisible ? "translate3d(0, 0, 0)" : "translate3d(0, 20px, 0)",
+                    transition: `opacity 0.5s ${EASE_OUT} ${0.15 + idx * 0.05}s, transform 0.5s ${EASE_OUT} ${0.15 + idx * 0.05}s`,
+                  }}
                 >
                   {hasLogo ? (
                     <div className="relative flex items-center justify-center p-2 min-h-[80px] sm:min-h-[96px] md:min-h-[112px]">
@@ -175,9 +122,12 @@ export default function CollaborationsClient({ partners }: CollaborationsClientP
                       <img
                         src={partner.logo_url!}
                         alt={partner.name}
+                        width={220}
+                        height={96}
                         onError={() => handleImageError(partner.id)}
                         className="h-12 sm:h-20 md:h-24 lg:h-20 w-auto max-w-[220px] sm:max-w-[280px] md:max-w-[340px] object-contain opacity-90 hover:opacity-100 hover:scale-105 dark:invert dark:brightness-125 transition-all duration-300"
                         loading="lazy"
+                        decoding="async"
                       />
                     </div>
                   ) : (

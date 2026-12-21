@@ -63,7 +63,7 @@ export default function StatsBarSection() {
                 ref={s.ref}
                 className="text-4xl md:text-6xl font-black tracking-tighter text-[#2c2c2c] dark:text-white leading-none mb-3"
               >
-                0{s.suffix}
+                300{s.suffix}
               </div>
             ) : (
               <div className="text-2xl md:text-4xl font-black tracking-tighter text-[#2c2c2c] dark:text-white leading-none mb-3 uppercase font-sans">

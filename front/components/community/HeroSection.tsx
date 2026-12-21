@@ -23,7 +23,7 @@ export default function HeroSection() {
             <h1
               className="font-sans text-[clamp(2.25rem,6vw,5.5rem)] leading-[0.85] font-black uppercase tracking-tighter text-[#2c2c2c] dark:text-white mb-8"
             >
-              DARI panggung KECIL, MENJADI <span className="highlight-stabilo">VERSI TERBAIK DIRIMU</span>
+              DARI PANGGUNG KECIL, MENJADI <span className="highlight-stabilo">VERSI TERBAIK DIRIMU</span>
             </h1>
 
             <div className="w-full">
@@ -50,7 +50,7 @@ export default function HeroSection() {
 
           <div className="md:col-span-5 w-full flex justify-center">
             <div className="w-full max-w-[420px] aspect-[3/4] border-2 border-[#2c2c2c] dark:border-white rounded-none bg-neutral-50 dark:bg-neutral-950 relative overflow-hidden flex items-center justify-center group">
-              <div className="absolute inset-0 w-full h-[120%] -top-[10%] select-none">
+              <div className="absolute inset-0 w-full h-full select-none">
                 {/* Real Image with grayscale hover transition */}
                 <Image
                   src="/assets/hero.jpg"
@@ -59,7 +59,7 @@ export default function HeroSection() {
                   quality={65}
                   loading="eager"
                   fetchPriority="high"
-                  sizes="(max-width: 467px) calc(100vw - 48px), (max-width: 767px) 420px, (max-width: 1100px) 40vw, 420px"
+                  sizes="(max-width: 467px) calc(100vw - 48px), 420px"
                   className="object-cover grayscale group-hover:grayscale-0 transition-[filter] duration-700 ease-out"
                 />
 

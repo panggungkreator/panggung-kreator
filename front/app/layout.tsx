@@ -11,7 +11,6 @@ export const metadata: Metadata = {
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  style: ["normal", "italic"],
   variable: "--font-jakarta",
   display: "optional",
 });
@@ -24,7 +23,6 @@ const playfair = Playfair_Display({
 });
 
 import SmoothScroll from "@/components/ui/SmoothScroll";
-import PageTransitionLoader from "@/components/ui/PageTransitionLoader";
 import TopProgressBar from "@/components/ui/TopProgressBar";
 import ThemeScript from "@/components/ui/ThemeScript";
 import { cn } from "@/lib/utils";
@@ -46,7 +44,6 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <TopProgressBar />
-        <PageTransitionLoader />
         <SmoothScroll>{children}</SmoothScroll>
         <Toaster />
       </body>
