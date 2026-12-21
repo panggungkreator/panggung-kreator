@@ -57,7 +57,7 @@ export default function ValuesSection() {
         className="p-8 md:p-16 border-b border-[#2c2c2c] dark:border-white flex flex-col md:flex-row md:items-end justify-between gap-6"
       >
         <div>
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
             [ NILAI KOMUNITAS ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none text-[#2c2c2c] dark:text-white">
@@ -84,7 +84,7 @@ export default function ValuesSection() {
               <h3 className="text-lg font-black uppercase tracking-wider text-[#2c2c2c] dark:text-white mb-1">
                 {v.title}
               </h3>
-              <span className="text-[10px] font-black tracking-widest text-[#2c2c2c]/40 dark:text-white/40 uppercase block mb-4">
+              <span className="text-[10px] font-black tracking-widest text-[#2c2c2c]/65 dark:text-white/65 uppercase block mb-4">
                 [ {v.sub} ]
               </span>
               <p className="font-sans text-xs text-[#2c2c2c]/70 dark:text-white/70 leading-relaxed">

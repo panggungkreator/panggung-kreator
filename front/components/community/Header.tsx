@@ -1,22 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import Image from "next/image";
 import Link from "next/link";
-import { Sun, Moon, Menu, X, LogOut, User } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { performCompleteSignOut } from "@/lib/utils/auth-client";
-import { useRouter, usePathname } from "next/navigation";
-
-import ProfileSidebar from "@/app/myprofile/components/ProfileSidebar";
-import { MemberProfile } from "@/lib/types/member";
+import { Sun, Moon, Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 
 export default function Header() {
-  const router = useRouter();
   const pathname = usePathname();
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [mounted, setMounted] = useState(false);
-  const [user, setUser] = useState<any>(null);
-  const [memberProfile, setMemberProfile] = useState<MemberProfile | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -26,8 +20,6 @@ export default function Header() {
   }, [pathname]);
 
   useEffect(() => {
-    setMounted(true);
-
     // Initialize theme from HTML class list or localStorage
     const isDark = document.documentElement.classList.contains("dark");
     setTheme(isDark ? "dark" : "light");
@@ -38,35 +30,34 @@ export default function Header() {
     };
     window.addEventListener("scroll", handleScroll);
 
-    // Supabase Auth session check
-    const supabase = createClient();
-    const fetchSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        setUser(session.user);
-        const { data: memberData } = await supabase
-          .from("members")
-          .select("*, interests:member_interests(*)")
-          .eq("id", session.user.id)
-          .single();
-        if (memberData) {
-          setMemberProfile(memberData as MemberProfile);
-        }
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    async function connectSession() {
+      try {
+        const { createClient } = await import("@/lib/supabase/client");
+        if (!active) return;
+        const { data: { subscription } } = createClient().auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+          setIsSignedIn(Boolean(session?.user));
+        });
+        unsubscribe = () => subscription.unsubscribe();
+      } catch (error) {
+        console.error("Gagal memuat sesi:", error);
       }
-    };
-    fetchSession();
+    }
 
-    // Listen for auth change
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
-      setUser(session?.user ?? null);
-      if (!session?.user) {
-        setMemberProfile(null);
-      }
-    });
+    // The subscription delivers the initial session and subsequent auth changes.
+    // Load the SDK after the first page resources finish loading.
+    if (document.readyState === "complete") {
+      void connectSession();
+    } else {
+      window.addEventListener("load", connectSession, { once: true });
+    }
 
     return () => {
+      active = false;
       window.removeEventListener("scroll", handleScroll);
-      subscription.unsubscribe();
+      window.removeEventListener("load", connectSession);
+      unsubscribe?.();
     };
   }, []);
 
@@ -78,15 +69,6 @@ export default function Header() {
       document.documentElement.classList.add("dark");
     } else {
       document.documentElement.classList.remove("dark");
-    }
-  };
-
-  const handleSignOut = async () => {
-    try {
-      setUser(null);
-      await performCompleteSignOut("/login");
-    } catch (error) {
-      console.error("Gagal keluar:", error);
     }
   };
 
@@ -145,21 +127,22 @@ export default function Header() {
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center group" onClick={() => setIsMobileMenuOpen(false)}>
-            <img src="/logo-dark.png" alt="Logo" className="h-16 w-auto dark:block hidden" />
-            <img src="/logo-light.png" alt="Logo" className="h-16 w-auto dark:hidden" />
+            <Image unoptimized src="/assets/panggung-kreator-logo-dark.webp" alt="Panggung Kreator" width={96} height={64} className="hidden dark:block" />
+            <Image unoptimized src="/assets/panggung-kreator-logo-light.webp" alt="Panggung Kreator" width={96} height={64} className="block dark:hidden" />
           </Link>
 
           {/* Central Nav Links (Desktop) */}
-          <nav className="hidden md:flex items-center gap-10">
+          <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-10">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
                   key={link.label}
                   href={link.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={`font-sans text-xs uppercase tracking-[0.2em] font-bold transition-all duration-200 ${isActive
                     ? "bg-[#ffe78a] text-black dark:bg-[#0762bd] dark:text-white px-3 py-1.5"
-                    : "text-[#2c2c2c]/60 hover:text-[#2c2c2c] dark:text-white/60 dark:hover:text-white px-3 py-1.5"
+                    : "text-[#2c2c2c]/75 hover:text-[#2c2c2c] dark:text-white/75 dark:hover:text-white px-3 py-1.5"
                     }`}
                 >
                   {link.label}
@@ -170,20 +153,20 @@ export default function Header() {
 
           {/* Right Side Controls (Desktop) */}
           <div className="hidden md:flex items-center gap-6">
-            {mounted ? (
-              <button
-                onClick={toggleTheme}
-                className="text-[#2c2c2c]/60 hover:text-[#2c2c2c] dark:text-white/60 dark:hover:text-white transition-colors cursor-pointer"
-                title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
-              >
-                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-              </button>
-            ) : null}
-            {user ? (
+            <button
+              type="button"
+              aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+              onClick={toggleTheme}
+              className="text-[#2c2c2c]/60 hover:text-[#2c2c2c] dark:text-white/60 dark:hover:text-white transition-colors cursor-pointer"
+              title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
+            >
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+            {isSignedIn ? (
               <div className="flex items-center gap-4">
                 <Link
                   href="/myprofile"
-                  className="font-sans text-xs uppercase tracking-[0.2em] text-[#2c2c2c]/60 hover:text-[#2c2c2c] dark:text-white/60 dark:hover:text-white transition-colors duration-200 font-bold"
+                  className="font-sans text-xs uppercase tracking-[0.2em] text-[#2c2c2c]/75 hover:text-[#2c2c2c] dark:text-white/75 dark:hover:text-white transition-colors duration-200 font-bold"
                 >
                   Profil Saya
                 </Link>
@@ -192,6 +175,7 @@ export default function Header() {
               <div className="flex items-center gap-5">
                 <Link
                   href="/login"
+                  prefetch={false}
                   className="w-full bg-[#2c2c2c] text-white dark:bg-white dark:text-[#2c2c2c] text-center text-xs uppercase tracking-[0.2em] font-bold py-3.5 px-6 border border-[#2c2c2c] dark:border-white transition-all duration-300"
                 >
                   Masuk
@@ -202,15 +186,18 @@ export default function Header() {
 
           {/* Mobile menu trigger */}
           <div className="flex items-center gap-4 md:hidden">
-            {mounted && (
-              <button
-                onClick={toggleTheme}
-                className="text-[#2c2c2c]/60 dark:text-white/60"
-              >
-                {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-              </button>
-            )}
             <button
+              type="button"
+              aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+              onClick={toggleTheme}
+              className="text-[#2c2c2c]/60 dark:text-white/60"
+            >
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+            <button
+              type="button"
+              aria-label={isMobileMenuOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={isMobileMenuOpen}
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               className="text-[#2c2c2c] dark:text-white cursor-pointer"
             >
@@ -244,7 +231,7 @@ export default function Header() {
 
           {/* Mobile Auth / CTA Controls */}
           <div className="flex flex-col items-center gap-4 w-full max-w-sm mx-auto pt-6 border-t border-[#2c2c2c]/10 dark:border-white/10">
-            {user ? (
+            {isSignedIn ? (
               <>
                 <Link
                   href="/myprofile"
@@ -258,6 +245,7 @@ export default function Header() {
               <>
                 <Link
                   href="/login"
+                  prefetch={false}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="w-full text-center text-xs uppercase tracking-[0.2em] font-bold py-3.5 px-6 border border-[#2c2c2c] dark:border-white text-[#2c2c2c] dark:text-white hover:bg-[#2c2c2c] hover:text-white dark:hover:bg-white dark:hover:text-[#2c2c2c] transition-all duration-300"
                 >

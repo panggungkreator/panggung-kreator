@@ -62,7 +62,7 @@ export default function GallerySection() {
         className="p-8 md:p-16 border-b border-[#2c2c2c] dark:border-white flex flex-col md:flex-row md:items-end justify-between gap-6"
       >
         <div>
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
             [ GALERI KEGIATAN ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none text-[#2c2c2c] dark:text-white">
@@ -99,7 +99,8 @@ export default function GallerySection() {
                 src={act.image}
                 alt={act.title}
                 fill
-                sizes="(max-width: 768px) 100vw, 50vw"
+                quality={65}
+                sizes="(max-width: 767px) 100vw, 50vw"
                 className="object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-300"
                 style={{ objectPosition: (act as any).position || "center" }}
               />

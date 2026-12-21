@@ -101,7 +101,7 @@ export default function ProgramsSection() {
         className="p-8 md:p-16 border-b border-[#2c2c2c] dark:border-white flex flex-col md:flex-row md:items-end justify-between gap-6"
       >
         <div>
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
             [ PROGRAM KOMUNITAS ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none text-[#2c2c2c] dark:text-white">
@@ -131,7 +131,8 @@ export default function ProgramsSection() {
                 src={prog.image}
                 alt={prog.title}
                 fill
-                sizes="(max-width: 768px) 100vw, 33vw"
+                quality={65}
+                sizes="(max-width: 767px) 100vw, 33vw"
                 className="object-cover opacity-85 group-hover:opacity-100 transition-all duration-500 group-hover:scale-105"
               />
             </div>
@@ -139,7 +140,7 @@ export default function ProgramsSection() {
             {/* Card Body */}
             <div className="p-8 md:p-10 flex-grow flex flex-col justify-between">
               <div>
-                <span className="text-[10px] font-black tracking-[0.25em] text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+                <span className="text-[10px] font-black tracking-[0.25em] text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
                   {prog.category}
                 </span>
                 <h3 className="text-xl font-black uppercase tracking-wider text-[#2c2c2c] dark:text-white mb-4">
@@ -157,7 +158,7 @@ export default function ProgramsSection() {
 
       {/* Coming Soon Bootcamp Badge */}
       <div className="border-t border-[#2c2c2c] dark:border-white p-8 md:p-12 text-center">
-        <span className="text-[10px] font-black tracking-[0.3em] text-[#2c2c2c]/40 dark:text-white/40 uppercase">
+        <span className="text-[10px] font-black tracking-[0.3em] text-[#2c2c2c]/65 dark:text-white/65 uppercase">
           [ COMING SOON ]
         </span>
         <p className="text-xl md:text-3xl font-black uppercase tracking-tighter text-[#2c2c2c] dark:text-white mt-3">

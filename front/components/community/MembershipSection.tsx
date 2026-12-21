@@ -69,7 +69,7 @@ export default function MembershipSection() {
       {/* Section Header */}
       <div ref={headerRef} className="p-6 md:p-16 border-b border-neutral-700 flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-white/40 mb-3 block">
+          <span className="text-xs uppercase tracking-[0.3em] font-black text-white/65 mb-3 block">
             [ MEMBERSHIP ]
           </span>
           <h2 className="text-3xl sm:text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none text-white">
@@ -97,7 +97,7 @@ export default function MembershipSection() {
             </div>
 
             {/* Description */}
-            <p className="font-sans text-xs md:text-[10px] text-white/50 max-w-[260px] md:max-w-[200px] leading-normal uppercase">
+            <p className="font-sans text-xs md:text-[10px] text-white/65 max-w-[260px] md:max-w-[200px] leading-normal uppercase">
               {b.desc}
             </p>
           </div>
@@ -107,10 +107,10 @@ export default function MembershipSection() {
       {/* CTA Block */}
       <div ref={ctaRef} className="border-t border-neutral-700 p-6 md:p-16 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 md:gap-8">
         <div>
-          <span className="text-[10px] font-black tracking-[0.3em] text-white/40 uppercase block mb-2">
+          <span className="text-[10px] font-black tracking-[0.3em] text-white/65 uppercase block mb-2">
             [ PLATFORM BELAJAR ]
           </span>
-          <p className="text-white/50 text-xs uppercase tracking-wider mt-2 md:mt-3">
+          <p className="text-white/65 text-xs uppercase tracking-wider mt-2 md:mt-3">
             Ingin bergabung gratis dulu? ↓ Scroll ke bawah
           </p>
         </div>

@@ -134,7 +134,7 @@ export default function CollaborationsClient({ partners }: CollaborationsClientP
       >
         {/* Centered Heading Block (Matching the reference layout) */}
         <div className="text-center max-w-2xl mx-auto mb-8 md:mb-12">
-          <span className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+          <span className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
             [ OUR PARTNERS & COLLABORATORS ]
           </span>
           <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black uppercase tracking-tighter leading-[0.95] text-[#2c2c2c] dark:text-white mb-4">
@@ -151,7 +151,7 @@ export default function CollaborationsClient({ partners }: CollaborationsClientP
         {/* Logos Container */}
         {partners.length === 0 ? (
           <div className="py-12 text-center">
-            <p className="font-mono text-xs uppercase tracking-widest text-[#2c2c2c]/40 dark:text-white/40">
+            <p className="font-mono text-xs uppercase tracking-widest text-[#2c2c2c]/65 dark:text-white/65">
               [ Belum ada mitra aktif terdaftar ]
             </p>
           </div>
@@ -196,7 +196,7 @@ export default function CollaborationsClient({ partners }: CollaborationsClientP
 
         {/* Bottom Editorial Link to /kolaborasi */}
         <div className="mt-14 md:mt-18 pt-8 border-t border-[#2c2c2c]/10 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <span className="text-[10px] md:text-xs font-mono tracking-widest uppercase text-[#2c2c2c]/50 dark:text-white/50">
+          <span className="text-[10px] md:text-xs font-mono tracking-widest uppercase text-[#2c2c2c]/65 dark:text-white/65">
             [ TERTARIK BERKOLABORASI DENGAN KAMI? ]
           </span>
           <Link

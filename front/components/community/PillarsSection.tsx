@@ -47,7 +47,7 @@ export default function PillarsSection() {
         className="p-8 md:p-16 border-b border-[#2c2c2c] dark:border-white flex flex-col md:flex-row md:items-end justify-between gap-6"
       >
         <div>
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
             [ TIGA PILAR UTAMA ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none text-[#2c2c2c] dark:text-white">

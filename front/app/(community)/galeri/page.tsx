@@ -3,6 +3,13 @@ import { createClient } from "@/lib/supabase/server";
 import GaleriHeroSection from "@/components/galeri/GaleriHeroSection";
 import GaleriFilterSection from "@/components/galeri/GaleriFilterSection";
 import GaleriCTASection from "@/components/galeri/GaleriCTASection";
+import { publicPageMetadata } from "@/lib/seo";
+
+export const metadata = publicPageMetadata(
+  "/galeri",
+  "Galeri Kegiatan di Bandung",
+  "Lihat dokumentasi Open Mic, latihan public speaking, kelas content creation, dan kegiatan komunitas Panggung Kreator di Bandung.",
+);
 
 export const dynamic = "force-dynamic";
 

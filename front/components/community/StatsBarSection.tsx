@@ -72,12 +72,12 @@ export default function StatsBarSection() {
             )}
 
             {/* Uppercase Label */}
-            <div className="text-[10px] font-black tracking-[0.25em] text-[#2c2c2c]/40 dark:text-white/40 mb-2 uppercase">
+            <div className="text-[10px] font-black tracking-[0.25em] text-[#2c2c2c]/65 dark:text-white/65 mb-2 uppercase">
               {s.label}
             </div>
 
             {/* Micro description */}
-            <p className="font-sans text-[10px] text-[#2c2c2c]/50 dark:text-white/50 max-w-[200px] leading-normal uppercase">
+            <p className="font-sans text-[10px] text-[#2c2c2c]/65 dark:text-white/65 max-w-[200px] leading-normal uppercase">
               {s.desc}
             </p>
           </div>

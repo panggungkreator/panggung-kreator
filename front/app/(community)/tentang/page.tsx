@@ -8,6 +8,13 @@ import ValuesSection from "@/components/community/ValuesSection";
 import TentangTimelineSection from "@/components/tentang/TentangTimelineSection";
 import TentangTeamSection from "@/components/tentang/TentangTeamSection";
 import TentangCTASection from "@/components/tentang/TentangCTASection";
+import { publicPageMetadata } from "@/lib/seo";
+
+export const metadata = publicPageMetadata(
+  "/tentang",
+  "Tentang Kami",
+  "Kenali cerita, visi, dan tim Panggung Kreator, komunitas pengembangan diri berbasis praktik di Bandung.",
+);
 
 export default function Page() {
   return (

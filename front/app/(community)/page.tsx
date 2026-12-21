@@ -1,6 +1,5 @@
 import React from "react";
 import HeroSection from "@/components/community/HeroSection";
-import MarqueeSection from "@/components/community/MarqueeSection";
 import PillarsSection from "@/components/community/PillarsSection";
 import ProgramsSection from "@/components/community/ProgramsSection";
 import StatsBarSection from "@/components/community/StatsBarSection";
@@ -9,11 +8,39 @@ import MembershipSection from "@/components/community/MembershipSection";
 import GallerySection from "@/components/community/GallerySection";
 import ValuesSection from "@/components/community/ValuesSection";
 import CollaborationsSection from "@/components/community/CollaborationsSection";
-import ClosingCTA from "@/components/community/ClosingCTA";
+import { publicPageMetadata, siteDescription, siteLogo, siteName, siteTitle, siteUrl } from "@/lib/seo";
+
+export const metadata = publicPageMetadata("/", siteTitle, siteDescription);
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      url: `${siteUrl}/`,
+      name: siteName,
+      inLanguage: "id-ID",
+      publisher: { "@id": `${siteUrl}/#organization` },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${siteUrl}/#organization`,
+      url: `${siteUrl}/`,
+      name: siteName,
+      description: siteDescription,
+      logo: `${siteUrl}${siteLogo}`,
+      sameAs: ["https://instagram.com/panggungkreator"],
+    },
+  ],
+};
 
 export default function Page() {
   return (
     <div className="overflow-x-clip">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+      }} />
       {/* 1. Hero Section (Giant headline + visual stage) */}
       <HeroSection />
 
@@ -41,8 +68,6 @@ export default function Page() {
       {/* 10. Collaborations Section (PARTNERS & COLLABORATIONS - dynamic from table partners) */}
       <CollaborationsSection />
 
-      {/* 11. Closing CTA Section (Full-bleed contrast call-to-action block) */}
-      {/* <ClosingCTA /> */}
     </div>
   );
 }

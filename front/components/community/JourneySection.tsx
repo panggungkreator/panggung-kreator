@@ -54,7 +54,7 @@ export default function JourneySection() {
         className="p-8 md:p-16 border-b border-[#2c2c2c] dark:border-white flex flex-col md:flex-row md:items-end justify-between gap-6"
       >
         <div>
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/40 dark:text-white/40 mb-3 block">
+          <span className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/65 dark:text-white/65 mb-3 block">
             [ 1 STAGE, 1 PROGRESS ]
           </span>
           <h2 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none text-[#2c2c2c] dark:text-white">
@@ -83,7 +83,7 @@ export default function JourneySection() {
                 <span className="text-5xl md:text-6xl font-black tracking-tighter text-[#2c2c2c]/15 dark:text-white/15 group-hover:text-[#2c2c2c] dark:group-hover:text-white transition-colors duration-500 leading-none">
                   {step.num}
                 </span>
-                <span className="text-[9px] font-black tracking-widest text-[#2c2c2c]/40 dark:text-white/40 border border-[#2c2c2c]/10 dark:border-white/10 px-2 py-0.5 uppercase">
+                <span className="text-[9px] font-black tracking-widest text-[#2c2c2c]/65 dark:text-white/65 border border-[#2c2c2c]/10 dark:border-white/10 px-2 py-0.5 uppercase">
                   PHASE {step.num}
                 </span>
               </div>
@@ -94,7 +94,8 @@ export default function JourneySection() {
                   src={step.image}
                   alt={step.title}
                   fill
-                  sizes="(max-width: 768px) 100vw, 33vw"
+                  quality={65}
+                  sizes="(max-width: 767px) calc(100vw - 64px), calc(25vw - 80px)"
                   className="object-cover opacity-80 dark:opacity-70 group-hover:opacity-100 transition-all duration-500 group-hover:scale-105 grayscale group-hover:grayscale-0"
                   style={{ objectPosition: step.position || "center" }}
                 />
