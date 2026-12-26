@@ -1,14 +1,27 @@
-import React from "react";
-import HeroSection from "@/components/community/HeroSection";
-import PillarsSection from "@/components/community/PillarsSection";
-import ProgramsSection from "@/components/community/ProgramsSection";
-import StatsBarSection from "@/components/community/StatsBarSection";
-import JourneySection from "@/components/community/JourneySection";
-import MembershipSection from "@/components/community/MembershipSection";
-import GallerySection from "@/components/community/GallerySection";
-import ValuesSection from "@/components/community/ValuesSection";
-import CollaborationsSection from "@/components/community/CollaborationsSection";
-import { publicPageMetadata, siteDescription, siteLogo, siteName, siteTitle, siteUrl } from "@/lib/seo";
+import { Suspense } from "react";
+import { HomeLoading } from "./HomeLoading";
+import { loadHomePageData } from "@/lib/events/home-agenda";
+import { HeroIntroSection } from "@/components/community/home/HeroIntroSection";
+import { ManifestoSection } from "@/components/community/home/ManifestoSection";
+import { AdaptiveAgendaSection } from "@/components/community/home/AdaptiveAgendaSection";
+import { PillarsSection } from "@/components/community/home/PillarsSection";
+import { ActivitiesSection } from "@/components/community/home/ActivitiesSection";
+import { JourneyStorySection } from "@/components/community/home/JourneyStorySection";
+import { MembershipStudioSection } from "@/components/community/home/MembershipStudioSection";
+import { QuoteStorySection } from "@/components/community/home/QuoteStorySection";
+import { CommunityGallery } from "@/components/community/home/CommunitySections";
+import { JoinAndFaqSection } from "@/components/community/home/JoinAndFaqSection";
+import { PartnerRosterSection } from "@/components/community/home/PartnerRosterSection";
+import { CollaborationShowcase } from "@/components/community/home/CollaborationShowcase";
+import styles from "@/components/community/home/home.module.css";
+import {
+  publicPageMetadata,
+  siteDescription,
+  siteLogo,
+  siteName,
+  siteTitle,
+  siteUrl,
+} from "@/lib/seo";
 
 export const revalidate = 300;
 export const metadata = publicPageMetadata("/", siteTitle, siteDescription);
@@ -38,37 +51,50 @@ const structuredData = {
 
 export default function Page() {
   return (
-    <div className="overflow-x-clip">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{
-        __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
-      }} />
-      {/* 1. Hero Section (Giant headline + visual stage) */}
-      <HeroSection />
+    <Suspense fallback={<HomeLoading />}>
+      <HomeContent />
+    </Suspense>
+  );
+}
 
-      {/* 3. Pillars Section (Stark 3-column numbered grid) */}
+async function HomeContent() {
+  const { agenda, partners, featuredPartner, membershipRegistrationOpen } =
+    await loadHomePageData();
+
+  return (
+    <div className={styles.homeRoot}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+        }}
+      />
+
+      <HeroIntroSection agenda={agenda} />
+
+      <ManifestoSection />
+
+      <AdaptiveAgendaSection agenda={agenda} />
+
       <PillarsSection />
 
-      {/* 4. Programs Section (9-column structured cards with mobile carousel) */}
-      <ProgramsSection />
+      <ActivitiesSection />
 
-      {/* 5. Stats Bar (COMMUNITY METRICS - 5-column counter ribbon) */}
-      <StatsBarSection />
+      <JourneyStorySection />
 
-      {/* 6. Journey Section (1 STAGE, 1 PROGRESS - 4-phase horizontal workflow grid) */}
-      <JourneySection />
+      <MembershipStudioSection
+        membershipRegistrationOpen={membershipRegistrationOpen}
+      />
 
-      {/* 7. Membership Section (NEW - exclusive benefits and learning platform) */}
-      <MembershipSection />
+      <CommunityGallery />
 
-      {/* 8. Gallery Section (DOKUMENTASI KEGIATAN - 2x2 visual overlay grid) */}
-      <GallerySection />
+      <JoinAndFaqSection />
 
-      {/* 9. Values Section (NEW - core community values 5-column grid) */}
-      <ValuesSection />
+      <QuoteStorySection />
 
-      {/* 10. Collaborations Section (PARTNERS & COLLABORATIONS - dynamic from table partners) */}
-      <CollaborationsSection />
+      <PartnerRosterSection partners={partners} />
 
+      <CollaborationShowcase featuredPartner={featuredPartner} />
     </div>
   );
 }

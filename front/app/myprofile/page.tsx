@@ -21,7 +21,10 @@ import { getTabVisibilitySettingsAction, TabVisibilitySettings } from "@/lib/act
 import TabSkeleton from "./components/TabSkeleton";
 import UnderConstruction from "./components/UnderConstruction";
 import { isDedicatedAdmin } from "@/lib/constants";
-import { getMyMembershipWhatsAppAction } from "@/lib/actions/membership-whatsapp-actions";
+import {
+  getMyMembershipWhatsAppAction,
+  recordMembershipInviteClickAction,
+} from "@/lib/actions/membership-whatsapp-actions";
 
 const TAB_ORDER: ProfileTab[] = ["overview", "attendance", "portfolio", "affiliate"];
 
@@ -304,14 +307,24 @@ export default function MyProfilePage() {
           <>
             {activeTab === "overview" && (
               <>
-                {membershipWhatsApp && (
+                {membershipWhatsApp && membershipWhatsApp.status === "pending" && (
+                  <section className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 sm:mx-0">
+                    <div>
+                      <h2 className="text-sm font-bold">Grup WhatsApp Membership</h2>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                        {membershipWhatsApp.message || "Pembayaran sedang diperiksa"}. Tautan grup akan otomatis muncul setelah aktivasi selesai.
+                      </p>
+                    </div>
+                  </section>
+                )}
+                {membershipWhatsApp && membershipWhatsApp.status === "active" && (
                   <section className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-600/30 bg-emerald-600/5 px-4 py-3 sm:mx-0">
                     <div>
                       <h2 className="text-sm font-bold">Grup WhatsApp Membership</h2>
                       <p className="text-xs text-zinc-600 dark:text-zinc-300">
                         {membershipWhatsApp.inviteUrl
-                          ? "Gunakan tautan ini untuk bergabung dengan grup member."
-                          : "Tautan undangan belum tersedia."}
+                          ? "Membership Anda aktif. Gunakan tombol di samping untuk bergabung ke grup member."
+                          : "Membership Anda tetap aktif. Tautan undangan grup sedang disiapkan oleh tim admin."}
                       </p>
                     </div>
                     {membershipWhatsApp.inviteUrl && (
@@ -319,6 +332,9 @@ export default function MyProfilePage() {
                         href={membershipWhatsApp.inviteUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                          void recordMembershipInviteClickAction(membershipWhatsApp.activationKey);
+                        }}
                         className="rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
                       >
                         Gabung ke Grup WhatsApp

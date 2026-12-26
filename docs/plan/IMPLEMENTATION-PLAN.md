@@ -25,7 +25,7 @@ Berlaku untuk semua fase. Aturan coding rinci ada di [AGENTS.md](../engineering/
 | G-4 | Halaman admin baru: daftar di `ADMIN_PAGE_REGISTRY`, cek izin di server, log aktivitas setiap mutasi. |
 | G-5 | UI mengikuti [design-web.md](../design/design-web.md) / [design-admin.md](../design/design-admin.md); mobile 360px wajib diuji. |
 | G-6 | Selesai = checklist fitur terkait di [TESTING-GUIDE.md](../testing/TESTING-GUIDE.md) lulus + `npm run lint` dan `npm run build` bersih. |
-| G-7 | Plan fase baru ditulis di `plan/YYYY-MM-DD-fase-<n>-<nama>.md` sebelum coding; plan tambahan memakai `plan/YYYY-MM-DD-<nama>.md`. Status di tabel §4 diperbarui saat fase berubah. |
+| G-7 | Setiap plan baru (`/plan`) ditulis sebelum coding di `docs/plan/YYYY-MM-DD/YYYY-MM-DD-<urutan>-<nama-plan>.md` (`<urutan>` dua digit `01`, `02`, ... mengikuti urutan implementasi & dependensi; lampiran memakai nomor urutan induknya). Wajib sertakan metadata tanggal, urutan, prasyarat, status, dan perbarui tabel §4 serta [docs/README.md](../README.md). *(Plan historis sebelum aturan ini tetap berada di folder tanggal masing-masing.)* |
 
 ---
 
@@ -49,12 +49,12 @@ Berlaku untuk semua fase. Aturan coding rinci ada di [AGENTS.md](../engineering/
 
 | Fase | Nama | Lingkup | Plan detail | Status |
 |---|---|---|---|---|
-| 1 | Fondasi 3 domain & auth | `proxy.ts`, login center, cookie lintas subdomain, guard role/tier, reset password | [2026-07-24-fase-1-arsitektur-3-domain](2026-07-24-fase-1-arsitektur-3-domain.md) | ✅ Selesai |
-| 2 | Admin CMS inti & RBAC | Shell admin, member, absensi, acara, venue, partner, paket, voucher, mentoring, resources, CMS, settings, logs, role & privilege | [fase-2-admin-cms](2026-07-24-fase-2-admin-cms.md), [fase-2-admin-roles](2026-07-24-fase-2-admin-roles.md), [fase-2-admin-roles-detail](2026-07-24-fase-2-admin-roles-detail.md) | ✅ Selesai |
-| 3 | Web Komunitas publik & landing Akademi | Landing, tentang, galeri + album, kolaborasi, landing Akademi editable | [fase-3-landing-komunitas](2026-07-24-fase-3-landing-komunitas.md), [fase-3-tentang](2026-07-24-fase-3-tentang.md), [fase-3-galeri](2026-07-24-fase-3-galeri.md), [fase-3-galeri-album](2026-07-24-fase-3-galeri-album.md), [fase-3-kolaborasi](2026-07-24-fase-3-kolaborasi.md) | ✅ Selesai |
-| 4 | Registrasi berbayar & afiliasi | Checkout manual QRIS, voucher, referral, komisi, payout, form pendataan & priority | [fase-4-referral-code](2026-08-20-fase-4-referral-code.md) | ✅ Selesai |
-| 5 | My Profile, portofolio & talent | Onboarding minat + AI, overview kehadiran, editor profil, portofolio, direktori talent | [fase-5-member-portfolio](2026-09-22-fase-5-member-portfolio.md), [fase-5-talent-portfolio-manager](2026-09-22-fase-5-talent-portfolio-manager.md), [fase-5-talent-showcase](2026-09-22-fase-5-talent-showcase.md) | ✅ Selesai |
-| 6 | Mayar native checkout | QRIS dinamis, settlement idempoten (webhook + polling + cron), konfirmasi admin sebagai cadangan | [fase-6-mayar-native-checkout](2026-12-10-fase-6-mayar-native-checkout.md) | 🟡 Draft, menunggu keputusan §8 plan |
+| 1 | Fondasi 3 domain & auth | `proxy.ts`, login center, cookie lintas subdomain, guard role/tier, reset password | [fase-1-arsitektur-3-domain](2026-07-24/fase-1-arsitektur-3-domain.md) | ✅ Selesai |
+| 2 | Admin CMS inti & RBAC | Shell admin, member, absensi, acara, venue, partner, paket, voucher, mentoring, resources, CMS, settings, logs, role & privilege | [fase-2-admin-cms](2026-07-24/fase-2-admin-cms.md), [fase-2-admin-roles](2026-07-24/fase-2-admin-roles.md), [fase-2-admin-roles-detail](2026-07-24/fase-2-admin-roles-detail.md) | ✅ Selesai |
+| 3 | Web Komunitas publik & landing Akademi | Landing, tentang, galeri + album, kolaborasi, landing Akademi editable | [fase-3-landing-komunitas](2026-07-24/fase-3-landing-komunitas.md), [fase-3-tentang](2026-07-24/fase-3-tentang.md), [fase-3-galeri](2026-07-24/fase-3-galeri.md), [fase-3-galeri-album](2026-07-24/fase-3-galeri-album.md), [fase-3-kolaborasi](2026-07-24/fase-3-kolaborasi.md) | ✅ Selesai |
+| 4 | Registrasi berbayar & afiliasi | Checkout manual QRIS, voucher, referral, komisi, payout, form pendataan & priority | [fase-4-referral-code](2026-08-20/fase-4-referral-code.md) | ✅ Selesai |
+| 5 | My Profile, portofolio & talent | Onboarding minat + AI, overview kehadiran, editor profil, portofolio, direktori talent | [fase-5-member-portfolio](2026-09-22/fase-5-member-portfolio.md), [fase-5-talent-portfolio-manager](2026-09-22/fase-5-talent-portfolio-manager.md), [fase-5-talent-showcase](2026-09-22/fase-5-talent-showcase.md) | ✅ Selesai |
+| 6 | Mayar native checkout | QRIS dinamis, settlement idempoten (webhook + polling + cron), konfirmasi admin sebagai cadangan | [fase-6-mayar-native-checkout](2026-12-10/fase-6-mayar-native-checkout.md) | 🟡 Draft, menunggu keputusan §8 plan |
 | 7 | Dashboard Akademi & LMS | Buka `/akademi/dashboard`, program, jadwal mentoring, resource per tier, course | Belum ditulis | ⏳ Menunggu O-1, O-2 |
 | 8 | Hardening keamanan | R-1, R-2, R-4, R-5, R-9 + test otomatis dasar (R-7) | Belum ditulis | ⏳ Disarankan sebelum Fase 6 go-live |
 
@@ -62,8 +62,13 @@ Berlaku untuk semua fase. Aturan coding rinci ada di [AGENTS.md](../engineering/
 
 | Plan | Topik | Status |
 |---|---|---|
-| [2026-07-24-dev-prod-sync](2026-07-24-dev-prod-sync.md) | Alur migrasi & sinkronisasi dev ↔ prod | Berjalan |
-| [2026-09-08-admin-dashboard](2026-09-08-admin-dashboard.md) | Dashboard admin & insight | Selesai |
-| [2026-09-10-image-compression-pipeline](2026-09-10-image-compression-pipeline.md) | Kompresi gambar & storage | Selesai (acuan aktif) |
-| [2026-09-11-admin-top-progress](2026-09-11-admin-top-progress.md) | Top progress bar navigasi admin | Selesai |
-| [2026-12-10-mayar-native-checkout-guide](2026-12-10-mayar-native-checkout-guide.md) | Panduan resmi Mayar native checkout (referensi Fase 6) | Referensi |
+| [2026-07-24/dev-prod-sync](2026-07-24/dev-prod-sync.md) | Alur migrasi & sinkronisasi dev ↔ prod | Berjalan |
+| [2026-09-08/admin-dashboard](2026-09-08/admin-dashboard.md) | Dashboard admin & insight | Selesai |
+| [2026-09-10/image-compression-pipeline](2026-09-10/image-compression-pipeline.md) | Kompresi gambar & storage | Selesai (acuan aktif) |
+| [2026-09-11/admin-top-progress](2026-09-11/admin-top-progress.md) | Top progress bar navigasi admin | Selesai |
+| [2026-12-10/mayar-native-checkout-guide](2026-12-10/mayar-native-checkout-guide.md) | Panduan resmi Mayar native checkout (referensi Fase 6) | Referensi |
+| [01 · Ekosistem komunitas](2026-12-23/2026-12-23-01-ekosistem-komunitas.md) | Roadmap induk, audit, prioritas & tracker Fase 1–5 + Paralel | Draf, belum diimplementasikan |
+| [02 · Workshop & Online Class](2026-12-23/2026-12-23-02-workshop-online-class.md) | Fase 1 (AC-01–04): Event, pendaftaran, tiket Mayar dan operasional | Draf, belum diimplementasikan |
+| [03 · Acara, pembayaran & beranda](2026-12-23/2026-12-23-03-acara-pembayaran-beranda.md) | Spesifikasi Fase 1–3 (AC-01–04, WA-01–02, UX-01–02) | Draf, belum diimplementasikan |
+| [04 · Talent, latihan & domain](2026-12-23/2026-12-23-04-talent-latihan-domain.md) | Spesifikasi Fase 4–5 & Paralel (TA-01–02, GA-01–02, DM-01–02) | Draf, belum diimplementasikan |
+| [25 Desember · 01 · Redesign beranda komunitas](2026-12-25/2026-12-25-01-redesign-beranda-komunitas.md) | Rincian UX-01 dan UX-02 berdasarkan desain 25 Desember, RB-01–07 | Draf, 0/7 paket selesai |

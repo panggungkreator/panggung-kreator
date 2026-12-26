@@ -1,0 +1,94 @@
+<style>
+main{padding-top:0!important}
+main .font-serif,footer .font-serif{font-family:var(--font-jakarta),Arial,sans-serif;font-style:normal}
+main h2 .font-serif{font-weight:inherit}
+header{transform:translateY(-105%);opacity:0;pointer-events:none}
+header.nav-visible,header:focus-within{transform:translateY(0);opacity:1;pointer-events:auto}
+.editorial-hero{display:block!important;padding:0!important;min-height:0!important}
+.editorial-hero>div:first-child{display:none}
+.editorial-hero>div:nth-child(2){max-width:none;padding:0}
+.hero-grid{display:grid;grid-template-columns:57fr 43fr;gap:0;align-items:stretch}
+.hero-grid>.hero-copy,.hero-grid>.hero-media{grid-column:auto;min-width:0}
+.hero-copy{padding:clamp(36px,6vw,104px) clamp(32px,5vw,98px) clamp(42px,6vw,104px) max(32px,calc((100vw - 1540px)/2));align-self:center}
+.hero-copy h1{font-size:clamp(40px,5.15vw,105px);line-height:.89;margin-bottom:30px}
+.hero-copy p{margin-bottom:25px}
+.hero-brand{display:block;margin:0 0 36px;width:110px}
+.hero-brand img{width:100%;height:auto;display:block}
+.hero-brand img[alt=""]{display:none}
+.dark .hero-brand img{display:none}
+.dark .hero-brand img[alt=""]{display:block}
+.hero-media{align-self:stretch}
+#poster{max-width:none;min-height:100%;aspect-ratio:auto;border:0;border-left:1px solid #7775;background:#222;cursor:default}
+#poster img{object-position:50% 62%}
+#poster .cue{top:auto;right:auto;bottom:22px;left:24px;display:flex;gap:12px;align-items:center;opacity:1;padding:0;background:none}
+#poster .cue button,#poster .cue span{background:#171717de;padding:10px;color:#fff;min-height:44px;display:grid;place-items:center}
+#poster .cue button{min-width:44px;cursor:pointer;border:1px solid #fff6;font-size:18px}
+#poster .cue button:hover{background:#ffe78a;color:#222}
+#poster .cue button:focus-visible{outline:2px solid #ffe78a;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){header{transition:transform .25s ease,opacity .22s ease}}
+@media(min-width:768px) and (max-width:1050px){.hero-copy{padding-inline:28px}}
+@media(max-width:767px){
+ .hero-grid{grid-template-columns:1fr}
+ .hero-copy{padding:24px 24px 34px}
+ .hero-copy h1{font-size:clamp(32px,10.1vw,72px)}
+ .hero-brand{width:96px;margin-bottom:24px}
+ #poster{min-height:0;aspect-ratio:4/3;border-left:0}
+ #poster .cue{left:16px;bottom:16px}
+}
+</style>
+<script>
+(()=>{
+const hero=document.querySelector('main section');
+const grid=hero.children[1].firstElementChild;
+const [copy,media]=grid.children;
+hero.classList.add('editorial-hero');grid.classList.add('hero-grid');
+copy.classList.add('hero-copy');media.classList.add('hero-media');
+const header=document.querySelector('header');
+header.querySelector('button[aria-label="Buka menu"]')?.setAttribute('aria-controls','preview-nav');
+const brand=document.createElement('a');
+brand.className='hero-brand';brand.href='#';brand.setAttribute('aria-label','Panggung Kreator, kembali ke atas');
+[...header.querySelectorAll('img')].slice(0,2).reverse().forEach((img,i)=>{
+ const logo=img.cloneNode();logo.className='';logo.alt=i?'':'Panggung Kreator';brand.append(logo);
+});
+copy.prepend(brand);
+document.querySelectorAll('main span,footer span').forEach(el=>{
+ const sibling=el.nextElementSibling;
+ if(el.className.includes('tracking-[0.3em]')&&(
+   sibling?.matches('h1,h2,h3')||
+   /^\[ (PLATFORM BELAJAR|SUPPORTING PARTNERS) \]$/.test(el.textContent.trim())
+ ))el.remove();
+});
+const poster=document.querySelector('#poster');
+const image=poster.querySelector('img');
+const images=[image,...document.querySelectorAll('#program img')].slice(0,4).map(img=>({src:img.src,alt:img.alt}));
+const overlay=poster.querySelector('.z-10');
+if(overlay)overlay.remove();
+poster.removeAttribute('tabindex');poster.removeAttribute('role');poster.removeAttribute('aria-label');poster.onclick=null;poster.onkeydown=null;
+const controls=poster.querySelector('.cue');
+controls.innerHTML='<button type="button" aria-label="Foto sebelumnya">←</button><span aria-live="polite">01 / 04</span><button type="button" aria-label="Foto berikutnya">→</button>';
+let index=0;
+function rotate(delta){
+ index=(index+delta+images.length)%images.length;
+ image.src=images[index].src;
+ image.alt=images[index].alt;
+ controls.querySelector('span').textContent='0'+(index+1)+' / 0'+images.length;
+ image.classList.add('changed');
+ image.getAnimations().filter(a=>a.animationName==='photo-cut').forEach(a=>{a.cancel();a.play()});
+}
+controls.firstElementChild.onclick=()=>rotate(-1);
+controls.lastElementChild.onclick=()=>rotate(1);
+let last=Math.max(0,scrollY),frame=0;
+function update(){
+ frame=0;
+ const top=Math.max(0,scrollY);
+ if(top<hero.offsetHeight/2 || top<last)header.classList.remove('nav-visible');
+ else if(top>last)header.classList.add('nav-visible');
+ if(!header.classList.contains('nav-visible')&&!header.contains(document.activeElement)){
+   const menu=header.querySelector('[aria-controls="preview-nav"]');
+   if(menu?.getAttribute('aria-expanded')==='true')menu.click();
+ }
+ last=top;
+}
+addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(update)},{passive:true});
+})();
+</script>

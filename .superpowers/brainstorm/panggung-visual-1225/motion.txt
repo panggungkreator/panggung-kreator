@@ -1,0 +1,76 @@
+<style>
+footer,footer a{overflow-wrap:anywhere}
+footer li,footer li a{min-width:0}
+@media(max-width:1023px){
+footer>div>div.grid{grid-template-columns:1fr 1fr;gap:32px}
+footer>div>div.grid>div{grid-column:span 1;padding-inline:0;border-right:0}
+footer>div>div.grid>div:first-child{grid-column:1/-1}
+}
+@media(max-width:600px){footer>div>div.grid{display:block}footer>div>div.grid>div{margin-bottom:32px}}
+@media(max-width:767px){main section:first-child>.pointer-events-none{display:none}main h2{font-size:clamp(1.6rem,8.5vw,2.25rem)}}
+@media(min-width:768px) and (max-width:1050px){main section:first-child a{padding-inline:12px;font-size:10px}main h2{font-size:2.45rem}}
+#preview-nav{position:absolute;top:100%;left:0;width:100%;background:white;color:#2c2c2c;padding:0 24px 16px;border-bottom:1px solid}
+.dark #preview-nav{background:#2c2c2c;color:white}
+#preview-nav a{display:block;padding:15px 0;border-top:1px solid #9995;font-size:12px;font-weight:bold;letter-spacing:.15em}
+#poster{cursor:pointer}
+#poster:focus-visible{outline:3px solid #c39d00;outline-offset:5px}
+#poster .cue{position:absolute;top:14px;right:14px;z-index:12;background:#171717dd;color:white;padding:9px 12px;font:11px monospace;letter-spacing:.1em}
+@media(hover:hover){#poster .cue{opacity:0}#poster:is(:hover,:focus-visible) .cue{opacity:1}}
+@keyframes frame-in{from{transform:scale(1.045);opacity:.6}}
+@keyframes type-in{from{transform:translateY(10px);opacity:.65}}
+@keyframes photo-cut{from{translate:3% 0;scale:1.06;opacity:.35}}
+@keyframes chapter{from{transform:scaleX(0)}}
+@media(prefers-reduced-motion:no-preference){
+ h1{animation:type-in .46s cubic-bezier(.16,1,.3,1)}
+ #poster .cue{transition:opacity .2s}
+ #poster img{animation:frame-in .8s ease-out}
+ #poster img.changed{animation:photo-cut .38s ease-out}
+ .present img{animation:frame-in .55s var(--delay,0ms) cubic-bezier(.2,.75,.22,1) backwards}
+ .phase{position:relative}
+ .phase.present:before{content:'';position:absolute;left:0;top:0;width:100%;height:3px;background:#e7c144;transform-origin:left;animation:chapter .36s var(--delay) ease-out backwards}
+ .present h2{animation:type-in .42s ease-out}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(max-width:767px){main section{scroll-margin-top:78px}#program img{object-position:center}}
+@media(min-width:768px){#preview-nav{display:none}main section{scroll-margin-top:105px}}
+</style>
+<script>
+(()=>{
+const q=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+const menu=q('button[aria-label="Buka menu"]'), nav=q('header nav').cloneNode(true);
+nav.id='preview-nav';nav.className='';nav.hidden=true;menu.closest('header').append(nav);
+function toggle(open){nav.hidden=!open;menu.setAttribute('aria-expanded',open);menu.setAttribute('aria-label',open?'Tutup menu':'Buka menu')}
+menu.onclick=()=>toggle(nav.hidden);nav.onclick=()=>toggle(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
+const themes=all('button[aria-label*="mode"]');
+themes.forEach(btn=>btn.onclick=()=>{const dark=document.documentElement.classList.toggle('dark');themes.forEach(b=>b.setAttribute('aria-label',dark?'Aktifkan mode terang':'Aktifkan mode gelap'))});
+const photo=q('main img'),poster=photo.closest('.group');
+const items=[photo,...all('#program img').slice(0,3)].map(img=>[img.src,img.alt]);
+const cue=document.createElement('span');cue.className='cue';cue.textContent='01 / 04 →';poster.append(cue);
+poster.id='poster';poster.tabIndex=0;poster.setAttribute('role','button');poster.setAttribute('aria-label','Foto berikutnya. Gunakan panah kiri atau kanan untuk mengganti foto.');
+let index=0;
+const caption=poster.querySelector('span'), initial=caption.textContent;
+const bottom=poster.querySelectorAll('span')[2],original=bottom.textContent;
+function change(dir){
+index=(index+dir+items.length)%items.length;
+photo.src=items[index][0];photo.alt=items[index][1];
+caption.textContent=index?'[ '+['','OPEN MIC','PUBLIC SPEAKING','MC PRACTICE'][index]+' · BANDUNG ]':initial;
+bottom.textContent=index?'PROGRAM KOMUNITAS':original;
+cue.textContent='0'+(index+1)+' / 04 →';
+photo.classList.add('changed');photo.getAnimations().filter(a=>a.animationName==='photo-cut').forEach(a=>{a.cancel();a.play()});
+}
+poster.onclick=()=>change(1);poster.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Enter',' '].includes(e.key)){e.preventDefault();change(e.key==='ArrowLeft'?-1:1)}};
+if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('present');io.unobserve(e.target)}}),{threshold:.09});
+all('main h2').forEach(h=>io.observe(h.parentElement));
+const phases=all('main section')[4];
+for(const [root,count] of [[q('#program'),3],[phases,4],[q('#galeri'),2]]){
+[...root.querySelectorAll('img')].forEach((img,i)=>{
+const item=img.closest('.group')||img.parentElement;
+if(root===phases)item.classList.add('phase');
+item.style.setProperty('--delay',innerWidth<768?'0ms':i%count*(count===4?145:75)+'ms');io.observe(item)
+})
+}
+}
+})();
+</script>

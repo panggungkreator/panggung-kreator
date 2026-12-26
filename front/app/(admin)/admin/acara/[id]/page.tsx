@@ -161,6 +161,119 @@ export default async function AcaraDetailPage({
     console.warn("Notice: Gagal mengambil data galeri untuk acara:", gErr);
   }
 
+  // Fetch associated registration settings & ticketed participants (if ticketed)
+  let ticketedSummary = null;
+  let ticketedParticipants: Array<{
+    registrationId: string;
+    orderId: string | null;
+    orderReference: string | null;
+    fullName: string;
+    email: string;
+    whatsapp: string;
+    ticketName: string;
+    registrationMode: string;
+    registrationStatus: string;
+    orderStatus: string | null;
+    totalAmount: number;
+    refundAmount: number;
+    reviewReason: string | null;
+    ticketCode: string | null;
+    membershipStatus: string | null;
+    checkedInAt: string | null;
+  }> = [];
+
+  try {
+    const [regRes, ticketsRes] = await Promise.all([
+      supabase
+        .from("event_registration_settings")
+        .select("slug, delivery_mode, status, cancel_reason, includes_membership, allow_public_checkout")
+        .eq("event_id", eventId)
+        .maybeSingle(),
+      supabase
+        .from("event_ticket_types")
+        .select("id, name, price")
+        .eq("event_id", eventId)
+        .is("archived_at", null),
+    ]);
+
+    if (regRes.data) {
+      const ticketMap = new Map<string, string>(
+        (ticketsRes.data || []).map((t: { id: string; name: string }) => [t.id, t.name])
+      );
+      const prices = (ticketsRes.data || []).map((t: { price: number }) => t.price);
+      ticketedSummary = {
+        slug: regRes.data.slug,
+        delivery_mode: regRes.data.delivery_mode,
+        status: regRes.data.status,
+        cancel_reason: regRes.data.cancel_reason,
+        includes_membership: Boolean(regRes.data.includes_membership),
+        allow_public_checkout: Boolean(regRes.data.allow_public_checkout),
+        ticket_count: prices.length,
+        min_price: prices.length > 0 ? Math.min(...prices) : null,
+      };
+
+      const [{ data: regs }, { data: orders }, { data: entitlements }, { data: checkins }] =
+        await Promise.all([
+          supabase
+            .from("event_registrations")
+            .select("id, ticket_type_id, full_name, email_normalized, whatsapp_normalized, registration_mode, status")
+            .eq("event_id", eventId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("event_orders")
+            .select("id, registration_id, order_reference, status, total_amount, refund_amount, review_reason")
+            .eq("event_id", eventId),
+          supabase
+            .from("event_entitlements")
+            .select("registration_id, entitlement_type, status, ticket_code"),
+          supabase
+            .from("event_checkins")
+            .select("registration_id, checked_in_at")
+            .eq("event_id", eventId),
+        ]);
+
+      const orderByReg = new Map<string, any>();
+      for (const o of orders || []) orderByReg.set(o.registration_id, o);
+      const checkinByReg = new Map<string, string>();
+      for (const c of checkins || []) checkinByReg.set(c.registration_id, c.checked_in_at);
+
+      const ticketCodeByReg = new Map<string, string>();
+      const memberStatusByReg = new Map<string, string>();
+      for (const ent of entitlements || []) {
+        if (ent.entitlement_type === "ticket" && ent.ticket_code) {
+          ticketCodeByReg.set(ent.registration_id, ent.ticket_code);
+        }
+        if (ent.entitlement_type === "membership") {
+          memberStatusByReg.set(ent.registration_id, ent.status);
+        }
+      }
+
+      ticketedParticipants = (regs || []).map((r: any) => {
+        const ord = orderByReg.get(r.id);
+        return {
+          registrationId: r.id,
+          orderId: ord?.id || null,
+          orderReference: ord?.order_reference || null,
+          fullName: r.full_name,
+          email: r.email_normalized,
+          whatsapp: r.whatsapp_normalized,
+          ticketName: ticketMap.get(r.ticket_type_id) || "Tiket",
+          registrationMode: r.registration_mode,
+          registrationStatus: r.status,
+          orderStatus: ord?.status || null,
+          totalAmount: Number(ord?.total_amount) || 0,
+          refundAmount: Number(ord?.refund_amount) || 0,
+          reviewReason: ord?.review_reason || null,
+          ticketCode: ticketCodeByReg.get(r.id) || null,
+          membershipStatus: memberStatusByReg.get(r.id) || null,
+          checkedInAt: checkinByReg.get(r.id) || null,
+        };
+      });
+    }
+  } catch (regErr) {
+    console.warn("Notice: Gagal mengambil ringkasan pendaftaran acara:", regErr);
+  }
+
   return (
     <AcaraDetailClient
       event={formattedEvent}
@@ -168,6 +281,8 @@ export default async function AcaraDetailPage({
       initialAttendances={formattedAttendances}
       members={members}
       permMap={permMap}
+      ticketedSettings={ticketedSummary}
+      ticketedParticipants={ticketedParticipants}
     />
   );
 }

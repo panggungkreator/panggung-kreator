@@ -1,7 +1,7 @@
 # Implementation Plan: Member Profile, Portfolio & Form Priority
 # Panggung Kreator — Platform v2
 
-**Path:** `docs/plan/2026-09-22-fase-5-member-portfolio.md`
+**Path:** `docs/plan/2026-09-22/fase-5-member-portfolio.md`
 **Versi:** 1.0
 **Tanggal:** Juli 2026
 **Referensi Spesifikasi:** `specification.md` (dokumen ini adalah pasangannya)

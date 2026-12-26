@@ -1,29 +1,102 @@
 "use client";
 
 import React, { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import type Lenis from "lenis";
 
-const HEADER_OFFSET = 90;
+const HEADER_OFFSET = 84;
 
 function isSimpleHashSelector(hash: string): boolean {
   return /^#[a-zA-Z][a-zA-Z0-9_-]*$/.test(hash);
 }
 
-function scrollToHash(hash: string, behavior: ScrollBehavior) {
-  if (!isSimpleHashSelector(hash)) return false;
-  const el = document.querySelector(hash);
-  if (!el) return false;
+function scrollToTarget(
+  target: number | HTMLElement,
+  lenis: Lenis | null,
+  prefersReduced: boolean
+) {
+  if (lenis && !prefersReduced) {
+    if (typeof target === "number") {
+      lenis.scrollTo(target, { duration: 1.15 });
+    } else {
+      lenis.scrollTo(target, { offset: -HEADER_OFFSET, duration: 1.05 });
+    }
+    return;
+  }
 
-  const top = el.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET;
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const top =
+    typeof target === "number"
+      ? target
+      : Math.max(0, target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET);
+
   window.scrollTo({
-    top: Math.max(0, top),
-    behavior: prefersReduced ? "auto" : behavior,
+    top,
+    behavior: prefersReduced ? "auto" : "smooth",
   });
-  return true;
 }
 
+/**
+ * SmoothScroll menggunakan Lenis yang disinkronkan dengan GSAP ScrollTrigger
+ * pada halaman publik termasuk beranda, serta menangani animasi scroll
+ * untuk anchor section (#...) dan tombol kembali ke atas (#).
+ */
 export default function SmoothScroll({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+
   useEffect(() => {
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const isAdminRoute = pathname?.startsWith("/admin");
+    const isFinePointer = window.matchMedia("(pointer: fine)").matches;
+
+    let lenisInstance: Lenis | null = null;
+    let destroyLenis: (() => void) | undefined;
+    let active = true;
+
+    async function initLenis() {
+      if (prefersReduced || isAdminRoute || !isFinePointer) return;
+      try {
+        const [{ default: LenisCtor }, gsapModule, scrollTriggerModule] =
+          await Promise.all([
+            import("lenis"),
+            import("gsap"),
+            import("gsap/ScrollTrigger"),
+          ]);
+        if (!active) return;
+
+        const gsap = gsapModule.default;
+        const ScrollTrigger = scrollTriggerModule.ScrollTrigger;
+        gsap.registerPlugin(ScrollTrigger);
+
+        const lenis = new LenisCtor({
+          duration: 1.0,
+          easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          smoothWheel: true,
+          wheelMultiplier: 0.95,
+        });
+
+        lenisInstance = lenis;
+        lenis.on("scroll", ScrollTrigger.update);
+
+        const tick = (time: number) => {
+          lenis.raf(time * 1000);
+        };
+        gsap.ticker.add(tick);
+        gsap.ticker.lagSmoothing(0);
+
+        destroyLenis = () => {
+          lenisInstance = null;
+          gsap.ticker.remove(tick);
+          lenis.destroy();
+        };
+      } catch {
+        // Fallback aman ke native browser scroll
+      }
+    }
+
+    void initLenis();
+
     function handleAnchorClick(e: MouseEvent) {
       if (
         e.defaultPrevented ||
@@ -36,15 +109,30 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
         return;
       }
 
-      const target = (e.target as HTMLElement).closest("a[href^='#']") as HTMLAnchorElement | null;
+      const target = (e.target as HTMLElement).closest(
+        "a[href^='#']"
+      ) as HTMLAnchorElement | null;
       if (!target) return;
 
       const hash = target.getAttribute("href");
-      if (!hash || hash === "#") return;
+      if (!hash) return;
 
-      if (scrollToHash(hash, "smooth")) {
+      if (hash === "#" || hash === "#top") {
         e.preventDefault();
-        window.history.pushState(null, "", hash);
+        scrollToTarget(0, lenisInstance, prefersReduced);
+        if (window.location.hash) {
+          window.history.pushState(null, "", window.location.pathname + window.location.search);
+        }
+        return;
+      }
+
+      if (isSimpleHashSelector(hash)) {
+        const el = document.querySelector<HTMLElement>(hash);
+        if (el) {
+          e.preventDefault();
+          scrollToTarget(el, lenisInstance, prefersReduced);
+          window.history.pushState(null, "", hash);
+        }
       }
     }
 
@@ -53,15 +141,20 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (window.location.hash && isSimpleHashSelector(window.location.hash)) {
       timer = setTimeout(() => {
-        scrollToHash(window.location.hash, "smooth");
+        const el = document.querySelector<HTMLElement>(window.location.hash);
+        if (el) {
+          scrollToTarget(el, lenisInstance, prefersReduced);
+        }
       }, 200);
     }
 
     return () => {
+      active = false;
+      destroyLenis?.();
       document.removeEventListener("click", handleAnchorClick);
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [pathname]);
 
   return <>{children}</>;
 }

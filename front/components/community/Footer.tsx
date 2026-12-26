@@ -1,152 +1,242 @@
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, ArrowUp, Mail, MessageCircle } from "lucide-react";
+import { FooterCopyEmail } from "./FooterCopyEmail";
+
+const PAGE_LINKS = [
+  { label: "Beranda", href: "/" },
+  { label: "Tentang", href: "/tentang" },
+  { label: "Acara", href: "/acara" },
+  { label: "Galeri", href: "/galeri" },
+  { label: "Kolaborasi", href: "/kolaborasi" },
+  { label: "Talent", href: "/talent" },
+  { label: "Registrasi", href: "/registration" },
+] as const;
+
+const ECOSYSTEM_LINKS = [
+  { label: "Media Kit", href: "/media-kit", external: false },
+  { label: "Portal Member", href: "/myprofile", external: false },
+  {
+    label: "Platform Akademi",
+    href: "https://akademi.panggungkreator.web.id",
+    external: true,
+  },
+] as const;
+
+function InstagramIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
 
 export default function Footer() {
-  const links = [
-    { label: "Tentang Kami", href: "/tentang" },
-    { label: "Galeri Kegiatan", href: "/galeri" },
-    { label: "Platform Akademi", href: "https://akademi.panggungkreator.web.id" },
-    { label: "Ajukan Kolaborasi", href: "/kolaborasi" },
-  ];
-
-  const authLinks = [
-    { label: "Masuk Akun", href: "/login" },
-    { label: "Daftar Member", href: "/register" },
-  ];
-
   return (
-    <footer className="bg-[#2c2c2c] text-white/60 border-t border-[#2c2c2c] dark:border-white pt-20 pb-12 transition-colors duration-300 z-10">
-      <div className="max-w-7xl mx-auto px-6">
+    <footer className="bg-[#0B0B0C] text-[#F4F4F5] border-t border-white/12 min-h-[100svh] flex flex-col justify-between overflow-hidden">
+      <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-8 flex-1 flex flex-col justify-between gap-8">
+        {/* Internal Divider Grid (no outer box, uniform background) */}
+        <div>
+          {/* Row 1: Brand + Primary CTA */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-white/12">
+            <div className="lg:col-span-6 pb-8 lg:pb-10 lg:pr-10 lg:border-r border-white/12 flex flex-col justify-between gap-5">
+              <Link href="/" className="inline-block w-fit">
+                <Image
+                  unoptimized
+                  src="/assets/panggung-kreator-logo-dark.webp"
+                  alt="Panggung Kreator"
+                  width={220}
+                  height={88}
+                  className="h-14 sm:h-16 w-auto object-contain"
+                />
+              </Link>
+              <p className="text-[13.5px] leading-relaxed text-[#A1A1AA] max-w-[44ch] m-0">
+                Komunitas pengembangan diri berbasis praktik untuk melatih
+                mental, Public Speaking, Content Creation, dan Personal Branding
+                di Bandung.
+              </p>
+            </div>
 
-        {/* Main Grid with stark borders */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-0 pb-16">
+            <div className="lg:col-span-6 pt-8 lg:pt-0 pb-8 lg:pb-10 lg:pl-10 border-t lg:border-t-0 border-white/12 flex flex-col justify-between gap-6">
+              <h2 className="font-[family-name:var(--font-display)] text-[clamp(1.6rem,2.7vw,2.35rem)] font-bold leading-[1.12] tracking-[-0.03em] text-white max-w-[22ch] m-0">
+                Punya pertanyaan atau ide kolaborasi? Hubungi kami
+              </h2>
 
-          {/* Col 1: Brand & Partners (6/12 cols) */}
-          <div className="md:col-span-6 md:pr-12 md:border-r border-white/10">
-            <span className="font-sans font-black tracking-[0.25em] text-white text-sm uppercase block mb-4">
-              PANGGUNG KREATOR
-            </span>
-            <p className="font-sans text-xs text-white/70 max-w-sm leading-relaxed uppercase tracking-wider mb-8">
-              Komunitas pengembangan diri berbasis praktik untuk melatih mental, public speaking, content creation, dan personal branding di Bandung.
-            </p>
-
-            {/* Integrated Partners (Simplified from PartnerSection) */}
-            <div className="border-t border-white/10 pt-6">
-              <span className="text-[9px] font-black tracking-[0.2em] text-white/65 uppercase block mb-3">
-                [ SUPPORTING PARTNERS ]
-              </span>
-              <div className="flex flex-wrap gap-x-6 gap-y-2 text-[10px] font-black tracking-widest text-white/65 uppercase">
-                <span>COMING SOON — PARTNER VENUE BANDUNG</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/kolaborasi"
+                  className="group inline-flex items-center gap-2"
+                >
+                  <span className="inline-flex items-center justify-center min-h-[42px] px-6 rounded-full bg-[#E8C025] text-[#0E0E10] text-[13px] font-bold tracking-[0.02em] group-hover:bg-[#F2CE46] transition-colors">
+                    Hubungi kami
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="size-[42px] rounded-full bg-[#E8C025] text-[#0E0E10] inline-flex items-center justify-center group-hover:bg-[#F2CE46] transition-all duration-200 group-hover:translate-x-0.5"
+                  >
+                    <ArrowRight size={16} strokeWidth={2.3} />
+                  </span>
+                </Link>
               </div>
             </div>
           </div>
 
-          {/* Col 2: Navigation Links (3/12 cols) */}
-          <div className="md:col-span-3 md:pl-12 md:pr-6 md:border-r border-white/10">
-            <span className="text-[10px] uppercase tracking-[0.25em] text-white font-black block mb-6">
-              NAVIGASI
-            </span>
-            <ul className="space-y-3.5">
-              {links.map((link) => (
-                <li key={link.label}>
-                  {link.href.startsWith("http") ? (
-                    <a
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-sans text-xs uppercase tracking-[0.15em] text-white/60 hover:text-white transition-colors font-bold block"
-                    >
-                      {link.label}
-                    </a>
-                  ) : (
+          {/* Row 2: 3 Columns with internal vertical dividers only */}
+          <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-white/12">
+            {/* Box 1: Navigasi */}
+            <div className="md:col-span-5 py-8 lg:py-10 md:pr-8 lg:pr-10">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-white mt-0 mb-5">
+                Navigasi
+              </h3>
+              <ul className="grid grid-cols-2 gap-x-6 gap-y-3 list-none p-0 m-0 text-[12.5px] font-semibold uppercase tracking-[0.08em]">
+                {PAGE_LINKS.map((link) => (
+                  <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="font-sans text-xs uppercase tracking-[0.15em] text-white/60 hover:text-white transition-colors font-bold block"
-                    >
-                      {link.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Col 3: Contact & Access (3/12 cols) */}
-          <div className="md:col-span-3 md:pl-12">
-            <span className="text-[10px] uppercase tracking-[0.25em] text-white font-black block mb-6">
-              KONTAK & SOSIAL
-            </span>
-            <ul className="space-y-3.5">
-              <li className="flex items-center gap-2.5">
-                <svg className="w-3.5 h-3.5 text-white/65 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-                </svg>
-                <a
-                  href="https://instagram.com/panggungkreator"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-sans text-xs uppercase tracking-[0.15em] text-white/60 hover:text-white transition-colors font-bold"
-                >
-                  @PANGGUNGKREATOR
-                </a>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <svg className="w-3.5 h-3.5 text-white/65 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
-                </svg>
-                <a
-                  href="https://wa.me/6287823239575"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-sans text-xs uppercase tracking-[0.15em] text-white/60 hover:text-white transition-colors font-bold"
-                >
-                  0878-2323-9575
-                </a>
-              </li>
-              <li className="flex items-center gap-2.5 font-sans text-xs uppercase tracking-[0.15em] text-white/65 font-bold">
-                <svg className="w-3.5 h-3.5 text-white/65 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                  <polyline points="22,6 12,13 2,6"></polyline>
-                </svg>
-                <a
-                  href="mailto:panggungkreator.idn@gmail.com"
-                  className="font-sans text-xs uppercase tracking-[0.15em] text-white/60 hover:text-white transition-colors font-bold"
-                >panggungkreator.idn@gmail.com</a>
-              </li>
-
-              {/* Integrated Auth Links */}
-              {/* <div className="pt-6 border-t border-white/10 space-y-3.5 mt-6">
-                {authLinks.map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="font-sans text-xs uppercase tracking-[0.15em] text-white/70 hover:text-white transition-colors font-black block"
+                      className="text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
-              </div> */}
-            </ul>
-          </div>
+              </ul>
+            </div>
 
+            {/* Box 2: Ekosistem */}
+            <div className="md:col-span-3 py-8 lg:py-10 md:px-8 lg:px-10 flex flex-col justify-between gap-6">
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-white mt-0 mb-5">
+                  Ekosistem
+                </h3>
+                <ul className="space-y-3 list-none p-0 m-0 text-[12.5px] font-semibold uppercase tracking-[0.08em]">
+                  {ECOSYSTEM_LINKS.map((link) => (
+                    <li key={link.label}>
+                      {link.external ? (
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
+                        >
+                          {link.label}
+                        </a>
+                      ) : (
+                        <Link
+                          href={link.href}
+                          className="text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
+                        >
+                          {link.label}
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <a
+                href="#"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[#71717A] hover:text-white transition-colors w-fit"
+              >
+                <span>Kembali ke atas</span>
+                <ArrowUp size={13} strokeWidth={2.2} aria-hidden="true" />
+              </a>
+            </div>
+
+            {/* Box 3: Kontak & Sosial */}
+            <div className="md:col-span-4 py-8 lg:py-10 md:pl-8 lg:pl-10">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-white mt-0 mb-5">
+                Kontak &amp; Sosial
+              </h3>
+              <ul className="space-y-3 list-none p-0 m-0 text-[12.5px] font-semibold tracking-[0.04em]">
+                <li>
+                  <a
+                    href="https://instagram.com/panggungkreator"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
+                  >
+                    <InstagramIcon />
+                    <span>@PANGGUNGKREATOR</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://wa.me/6287823239575"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2.5 text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
+                  >
+                    <MessageCircle
+                      size={14}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span>0878-2323-9575</span>
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="mailto:panggungkreator.idn@gmail.com"
+                    className="inline-flex items-center gap-2.5 text-[#A1A1AA] hover:text-[#E8C025] transition-colors break-all"
+                  >
+                    <Mail
+                      size={14}
+                      strokeWidth={2}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>PANGGUNGKREATOR.IDN@GMAIL.COM</span>
+                  </a>
+                </li>
+              </ul>
+              <FooterCopyEmail email="panggungkreator.idn@gmail.com" />
+            </div>
+          </div>
         </div>
 
-        {/* Big Tagline Headline (Magazine/Editorial style) */}
-        <div className="border-t border-white/10 pt-10 text-center">
-          <h2 className="font-serif italic text-3xl md:text-5xl text-white/60 select-none leading-tight mb-8">
-            Mari Bertumbuh Bersama. #OneStageOneProgress
-          </h2>
-
-          {/* Copy & Legal */}
-          <div className="flex flex-col sm:flex-row items-center justify-between font-sans text-[9px] uppercase tracking-[0.2em] text-white/65 border-t border-white/5 pt-6">
-            <span>© {new Date().getFullYear()} PANGGUNG KREATOR. ALL RIGHTS RESERVED.</span>
-            <span className="mt-2 sm:mt-0">📍 BANDUNG, INDONESIA</span>
-          </div>
+        {/* Giant Editorial Statement */}
+        <div
+          aria-hidden="true"
+          className="py-4 sm:py-6 font-[family-name:var(--font-display)] text-[clamp(1.25rem,5.9vw,5.4rem)] font-extrabold leading-[0.95] tracking-[-0.035em] text-white/22 text-center select-none whitespace-nowrap"
+        >
+          ONE STAGE ONE PROGRESS
         </div>
 
+        {/* Bottom Legal, Copyright & Tagline */}
+        <div className="pt-5 border-t border-white/12 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[12.5px] text-[#A1A1AA]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span>
+              © {new Date().getFullYear()} Panggung Kreator. Bandung, Indonesia.
+            </span>
+            <Link
+              href="/privacy"
+              className="hover:text-white transition-colors"
+            >
+              Kebijakan Privasi
+            </Link>
+            <Link href="/terms" className="hover:text-white transition-colors">
+              Syarat &amp; Ketentuan
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-2 text-[13px] font-semibold">
+            <span className="text-white">Mari Bertumbuh Bersama.</span>
+            <span className="text-[#E8C025]">#OneStageOneProgress</span>
+          </div>
+        </div>
       </div>
     </footer>
   );

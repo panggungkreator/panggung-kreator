@@ -1,0 +1,133 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #605b52;
+}
+
+/* Keep links in the shared shell out of the focus order while the overlay covers them. */
+:global(.pk-shell):has(.screen) > :not(main) {
+  visibility: hidden;
+}
+
+.lockup {
+  position: relative;
+  width: clamp(120px, 36vw, 160px);
+}
+
+.logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.stem {
+  animation: stem-in 150ms cubic-bezier(.18, .7, .25, 1) both;
+}
+
+.head {
+  animation: head-in 140ms ease-out 60ms both;
+}
+
+.head > g {
+  animation: mic-light 2600ms ease-in-out 900ms infinite;
+}
+
+.left,
+.right {
+  animation: letters-in 250ms cubic-bezier(.18, .7, .25, 1) 200ms both;
+}
+
+.left {
+  --offset: 22px;
+}
+
+.right {
+  --offset: -22px;
+}
+
+.waiting {
+  position: absolute;
+  inset: calc(100% + 14px) 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+  animation: waiting-in 220ms ease-out 800ms both;
+}
+
+.waiting p {
+  margin: 0;
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+}
+
+.meter span {
+  width: 3px;
+  height: 17px;
+  border-radius: 3px;
+  background: #a17a13;
+  transform: scaleY(.25);
+  animation: sound-wave 2600ms ease-in-out calc(900ms + var(--beat, 0ms)) infinite;
+}
+
+.meter span:nth-child(2),
+.meter span:nth-child(4) {
+  --beat: 90ms;
+}
+
+.meter span:nth-child(3) {
+  --beat: 180ms;
+}
+
+@keyframes stem-in {
+  from { opacity: 0; transform: translateY(16px); clip-path: inset(100% 0 0); }
+  to { opacity: 1; transform: translateY(0); clip-path: inset(0); }
+}
+
+@keyframes head-in {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes letters-in {
+  from { opacity: 0; transform: translateX(var(--offset)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes waiting-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mic-light {
+  0%, 39%, 100% { filter: none; }
+  53% { filter: brightness(1.07) drop-shadow(0 0 9px #d5ae3060); }
+}
+
+@keyframes sound-wave {
+  0%, 27%, 50%, 67%, 100% { transform: scaleY(.25); }
+  14%, 58% { transform: scaleY(1); }
+  38% { transform: scaleY(.58); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stem,
+  .head,
+  .head > g,
+  .left,
+  .right,
+  .waiting,
+  .meter span {
+    animation: none;
+  }
+}

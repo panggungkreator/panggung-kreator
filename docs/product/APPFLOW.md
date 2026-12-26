@@ -23,7 +23,7 @@ User journey, daftar screen, dan alur navigasi. Guard & redirect diambil dari `f
 5. Admin memverifikasi di `/admin/confirmation` → transaksi `paid`, tier naik, komisi afiliator tercatat, email kredensial login terkirim.
 6. Member login → `/myprofile`.
 
-Setelah Fase 6, langkah 4–5 diganti QRIS dinamis Mayar dengan settlement otomatis. Lihat [plan Fase 6](../plan/2026-12-10-fase-6-mayar-native-checkout.md).
+Setelah Fase 6, langkah 4–5 diganti QRIS dinamis Mayar dengan settlement otomatis. Lihat [plan Fase 6](../plan/2026-12-10/fase-6-mayar-native-checkout.md).
 
 ### J-3 — Member hadir di event
 

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi publikasi talent</title>
+<style>
+body{margin:0;color:var(--foreground,#252525);font:14px/1.5 var(--font-sans,system-ui)}
+*{box-sizing:border-box}
+header,section{padding:14px 0;border-bottom:1px solid var(--border,#ccc)}
+small{font-size:12px;color:var(--muted-foreground,#777)}
+strong{display:block;font-size:16px}
+nav{display:flex;gap:20px;margin-top:12px}
+nav b{border-bottom:3px solid var(--chart-2,#138572);padding-bottom:6px}
+section{display:grid;grid-template-columns:155px 1fr;gap:12px}
+label{display:inline-flex;align-items:center;gap:6px;margin-right:14px;padding:5px 0}
+input{width:17px;height:17px;accent-color:var(--chart-2,#138572)}
+button{color:inherit;font:inherit;background:transparent;border:1px solid var(--border,#aaa);padding:6px 12px;border-radius:8px;cursor:pointer;margin:5px 4px 0 0}
+button:hover{background:var(--secondary,#eee)}
+article{background:var(--card,#f7f7f6);padding:16px;border-radius:var(--radius,12px)}
+output{display:block;font-weight:650;margin:5px 0}
+footer{padding-top:10px}
+@media(max-width:520px){section{grid-template-columns:1fr;gap:6px}strong{font-size:15px}}
+</style>
+<header><small>SIMULASI · DATA FIKTIF · BUKAN CMS PRODUKSI</small>
+<strong>Data Center / Member</strong>
+<nav><span>Data Member</span><b>Publikasi Talent · Usulan</b></nav></header>
+<section><div><strong>1. Member</strong>Di profil pribadi</div>
+<div>Rani memilih layanan MC dan mengatur izin publikasi.<br>
+<label><input id="consent" type="checkbox" checked>Izinkan tampil</label>
+<label><input id="work" type="checkbox" checked>Demo tersedia</label></div></section>
+<section><div><strong>2. Sistem</strong>Cek kelayakan</div>
+<div>Member aktif · Profil lengkap · <span id="summary"></span><br><small>Hadir 5 kali dalam 90 hari · Untuk urutan, bukan syarat tayang</small></div></section>
+<section><div><strong>3. Admin</strong>Di tab usulan</div>
+<div><label><input id="approval" type="checkbox">Wajib approval</label>
+<small>Komisi OFF · Belum ada booking</small>
+<article><b>Rani · MC / Host</b><output id="state" aria-live="polite"></output>
+<div id="actions"></div></article></div></section>
+<section><div><strong>4. Pengunjung</strong>Di /talent</div>
+<div id="publicView" aria-live="polite"></div></section>
+<footer><button id="reset">Ulangi simulasi</button> <small>Coba aktifkan approval untuk pengajuan baru atau hilangkan demo.</small></footer>
+<script>
+const element = id => document.getElementById(id)
+let decision = ""
+function draw(){
+  const consent = element("consent").checked
+  const work = element("work").checked
+  const approval = element("approval").checked
+  element("summary").textContent = work ? "1 karya" : "Belum ada karya"
+  const condition = !consent ? "Privat" : !work ? "Belum lengkap" : decision || (approval ? "Menunggu" : "Tayang")
+  const reasons = {
+    Privat:"Pemilik tidak memberi izin. Admin tidak bisa menerbitkan.",
+    "Belum lengkap":"Member perlu menambahkan demo.",
+    Menunggu:"Tinjau demo sebelum menerbitkan.",
+    Tayang:"Profil dapat ditemukan di direktori.",
+    Revisi:"Member perlu memperbaiki demo dan mengajukan ulang.",
+    Dijeda:"Admin menghentikan publikasi sementara."
+  }
+  element("state").textContent = condition + " · " + reasons[condition]
+  const actions = element("actions")
+  actions.replaceChildren()
+  function action(label,next){
+    const button = document.createElement("button")
+    button.textContent = label
+    button.onclick = () => { decision = next; draw() }
+    actions.append(button)
+  }
+  if(condition === "Menunggu"){action("Setujui","Tayang");action("Minta revisi","Revisi")}
+  if(condition === "Tayang") action("Jeda tayang","Dijeda")
+  if(condition === "Dijeda") action("Cabut jeda","")
+  element("publicView").textContent = condition === "Tayang" ? "Rani · MC / Host · Demo pembukaan acara" : "Profil Rani tidak tampil di daftar maupun halaman detail publik."
+}
+for(const input of document.querySelectorAll("input")){
+  input.onchange = () => { if(!["Dijeda","Revisi"].includes(decision)) decision = ""; draw() }
+}
+element("reset").onclick = () => { decision = ""; element("consent").checked = element("work").checked = true; element("approval").checked = false; draw() }
+draw()
+</script>
+</html>

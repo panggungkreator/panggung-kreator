@@ -8,8 +8,8 @@
 
 | Komponen | Lokasi File | Status |
 |---|---|---|
-| Rencana Fase 6 | `docs/plan/2026-12-10-fase-6-mayar-native-checkout.md` | ✅ Selesai |
-| Panduan Mayar V2 | `docs/plan/2026-12-10-mayar-native-checkout-guide.md` | ✅ Selesai |
+| Rencana Fase 6 | `docs/plan/2026-12-10/fase-6-mayar-native-checkout.md` | ✅ Selesai |
+| Panduan Mayar V2 | `docs/plan/2026-12-10/mayar-native-checkout-guide.md` | ✅ Selesai |
 | Migrasi SQL | `front/supabase/migrations/20261212151500_mayar_native_checkout.sql` | ⏳ Belum diterapkan ke DB |
 | Mayar V2 Client (QRIS-only) | `front/lib/mayar/{client,invoice,payment-detail}.ts` | ✅ Selesai (`server-only`) |
 | Pricing & Settlement Engine | `front/lib/payments/{pricing,settle}.ts` | ✅ Selesai (fee QRIS 0,7% di backend, idempoten) |
@@ -136,7 +136,7 @@
 1. Selesaikan terlebih dahulu transaksi `pending` lama (jika masih ada yang memakai kode unik manual) sebelum mengaktifkan penuh di production.
 2. Terapkan migrasi `front/supabase/migrations/20261212151500_mayar_native_checkout.sql` ke **Supabase Production (`wmuzvefmrbgffftkpdnx`)**, lalu verifikasi skema identik dengan dev.
 3. Daftarkan Webhook URL production di Dashboard Mayar dan lakukan 1 smoke test pembayaran nyata (lalu bersihkan data uji).
-4. Perbarui status dokumen project sesuai `docs/plan/2026-12-10-fase-6-mayar-native-checkout.md` §9:
+4. Perbarui status dokumen project sesuai `docs/plan/2026-12-10/fase-6-mayar-native-checkout.md` §9:
    - `docs/product/PRD.md` (status F-16, F-17, F-20, tutup O-5)
    - `docs/product/APPFLOW.md` (J-2 langkah 4–5, S-18)
    - `docs/engineering/TECHNICAL-REQUIREMENTS.md` (TR-09 bersyarat, TR-10 terpenuhi, TR-21–TR-25)

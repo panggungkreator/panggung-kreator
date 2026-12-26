@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16 (App Router, Server Actions), TypeScript, Vitest, Supabase (Postgres), Mayar API V2 (QRIS), Fonnte WhatsApp API (`https://api.fonnte.com/send`), Vercel.
 
-**Spec:** `docs/plan/2026-12-12-mayar-golive-implementation-plan.md` & `docs/plan/2026-12-10-fase-6-mayar-native-checkout.md`
+**Spec:** `docs/plan/2026-12-12/mayar-golive-implementation-plan.md` & `docs/plan/2026-12-10/fase-6-mayar-native-checkout.md`
 
 ## Global Constraints
 

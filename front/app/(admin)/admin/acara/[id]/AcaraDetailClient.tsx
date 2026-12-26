@@ -40,6 +40,14 @@ import { ModalConfirmation } from "@/components/ui/Modal-Confirmation";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { EventGalleryModal } from "@/components/admin/EventGalleryModal";
 import { PerformerList } from "./PerformerList";
+import {
+  TicketedEventControls,
+  type TicketedSettingsSummary,
+} from "./TicketedEventControls";
+import {
+  EventParticipants,
+  type EventParticipantRow,
+} from "./EventParticipants";
 
 interface EventDetail {
   id: string;
@@ -87,6 +95,8 @@ interface AcaraDetailClientProps {
   initialAttendances: AttendanceRecord[];
   members: MemberItem[];
   permMap: Record<string, string[]>;
+  ticketedSettings?: TicketedSettingsSummary | null;
+  ticketedParticipants?: EventParticipantRow[];
 }
 
 const EVENT_TYPE_MAP: Record<string, { label: string; dotColor: string }> = {
@@ -105,6 +115,8 @@ export default function AcaraDetailClient({
   initialAttendances,
   members,
   permMap,
+  ticketedSettings,
+  ticketedParticipants = [],
 }: AcaraDetailClientProps) {
   const [attendances, setAttendances] = useState<AttendanceRecord[]>(initialAttendances);
 
@@ -463,6 +475,22 @@ export default function AcaraDetailClient({
         )}
       </div>
 
+
+      {ticketedSettings && (
+        <>
+          <TicketedEventControls
+            eventId={event.id}
+            settings={ticketedSettings}
+            canEdit={canEdit}
+          />
+          <EventParticipants
+            eventId={event.id}
+            capacity={event.capacity}
+            participants={ticketedParticipants}
+            canEdit={canEdit}
+          />
+        </>
+      )}
 
       {event.event_type === "open_mic" && (
         <PerformerList eventId={event.id} attendances={attendances} members={members} canEdit={canEdit} />

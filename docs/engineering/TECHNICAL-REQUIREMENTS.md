@@ -105,4 +105,4 @@ Versi diambil dari `front/package.json` (Desember 2026).
 | SMTP | Email instruksi bayar, kredensial, notifikasi komisi | Non-fatal, dicatat |
 | Gemini / Groq | Ringkasan minat member | Non-fatal, `ai_analysis` kosong |
 | Google OAuth | Login | Tombol tetap ada; fallback password |
-| Mayar V2 (rencana) | QRIS dinamis + webhook | Lihat [plan Fase 6](../plan/2026-12-10-fase-6-mayar-native-checkout.md) |
+| Mayar V2 (rencana) | QRIS dinamis + webhook | Lihat [plan Fase 6](../plan/2026-12-10/fase-6-mayar-native-checkout.md) |

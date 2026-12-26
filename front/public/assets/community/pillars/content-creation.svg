@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none">
+  <g stroke="#111110" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Desk surface -->
+    <path d="M42 254 C168 249, 316 250, 440 255" stroke-width="2.3" />
+    <path d="M78 254 L72 304" stroke-width="2" stroke-opacity="0.65" />
+    <path d="M402 254 L408 304" stroke-width="2" stroke-opacity="0.65" />
+
+    <!-- Open storyboard sketchbook on left side of desk -->
+    <path d="M96 226 L180 218 L186 248 L101 253 Z" fill="#FFFFFF" stroke-width="2.1" />
+    <path d="M180 218 L256 224 L252 252 L186 248 Z" fill="#FFF1B8" stroke-width="2.1" />
+    <!-- 3 storyboard frames sketched inside -->
+    <rect x="114" y="229" width="24" height="14" rx="2" stroke-width="1.5" />
+    <rect x="145" y="227" width="24" height="14" rx="2" stroke-width="1.5" />
+    <path d="M196 230 L238 233" stroke-width="1.5" stroke-opacity="0.7" />
+    <path d="M196 238 L228 240" stroke-width="1.5" stroke-opacity="0.7" />
+
+    <!-- Person 1 (left): leaning over storyboard sketching & pointing -->
+    <path d="M126 114 C125 97, 148 95, 152 111 C156 125, 143 134, 132 128 C127 125, 126 120, 126 114 Z" stroke-width="2.4" />
+    <path d="M124 108 C131 95, 150 97, 153 110" stroke-width="2.2" />
+    <path d="M104 154 C116 140, 146 139, 158 152 L166 218 C140 221, 114 221, 95 216 Z" stroke-width="2.4" />
+    <!-- Hand pointing at storyboard frame -->
+    <path d="M153 162 C168 179, 174 198, 168 222" stroke-width="2.3" />
+    <path d="M112 168 C108 188, 116 208, 134 223" stroke-width="2.3" />
+
+    <!-- Person 2 (center-right): adjusting smartphone angle on tripod -->
+    <path d="M242 106 C241 89, 264 87, 268 103 C271 117, 258 126, 247 120 C243 117, 242 112, 242 106 Z" stroke-width="2.4" />
+    <path d="M226 146 C237 134, 267 134, 279 148 L285 224 C261 227, 236 226, 218 222 Z" stroke-width="2.4" />
+    <!-- Arms reaching toward smartphone mount -->
+    <path d="M276 155 C298 164, 316 160, 332 150" stroke-width="2.4" />
+    <path d="M274 176 C294 185, 314 182, 330 174" stroke-width="2.3" />
+
+    <!-- Smartphone on compact desk tripod -->
+    <rect x="336" y="128" width="32" height="54" rx="6" fill="#FFF1B8" stroke-width="2.4" />
+    <circle cx="352" cy="140" r="3" fill="#E2BC32" stroke="none" />
+    <path d="M344 174 L360 174" stroke-width="1.6" />
+    <!-- Tripod mount & 3 legs -->
+    <path d="M352 182 L352 204" stroke-width="2.3" />
+    <path d="M352 204 L326 252" stroke-width="2.2" />
+    <path d="M352 204 L352 252" stroke-width="2.2" />
+    <path d="M352 204 L378 252" stroke-width="2.2" />
+
+    <!-- Golden framing corners & subtle capture arcs -->
+    <path d="M388 124 L402 124 L402 138" stroke="#E2BC32" stroke-width="2.8" />
+    <path d="M402 174 L402 188 L388 188" stroke="#E2BC32" stroke-width="2.8" />
+    <path d="M322 118 C328 110, 338 106, 348 107" stroke="#E2BC32" stroke-width="2.3" />
+  </g>
+</svg>

@@ -1,0 +1,118 @@
+<style>
+body{--gutter:64px;--ink:#151515;--paper:#f7f7f5;--gold:#d7b322;--rule:#cececa}
+.dark body{--paper:#1c1c1c;--ink:#f6f6f4;--rule:#535353}
+.editorial-hero{background:var(--paper)}
+.hero-grid{grid-template-columns:1.08fr 1fr;gap:clamp(30px,4.1vw,76px);padding:clamp(48px,5vw,88px) var(--gutter)}
+.hero-copy{padding:0}
+.hero-copy h1{font-size:clamp(39px,5.2vw,104px);color:var(--ink);line-height:.91}
+.hero-brand{margin-bottom:clamp(24px,3.6vw,58px)}
+.hero-copy p{color:var(--ink);max-width:52ch}
+.hero-copy a[href$="/registration"]{background:var(--gold);color:#151515;border-color:var(--gold)}
+.hero-copy a[href$="/registration"]:hover{background:#151515;color:white;border-color:#151515}
+.hero-copy a[href="#program"]:hover{background:#151515;color:white}
+.dark .hero-copy a[href="#program"]:hover{background:white;color:#151515}
+.hero-media{align-self:center;display:block}
+#poster{min-height:0;aspect-ratio:7/6;border:1px solid #151515}
+#poster img{filter:grayscale(1) contrast(1.14);object-position:center 66%}
+#poster .cue{left:auto;right:0;bottom:0;gap:0}
+#poster .cue span{padding-inline:13px}
+#poster .cue button{border:0;border-left:1px solid #fff5}
+#poster .cue>:first-child{background:var(--gold);color:#151515}
+main section>div:first-child>p{color:var(--ink)}
+main section#membership>div:first-child>p{color:#dededb}
+.journey-section{background:var(--paper)!important;color:var(--ink)}
+.journey-grid{display:grid;grid-template-columns:1fr;gap:0;padding:0 var(--gutter)}
+.journey-still{display:none}
+.journey-grid .phase{border:0;border-bottom:1px solid var(--rule);padding:32px 0;scroll-margin-top:120px}
+.journey-grid .phase:last-child{border-bottom:0}
+.journey-grid .phase:hover{background:transparent}
+.journey-grid .phase:before{display:none}
+.journey-grid .phase h3{font-size:clamp(22px,2.4vw,40px);letter-spacing:-.045em;line-height:1.1;color:var(--ink)}
+.journey-grid .phase p{color:var(--ink);font-size:15px;text-transform:none;letter-spacing:normal;max-width:38ch}
+.journey-grid .phase-num{color:var(--ink);font-size:36px;margin-bottom:0}
+.journey-grid .phase.is-current .phase-num{background:var(--gold);color:#151515;padding:4px 9px}
+.journey-grid .phase img{opacity:1;filter:grayscale(.75) contrast(1.14)}
+.journey-steps{min-width:0}
+@media(min-width:960px){
+ .journey-grid.has-motion{grid-template-columns:1.22fr 1fr;gap:clamp(40px,7vw,120px);padding-block:38px}
+ .journey-grid.has-motion .journey-still{display:block;position:sticky;top:clamp(70px,14vh,142px);align-self:start;min-width:0}
+ .journey-still-frame{aspect-ratio:1.48;max-height:57vh;position:relative;background:#151515;overflow:hidden}
+ .journey-still-frame img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;filter:grayscale(.8) contrast(1.12);opacity:0}
+ .journey-still-frame img.current{opacity:1}
+ .journey-panel-nav{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule)}
+ .journey-panel-nav a{min-height:44px;display:grid;place-items:center;color:var(--ink);text-decoration:none;font-weight:750;border-right:1px solid var(--rule)}
+ .journey-panel-nav a:last-child{border:0}
+ .journey-panel-nav a[aria-current=step],.journey-panel-nav a:hover{background:var(--gold);color:#151515}
+ .journey-grid.has-motion .phase{min-height:clamp(240px,39vh,390px);justify-content:center;gap:5px;padding-bottom:45px}
+ .journey-grid.has-motion .phase-picture{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.journey-still-frame img{transition:opacity .38s ease}}
+@media(max-width:767px){
+ body{--gutter:32px}
+ .hero-grid{grid-template-columns:minmax(0,1fr);padding-block:30px 38px;gap:28px}
+ .hero-copy h1{font-size:clamp(31px,9.4vw,65px)}
+ #poster{aspect-ratio:4/3}
+}
+@media (max-width:359px){.hero-copy a{padding-inline:10px}}
+</style>
+<script>
+(()=>{
+const journey=[...document.querySelectorAll('main section')].find(section=>section.querySelector('h2')?.textContent.includes('SETIAP PANGGUNG'));
+const phases=[...journey.querySelectorAll('img')].map(img=>img.closest('.group'));
+if(phases.length!==4)return;
+const steps=phases[0].parentElement;
+const section=steps.closest('section');
+section.classList.add('journey-section');
+const wrap=document.createElement('div');
+wrap.className='journey-grid';
+steps.before(wrap);
+wrap.append(steps);
+steps.className='journey-steps';
+const still=document.createElement('div');
+still.className='journey-still';
+still.innerHTML='<div class="journey-still-frame"></div><nav class="journey-panel-nav" aria-label="Tahap perjalanan member"></nav>';
+wrap.prepend(still);
+const frame=still.firstElementChild;
+const links=still.lastElementChild;
+for(const [index,phase] of phases.entries()){
+ phase.classList.add('phase');
+ phase.id='tahap-'+(index+1);
+ const picture=phase.querySelector('img');
+ picture.parentElement.classList.add('phase-picture');
+ const image=picture.cloneNode();
+ image.className='';image.alt='';
+ frame.append(image);
+ const number=phase.querySelector('span');
+ number.classList.add('phase-num');
+ const badge=phase.querySelectorAll('span')[1];
+ if(badge?.textContent.trim().startsWith('PHASE'))badge.remove();
+ const link=document.createElement('a');
+ link.href='#'+phase.id;link.textContent=number.textContent;
+ link.setAttribute('aria-label',phase.querySelector('h3').textContent.trim());
+ links.append(link);
+}
+function setCurrent(active){
+ phases.forEach((phase,index)=>{
+  frame.children[index].classList.toggle('current',index===active);
+  phase.classList.toggle('is-current',index===active);
+  if(index===active)links.children[index].setAttribute('aria-current','step');
+  else links.children[index].removeAttribute('aria-current');
+ });
+}
+setCurrent(0);
+const motion=matchMedia('(prefers-reduced-motion: no-preference)');
+let observer;
+function setup(){
+ observer?.disconnect();
+ wrap.classList.toggle('has-motion',motion.matches);
+ if(!motion.matches)return;
+ observer=new IntersectionObserver(entries=>{
+  const visible=entries.find(entry=>entry.isIntersecting);
+  if(visible)setCurrent(phases.indexOf(visible.target));
+ },{rootMargin:'-44% 0px -44% 0px'});
+ phases.forEach(phase=>observer.observe(phase));
+}
+motion.addEventListener('change',setup);
+setup();
+})();
+</script>

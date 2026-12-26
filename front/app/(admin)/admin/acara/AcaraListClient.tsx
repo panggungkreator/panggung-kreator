@@ -64,6 +64,11 @@ interface EventItem {
   total_registered: number;
   attendees?: AttendeeItem[];
   gallery?: EventGalleryItem | null;
+  ticketed?: {
+    slug: string;
+    delivery_mode: "offline" | "online";
+    status: string;
+  } | null;
 }
 
 interface AcaraListClientProps {
@@ -502,9 +507,16 @@ export default function AcaraListClient({
                   return (
                     <tr key={evt.id} className="hover:bg-bg-well/40 transition-colors">
                       <td className="py-3.5 px-5 font-bold text-text-primary border-r border-border-default/40">
-                        <Link href={`/admin/acara/${evt.id}`} className="hover:underline">
-                          {evt.title}
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Link href={`/admin/acara/${evt.id}`} className="hover:underline">
+                            {evt.title}
+                          </Link>
+                          {evt.ticketed && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
+                              Tiket · {evt.ticketed.delivery_mode === "online" ? "Online" : "Offline"}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-5 text-text-secondary border-r border-border-default/40 font-medium">
                         <span className="inline-flex items-center gap-1.5">

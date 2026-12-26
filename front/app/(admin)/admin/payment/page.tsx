@@ -5,6 +5,10 @@ import { getReferralCommissionSettingsAction } from "@/lib/actions/settings-acti
 import { calculateReferralCommission } from "@/lib/payments/referral-commission";
 import { redirect } from "next/navigation";
 import PaymentClient, { type AdminPaymentTransaction } from "./PaymentClient";
+import {
+  WhatsAppOnboardingQueue,
+  type AdminWaOnboardingRow,
+} from "./WhatsAppOnboardingQueue";
 
 export const dynamic = "force-dynamic";
 
@@ -248,5 +252,61 @@ export default async function PaymentPage({
 
   const { order } = await searchParams;
   const selectedOrder = typeof order === "string" ? order.slice(0, 128) : "";
-  return <PaymentClient key={selectedOrder} initialTransactions={formattedTransactions} selectedOrder={selectedOrder} />;
+
+  let waQueueRows: AdminWaOnboardingRow[] = [];
+  try {
+    const { data: rawWaQueue } = await supabaseAdmin
+      .from("membership_wa_deliveries")
+      .select(
+        "id, activation_key, source_type, source_reference, member_id, recipient, wa_opt_in, amount, status, attempts, max_attempts, last_error, invite_clicked_at, group_joined_status, group_joined_confirmed_at, sent_at, created_at, members:member_id(full_name)"
+      )
+      .eq("channel", "member_whatsapp")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    waQueueRows = (rawWaQueue || []).map((r: Record<string, unknown>) => {
+      const mRaw = Array.isArray(r.members) ? r.members[0] : r.members;
+      const mObj = mRaw as { full_name?: string } | null;
+      return {
+        id: String(r.id),
+        activation_key: String(r.activation_key),
+        source_type:
+          r.source_type === "event_bundle" ? "event_bundle" : "membership_checkout",
+        source_reference: String(r.source_reference || ""),
+        member_id: String(r.member_id),
+        member_name: mObj?.full_name || "Member",
+        recipient: r.recipient ? String(r.recipient) : null,
+        wa_opt_in: Boolean(r.wa_opt_in),
+        amount: Number(r.amount) || 0,
+        status: String(r.status || "queued"),
+        attempts: Number(r.attempts) || 0,
+        max_attempts: Number(r.max_attempts) || 3,
+        last_error: r.last_error ? String(r.last_error) : null,
+        invite_clicked_at: r.invite_clicked_at ? String(r.invite_clicked_at) : null,
+        group_joined_status:
+          r.group_joined_status === "confirmed_by_admin" ||
+          r.group_joined_status === "revoked"
+            ? r.group_joined_status
+            : "unverified",
+        group_joined_confirmed_at: r.group_joined_confirmed_at
+          ? String(r.group_joined_confirmed_at)
+          : null,
+        sent_at: r.sent_at ? String(r.sent_at) : null,
+        created_at: String(r.created_at),
+      };
+    });
+  } catch (waErr) {
+    console.warn("[PaymentPage] Gagal membaca antrean WA onboarding:", waErr);
+  }
+
+  return (
+    <>
+      <PaymentClient
+        key={selectedOrder}
+        initialTransactions={formattedTransactions}
+        selectedOrder={selectedOrder}
+      />
+      <WhatsAppOnboardingQueue rows={waQueueRows} />
+    </>
+  );
 }

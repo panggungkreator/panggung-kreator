@@ -27,8 +27,8 @@ export default async function AcaraPage() {
     redirect("/myprofile");
   }
 
-  // Fetch events along with their attendance records and gallery albums in parallel
-  const [{ data: rawEvents }, { data: rawGalleries }, paginationLimit] = await Promise.all([
+  // Fetch events along with their attendance records, gallery albums, and ticketed registration settings in parallel
+  const [{ data: rawEvents }, { data: rawGalleries }, regSettingsRes, paginationLimit] = await Promise.all([
     supabase
       .from("events")
       .select(`
@@ -56,13 +56,31 @@ export default async function AcaraPage() {
     supabase
       .from("gallery_albums")
       .select("id, hero_image_url, album_link, is_published, description, event_id, title"),
+    supabase
+      .from("event_registration_settings")
+      .select("event_id, slug, delivery_mode, status"),
     (async () => {
       const { getPaginationLimitSettingAction } = await import("@/lib/actions/settings-actions");
       return getPaginationLimitSettingAction();
     })(),
   ]);
 
-  const events = rawEvents || [];
+  const regSettingsByEventId = new Map<
+    string,
+    { slug: string; delivery_mode: "offline" | "online"; status: string }
+  >(
+    (regSettingsRes.data || []).map((r: any) => [
+      r.event_id,
+      {
+        slug: r.slug,
+        delivery_mode: r.delivery_mode,
+        status: r.status,
+      },
+    ])
+  );
+  const events = (rawEvents || []).filter(
+    (e: any) => !regSettingsByEventId.has(e.id)
+  );
   const galleries = rawGalleries || [];
 
   const galleryByEventId = new Map<string, any>(
@@ -117,6 +135,7 @@ export default async function AcaraPage() {
       total_registered: totalRegistered,
       attendees,
       gallery: formattedGallery,
+      ticketed: regSettingsByEventId.get(e.id) || null,
     };
   });
 

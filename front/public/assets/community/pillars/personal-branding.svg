@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none">
+  <g stroke="#111110" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Warm studio table -->
+    <path d="M52 252 C175 247, 310 248, 428 253" stroke-width="2.3" />
+    <path d="M98 252 L93 302" stroke-width="2" stroke-opacity="0.65" />
+    <path d="M384 252 L389 302" stroke-width="2" stroke-opacity="0.65" />
+
+    <!-- Creator on left showing a piece of work -->
+    <path d="M126 112 C125 95, 148 93, 152 109 C155 123, 142 132, 131 126 Z" stroke-width="2.4" />
+    <path d="M137 118 C141 120, 145 119, 147 117" stroke-width="1.8" />
+    <path d="M104 152 C116 139, 146 139, 158 152 L166 248 C142 251, 114 250, 94 246 Z" stroke-width="2.4" />
+    <!-- Arm holding/presenting the work frame -->
+    <path d="M154 166 C172 175, 186 178, 200 176" stroke-width="2.4" />
+    <path d="M150 198 C168 208, 184 214, 202 214" stroke-width="2.3" />
+
+    <!-- Featured portfolio/work board angled toward listener -->
+    <path d="M202 152 L284 140 L289 224 L206 234 Z" fill="#FFF1B8" stroke-width="2.4" />
+    <!-- Artwork composition lines inside board -->
+    <path d="M218 172 L268 165" stroke-width="2" />
+    <path d="M219 184 L256 179" stroke-width="1.6" stroke-opacity="0.7" />
+    <rect x="220" y="194" width="52" height="24" rx="3" fill="#E2BC32" fill-opacity="0.45" stroke-width="1.8" />
+    <!-- Subtle highlight rays above the work -->
+    <path d="M236 126 L239 116" stroke="#E2BC32" stroke-width="2.6" />
+    <path d="M254 128 L262 120" stroke="#E2BC32" stroke-width="2.6" />
+    <path d="M218 131 L212 122" stroke="#E2BC32" stroke-width="2.4" />
+
+    <!-- Friend on right listening attentively -->
+    <path d="M336 118 C335 101, 358 99, 362 115 C365 129, 352 138, 341 132 Z" stroke-width="2.4" />
+    <path d="M334 112 C341 99, 359 101, 363 113" stroke-width="2.2" />
+    <path d="M318 156 C329 144, 359 144, 371 158 L381 248 C356 251, 330 250, 312 246 Z" stroke-width="2.4" />
+    <!-- Thoughtful listening pose: hand near chin, elbow resting on table -->
+    <path d="M322 174 C308 192, 306 218, 314 248" stroke-width="2.3" />
+    <path d="M314 248 C312 214, 320 174, 335 144" stroke-width="2.2" />
+
+    <!-- Warm mug & pen on table -->
+    <path d="M300 232 L315 232 L313 249 L302 249 Z" stroke-width="1.8" />
+    <path d="M315 236 C321 236, 321 244, 314 244" stroke-width="1.6" />
+    <path d="M174 243 L196 240" stroke-width="1.7" />
+  </g>
+</svg>

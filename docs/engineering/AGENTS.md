@@ -8,7 +8,7 @@ Coding standards, konvensi, dan guardrails untuk agent (Claude Code, Codex, Curs
 
 1. **Next.js 16.2 bukan Next.js yang kamu kenal.** Baca panduan terkait di `front/node_modules/next/dist/docs/` dan perhatikan deprecation. Guard routing ada di `front/proxy.ts` (fungsi `proxy`), bukan `middleware.ts`.
 2. Cari fitur di [PRD.md](../product/PRD.md) (`F-xx`), screen di [APPFLOW.md](../product/APPFLOW.md), tabel di [ARCHITECTURE.md](ARCHITECTURE.md) (`T-xx`), komponen di [design-web.md](../design/design-web.md) / [design-admin.md](../design/design-admin.md) (`C-xx`).
-3. Cek fase & plan di [IMPLEMENTATION-PLAN.md](../plan/IMPLEMENTATION-PLAN.md). Pekerjaan besar butuh plan di `plan/` dulu.
+3. Cek fase & plan di [IMPLEMENTATION-PLAN.md](../plan/IMPLEMENTATION-PLAN.md). Pekerjaan besar butuh plan di `docs/plan/YYYY-MM-DD/` dulu sesuai aturan §2.6 di bawah.
 4. Cari pola yang sudah ada sebelum membuat yang baru: server action di `lib/actions/`, primitive di `components/ui/`, form admin di `components/admin/PackageForm.tsx`, list admin di `app/(admin)/admin/acara/AcaraListClient.tsx`.
 
 ---
@@ -51,7 +51,7 @@ Import pakai alias `@/` (mis. `@/lib/supabase/server`).
 - Mobile 360px wajib berfungsi. Admin: tabel → kartu (`md:hidden`), aksi → floating dock.
 - Loading: `loading.tsx` dengan skeleton; aksi: tombol disable + spinner; hasil: toast `sonner`.
 - Konfirmasi hapus/aksi berisiko: `DeleteConfirmDialog` / `ModalConfirmation`, bukan `window.confirm`.
-- Gambar: kompres dulu (`lib/file-compress.ts`), lalu upload; hapus file lama (`lib/supabase/storage-cleanup.ts`). Lihat [plan/2026-09-10-image-compression-pipeline.md](../plan/2026-09-10-image-compression-pipeline.md).
+- Gambar: kompres dulu (`lib/file-compress.ts`), lalu upload; hapus file lama (`lib/supabase/storage-cleanup.ts`). Lihat [plan/2026-09-10/image-compression-pipeline.md](../plan/2026-09-10/image-compression-pipeline.md).
 - Aksesibilitas: label untuk setiap input, fokus terlihat, ikon-tombol punya `aria-label`.
 
 ### 2.5 Gaya kode
@@ -59,6 +59,17 @@ Import pakai alias `@/` (mis. `@/lib/supabase/server`).
 - TypeScript; hindari `any` baru. Tipe member di `lib/types/member.ts`.
 - Komentar hanya untuk *why*, Bahasa Indonesia atau Inggris konsisten per file.
 - Jalankan `npm run lint` dan `npm run build` di `front/` sebelum menyatakan selesai.
+
+### 2.6 Pembuatan Plan (`/plan`)
+
+Saat membuat atau memperbarui dokumen plan (termasuk lewat `/plan`), wajib mengikuti aturan berikut:
+
+1. **Folder per tanggal:** simpan di `docs/plan/YYYY-MM-DD/` sesuai tanggal pembuatan (format ISO `YYYY-MM-DD`).
+2. **Penamaan dengan tanggal & urutan implementasi:** gunakan format `YYYY-MM-DD-<urutan>-<nama-plan>.md` dengan `<urutan>` dua digit (`01`, `02`, `03`, ...) berdasarkan **urutan eksekusi/implementasi** (bukan urutan acak), dan `<nama-plan>` dalam `kebab-case` huruf kecil. Lampiran pendukung (mis. simulasi HTML workflow) memakai nomor urutan dokumen induknya (`YYYY-MM-DD-<urutan>-workflow-<nama>.html`).
+   - Contoh: `docs/plan/2026-12-23/2026-12-23-01-ekosistem-komunitas.md` (roadmap induk) → `2026-12-23-02-workshop-online-class.md` (Fase 1) → `2026-12-23-03-acara-pembayaran-beranda.md` (Fase 1–3) → `2026-12-23-04-talent-latihan-domain.md` (Fase 4–5 & paralel).
+3. **Cek urutan & ketergantungan lebih dulu:** sebelum menomori, periksa isi folder tanggal terkait dan [IMPLEMENTATION-PLAN.md](../plan/IMPLEMENTATION-PLAN.md) agar prasyarat antar-plan jelas (indeks/roadmap atau prasyarat teknis selalu di nomor lebih kecil).
+4. **Header metadata wajib:** cantumkan ringkasan di awal dokumen berisi **Tanggal**, **Urutan**, **Prasyarat**, **Status**, dan **Navigasi** (tautan ke `../IMPLEMENTATION-PLAN.md` serta plan sebelum/sesudahnya).
+5. **Perbarui indeks:** setiap plan baru wajib didaftarkan di [IMPLEMENTATION-PLAN.md](../plan/IMPLEMENTATION-PLAN.md) dan [docs/README.md](../README.md) dalam perubahan yang sama.
 
 ---
 

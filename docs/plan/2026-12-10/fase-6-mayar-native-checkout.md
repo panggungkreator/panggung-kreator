@@ -4,17 +4,17 @@
 |---|---|
 | **Tanggal** | 10 Desember 2026 (revisi 11 Desember 2026) |
 | **Status** | 🟡 Draft, menunggu persetujuan keputusan di [§8](#8-keputusan--pertanyaan-terbuka) |
-| **Fitur** | [F-20](../product/PRD.md#54-registrasi-pembayaran--akademi) (baru), mengubah F-16 dan F-17 |
-| **Menutup** | Risiko R-3 di [IMPLEMENTATION-PLAN §3](IMPLEMENTATION-PLAN.md#3-risiko-utama) · TR-10 di [TECHNICAL-REQUIREMENTS](../engineering/TECHNICAL-REQUIREMENTS.md) · test otomatis #2 di [TESTING-GUIDE §2](../testing/TESTING-GUIDE.md#2-test-otomatis-yang-perlu-dibuat-dulu) |
+| **Fitur** | [F-20](../../product/PRD.md#54-registrasi-pembayaran--akademi) (baru), mengubah F-16 dan F-17 |
+| **Menutup** | Risiko R-3 di [IMPLEMENTATION-PLAN §3](../IMPLEMENTATION-PLAN.md#3-risiko-utama) · TR-10 di [TECHNICAL-REQUIREMENTS](../../engineering/TECHNICAL-REQUIREMENTS.md) · test otomatis #2 di [TESTING-GUIDE §2](../../testing/TESTING-GUIDE.md#2-test-otomatis-yang-perlu-dibuat-dulu) |
 | **Bergantung pada** | Fase 8 (hardening), minimal R-1, sebelum go-live |
-| **Acuan** | [Panduan Mayar native checkout](2026-12-10-mayar-native-checkout-guide.md) · `https://dev.mayar.id/` · Mayar API V2 `https://api.mayar.id/hl/v2` (`https://docs.mayar.id/llms.txt`) |
-| **Draft lama** | [`_archive/plan/2026-12-10-fase-6-mayar-native-checkout-draft.md`](../_archive/plan/2026-12-10-fase-6-mayar-native-checkout-draft.md) |
+| **Acuan** | [Panduan Mayar native checkout](mayar-native-checkout-guide.md) · `https://dev.mayar.id/` · Mayar API V2 `https://api.mayar.id/hl/v2` (`https://docs.mayar.id/llms.txt`) |
+| **Draft lama** | [`_archive/plan/2026-12-10-fase-6-mayar-native-checkout-draft.md`](../../_archive/plan/2026-12-10-fase-6-mayar-native-checkout-draft.md) |
 
 ---
 
 ## 1. Ringkasan
 
-**Sekarang (J-2 di [APPFLOW](../product/APPFLOW.md)):** buyer transfer ke QRIS statis dengan kode unik 3 digit, lalu mengirim konfirmasi pembayaran ke WhatsApp agar admin memverifikasi manual di `/admin/confirmation` (A-07).
+**Sekarang (J-2 di [APPFLOW](../../product/APPFLOW.md)):** buyer transfer ke QRIS statis dengan kode unik 3 digit, lalu mengirim konfirmasi pembayaran ke WhatsApp agar admin memverifikasi manual di `/admin/confirmation` (A-07).
 
 **Target:** layar bayar S-18 menampilkan **QRIS dinamis dari Mayar** (satu-satunya metode pembayaran saat ini) dengan rincian harga dari `packages.price` + biaya layanan QRIS 0,7% yang dihitung sepenuhnya di backend. Bagian kode unik 3 digit dan instruksi kirim konfirmasi pembayaran dihapus dari checkout. Halaman admin A-07 diganti path-nya dari `/admin/confirmation` menjadi `/admin/payment`. Setelah buyer membayar, sistem memverifikasi status transaksi lewat API Mayar, lalu otomatis menjalankan pelunasan: transaksi `paid`, tier naik, komisi referral, dan email kredensial.
 
@@ -52,7 +52,7 @@ Karena aplikasi di-host di **Vercel** dengan database **Supabase** (tanpa backgr
 
 ## 3. Requirement Fase Ini
 
-Aturan pembayaran dari [panduan Mayar](2026-12-10-mayar-native-checkout-guide.md), ditulis sebagai TR baru supaya bisa dirujuk di dokumen lain. Semuanya juga memenuhi G-3 (logika uang hanya di server dan idempoten).
+Aturan pembayaran dari [panduan Mayar](mayar-native-checkout-guide.md), ditulis sebagai TR baru supaya bisa dirujuk di dokumen lain. Semuanya juga memenuhi G-3 (logika uang hanya di server dan idempoten).
 
 | ID | Requirement | Alasan |
 |---|---|---|
@@ -62,7 +62,7 @@ Aturan pembayaran dari [panduan Mayar](2026-12-10-mayar-native-checkout-guide.md
 | TR-24 | Setiap pembacaan ke Mayar harus klaim `last_checked_at` dulu | Batas 50 request/menit untuk seluruh aplikasi |
 | TR-25 | Kegagalan Mayar tidak menghapus akun atau order. Buyer bisa membuat ulang QR dari order yang sama | Sejalan dengan NFR-07 |
 
-**Aturan khusus API V2 & QRIS-only** (dari [panduan Mayar](2026-12-10-mayar-native-checkout-guide.md)):
+**Aturan khusus API V2 & QRIS-only** (dari [panduan Mayar](mayar-native-checkout-guide.md)):
 - **Baca schema live dulu:** sebelum menulis request/response body, cek `https://docs.mayar.id/llms.txt` → `/api-reference-v2/invoice/create.md` dan `/api-reference-v2/transaction/detail.md`. Jangan memakai dokumentasi V1.
 - **Wajib `POST /invoices/create` dengan `paymentMethod: "qris"`** (di-hardcode di server, tidak menerima pilihan metode dari client). **Jangan** pakai `POST /qr-codes/create` karena tidak membawa `transactionId` maupun `extraData`.
 - **Normalisasi `paymentDetail`:** `paymentDetail` hanya muncul di response create (tidak ada di `GET /invoices/{id}`) dan bentuknya tidak didokumentasikan. Simpan objek hasil normalisasi milik kita sendiri (bukan raw object dari provider), parse ulang saat dibaca, dan selalu fallback ke hosted `link` bila `null`.
@@ -90,7 +90,7 @@ Status `expired` ditandai secara *lazy* saat halaman checkout dibuka/di-poll mel
 
 ## 5. Langkah Pengerjaan
 
-Kerjakan berurutan. Pola kode mengikuti [AGENTS.md §2](../engineering/AGENTS.md#2-konvensi-kode): action `<verb><Noun>Action` dengan return `{ success, data?, error? }`, pesan error Bahasa Indonesia, log dengan tag `[namaAction]`, dan service role hanya di file server.
+Kerjakan berurutan. Pola kode mengikuti [AGENTS.md §2](../../engineering/AGENTS.md#2-konvensi-kode): action `<verb><Noun>Action` dengan return `{ success, data?, error? }`, pesan error Bahasa Indonesia, log dengan tag `[namaAction]`, dan service role hanya di file server.
 
 ### Langkah 1 — Migrasi database · 0,5 hari
 
@@ -110,8 +110,8 @@ File: `front/supabase/migrations/<YYYYMMDDHHMMSS>_mayar_native_checkout.sql` (sa
   - Lease 2 menit; delivery berstatus `failed` atau lease kedaluwarsa boleh diklaim ulang.
   - `SECURITY DEFINER`, `EXECUTE` dicabut dari `anon` dan `authenticated`.
 - [ ] T-25 `referral_rewards`: cek duplikat `transaction_id` yang sudah ada, bersihkan, lalu tambah `UNIQUE (transaction_id)`.
-- [ ] Terapkan ke **dev**. Penerapan ke **prod** menunggu izin eksplisit ([AGENTS §3](../engineering/AGENTS.md#3-guardrails), G-2).
-- [ ] Di commit yang sama, perbarui [ARCHITECTURE](../engineering/ARCHITECTURE.md):
+- [ ] Terapkan ke **dev**. Penerapan ke **prod** menunggu izin eksplisit ([AGENTS §3](../../engineering/AGENTS.md#3-guardrails), G-2).
+- [ ] Di commit yang sama, perbarui [ARCHITECTURE](../../engineering/ARCHITECTURE.md):
   - kolom T-07 di §3.2
   - T-34 baru di §3.2
   - `claim_payment_delivery` di §3.7
@@ -124,7 +124,7 @@ File: `front/supabase/migrations/<YYYYMMDDHHMMSS>_mayar_native_checkout.sql` (sa
 Install dependency `server-only` (dan `vitest` bila D-5 disetujui). Folder baru: `front/lib/mayar/`. Semua file diberi `import "server-only"` (NFR-01).
 
 - [ ] Verifikasi schema live `POST /invoices/create` dan `GET /transactions/{id}` dari `https://docs.mayar.id/llms.txt`.
-- [ ] `client.ts`: `mayarFetch()` + `MayarError` (mengikuti [panduan Mayar](2026-12-10-mayar-native-checkout-guide.md)).
+- [ ] `client.ts`: `mayarFetch()` + `MayarError` (mengikuti [panduan Mayar](mayar-native-checkout-guide.md)).
   - Base URL: `https://api.mayar.id/hl/v2`.
   - Cek HTTP status **dan** `statusCode` di body (`messages` / `message`).
   - Bedakan `429` duplikat create dari `429` rate limit (`Retry-After`).
@@ -200,7 +200,7 @@ Install `qrcode.react` (keputusan D-6).
   - Kalau T-07 sudah `paid` atau `expired`, langsung return `{ status }` tanpa memanggil Mayar.
   - Kalau masih `pending`: panggil `checkAndSettleMayarOrder(orderId, "poll", minGap)` (jeda 15 detik di 2 menit pertama, 60 detik setelahnya).
   - Return `{ status }` saja (tanpa data pribadi).
-- [ ] C-22 `CheckoutClient.tsx`, mengikuti [design-web §5.3](../design/design-web.md#53-checkout-registration) (situs publik, `rounded-none`):
+- [ ] C-22 `CheckoutClient.tsx`, mengikuti [design-web §5.3](../../design/design-web.md#53-checkout-registration) (situs publik, `rounded-none`):
   - Tampilkan rincian biaya yang dihitung dari backend (`getCheckoutPricingAction`): Harga Paket (`packages.price`), Diskon Voucher (jika ada), Biaya Layanan QRIS (0,7%), dan Total Bayar (`final_amount`).
   - Render QRIS dari `qrString` via `qrcode.react`. Kalau `qrString` null, tampilkan tombol "Bayar di halaman Mayar" ke `link`.
   - Countdown menuju `expiredAt`. Saat habis, tampilkan tombol "Buat QR baru" (memanggil `createMayarInvoiceAction`).
@@ -225,7 +225,7 @@ Install `qrcode.react` (keputusan D-6).
 
 ### Langkah 6 — Webhook Mayar · 0,5 hari
 
-Endpoint HTTP di `app/api/` karena dipanggil dari luar React ([AGENTS §2.1](../engineering/AGENTS.md#21-struktur)).
+Endpoint HTTP di `app/api/` karena dipanggil dari luar React ([AGENTS §2.1](../../engineering/AGENTS.md#21-struktur)).
 
 - [ ] `front/app/api/webhooks/mayar/[secret]/route.ts`:
   - Bandingkan `secret` terhadap `MAYAR_WEBHOOK_SECRET` menggunakan `crypto.timingSafeEqual` (cek panjang byte dulu). Salah → balas `404`.
@@ -255,7 +255,7 @@ Endpoint HTTP di `app/api/` karena dipanggil dari luar React ([AGENTS §2.1](../
 
 > **Info dari tim backend Mayar:** sandbox sedang maintenance, jadi testing dilakukan langsung di production. Kalau QR sudah tampil, berarti create invoice berhasil. Setelah itu, status pembayaran dibaca lewat API transaksi.
 
-Penyesuaian terhadap [TESTING-GUIDE §1.1](../testing/TESTING-GUIDE.md#11-lingkungan):
+Penyesuaian terhadap [TESTING-GUIDE §1.1](../../testing/TESTING-GUIDE.md#11-lingkungan):
 
 | Env | Pakai untuk | Catatan |
 |---|---|---|
@@ -265,7 +265,7 @@ Penyesuaian terhadap [TESTING-GUIDE §1.1](../testing/TESTING-GUIDE.md#11-lingku
 
 Yang perlu diingat:
 - **QR tampil = Langkah 2–3 berhasil.** Settlement belum terbukti. Tahap B–E tetap wajib dengan pembayaran nyata.
-- Pakai paket uji **tersembunyi** (`is_published = false`) dengan nominal terkecil yang diizinkan QRIS, plus akun uji dari [TESTING-GUIDE §1.2](../testing/TESTING-GUIDE.md#12-akun-uji).
+- Pakai paket uji **tersembunyi** (`is_published = false`) dengan nominal terkecil yang diizinkan QRIS, plus akun uji dari [TESTING-GUIDE §1.2](../../testing/TESTING-GUIDE.md#12-akun-uji).
 - Jangan commit `.env` (NFR-04).
 
 | Tahap | Cara uji | Lulus jika |
@@ -313,7 +313,7 @@ Satu baris di PRD (O-5) merujuk ke bagian ini.
 | ~~Q-5~~ | ✅ Terjawab 11 Des 2026: key di `front/.env` diterima API V2 production (`GET /transactions/{id}` → 404 "Transaction not found", bukan 401) | — |
 | Q-6 | Kapan sandbox aktif kembali | Regresi berikutnya tetap memakai uang nyata |
 
-**Keputusan tim internal** (perubahan pembayaran dan dependency baru wajib disetujui, [AGENTS §3](../engineering/AGENTS.md#wajib-tanya-dulu))
+**Keputusan tim internal** (perubahan pembayaran dan dependency baru wajib disetujui, [AGENTS §3](../../engineering/AGENTS.md#wajib-tanya-dulu))
 
 | # | Keputusan | Status / Usulan |
 |---|---|---|
@@ -329,18 +329,18 @@ Satu baris di PRD (O-5) merujuk ke bagian ini.
 
 ## 9. Dokumen yang Diperbarui Saat Fase Selesai
 
-Sesuai [AGENTS §3 Definisi selesai](../engineering/AGENTS.md#definisi-selesai) butir 4.
+Sesuai [AGENTS §3 Definisi selesai](../../engineering/AGENTS.md#definisi-selesai) butir 4.
 
 | Dokumen | Bagian |
 |---|---|
-| [PRD](../product/PRD.md) | Status F-16, F-17, F-20 · O-5 ditutup · matriks §8 baris F-20 (S-18, A-07, T-07, T-34, C-22, C-44) |
-| [APPFLOW](../product/APPFLOW.md) | J-2 langkah 4–5 · S-18 |
-| [TECHNICAL-REQUIREMENTS](../engineering/TECHNICAL-REQUIREMENTS.md) | Tabel pembayaran §1 · TR-09 (bersyarat) · TR-10 (terpenuhi) · TR-21 – TR-25 · integrasi Mayar |
-| [ARCHITECTURE](../engineering/ARCHITECTURE.md) | §3.2 T-07 + T-34 · §3.7 fungsi · §4 RLS · §5.3 alur registrasi · §7 env (`MAYAR_API_KEY`, `MAYAR_WEBHOOK_SECRET`, `PAYMENT_PROVIDER`) |
-| [design-web](../design/design-web.md) | C-22 dan §5.3 tahap 3–4 |
-| [design-admin](../design/design-admin.md) | C-44 |
-| [TESTING-GUIDE](../testing/TESTING-GUIDE.md) | §2 test #2 ✅ · §3 checklist F-20 |
-| [IMPLEMENTATION-PLAN](IMPLEMENTATION-PLAN.md) | Status Fase 6 · R-3 ditutup |
+| [PRD](../../product/PRD.md) | Status F-16, F-17, F-20 · O-5 ditutup · matriks §8 baris F-20 (S-18, A-07, T-07, T-34, C-22, C-44) |
+| [APPFLOW](../../product/APPFLOW.md) | J-2 langkah 4–5 · S-18 |
+| [TECHNICAL-REQUIREMENTS](../../engineering/TECHNICAL-REQUIREMENTS.md) | Tabel pembayaran §1 · TR-09 (bersyarat) · TR-10 (terpenuhi) · TR-21 – TR-25 · integrasi Mayar |
+| [ARCHITECTURE](../../engineering/ARCHITECTURE.md) | §3.2 T-07 + T-34 · §3.7 fungsi · §4 RLS · §5.3 alur registrasi · §7 env (`MAYAR_API_KEY`, `MAYAR_WEBHOOK_SECRET`, `PAYMENT_PROVIDER`) |
+| [design-web](../../design/design-web.md) | C-22 dan §5.3 tahap 3–4 |
+| [design-admin](../../design/design-admin.md) | C-44 |
+| [TESTING-GUIDE](../../testing/TESTING-GUIDE.md) | §2 test #2 ✅ · §3 checklist F-20 |
+| [IMPLEMENTATION-PLAN](../IMPLEMENTATION-PLAN.md) | Status Fase 6 · R-3 ditutup |
 
 ---
 

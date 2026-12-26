@@ -1,0 +1,2544 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panggung Kreator · Pratinjau Desain v5 (Editorial Studio × Scroll Storytelling)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       PANGGUNG KREATOR — v5 POLISHED STUDIO EDITORIAL × SCROLL STORYTELLING
+       Disciplined spacing scale, crisp 3×3 program grid, true mobile-first reflow,
+       compact above-the-fold Hero collage, and lively scroll-driven storytelling.
+       ========================================================================= */
+    :root {
+      --bg: #FFFFFF;
+      --bg-alt: #F5F5F7;
+      --bg-dark: #0B0B0C;
+      --bg-dark-panel: #151518;
+      --bg-dark-well: #202025;
+
+      --ink: #0E0E10;
+      --ink-muted: #52525B;
+      --ink-subtle: #71717A;
+      --ink-two-tone: #767680;
+      --ink-dark: #F4F4F5;
+      --ink-dark-muted: #A1A1AA;
+
+      --line: #E4E4E7;
+      --line-strong: #18181B;
+      --line-dark: rgba(255, 255, 255, 0.13);
+
+      --gold: #E8C025;
+      --gold-hover: #D4AE1B;
+      --gold-soft: #FEF7D6;
+      --gold-ink: #7A5C00;
+      --stabilo: #FFE78A;
+
+      --open: #15803D;
+      --open-bg: #DCFCE7;
+      --live: #DC2626;
+      --online: #1D4ED8;
+      --online-bg: #DBEAFE;
+
+      --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 18px;
+      --r-xl: 22px;
+      --r-pill: 9999px;
+
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0B0B0C;
+      --bg-alt: #131316;
+      --ink: #F4F4F5;
+      --ink-muted: #A1A1AA;
+      --ink-subtle: #71717A;
+      --ink-two-tone: #8B8B96;
+      --line: rgba(255, 255, 255, 0.12);
+      --line-strong: #F4F4F5;
+      --gold-soft: rgba(232, 192, 37, 0.16);
+      --gold-ink: #F2CE46;
+      --stabilo: rgba(232, 192, 37, 0.34);
+      --open: #4ADE80;
+      --open-bg: rgba(21, 128, 61, 0.25);
+      --online: #60A5FA;
+      --online-bg: rgba(29, 78, 216, 0.25);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: clip;
+      transition: background-color 240ms ease, color 240ms ease;
+    }
+    img { display: block; max-width: 100%; }
+    button { font-family: inherit; cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+    .wrap {
+      width: 100%;
+      max-width: 1280px;
+      margin-inline: auto;
+      padding-inline: clamp(20px, 3.2vw, 40px);
+    }
+
+    /* Typography */
+    .h2-ed {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 3.8vw, 3.35rem);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.038em;
+      text-wrap: balance;
+    }
+    .muted-tone { color: var(--ink-two-tone); }
+    .p-lead {
+      margin: 14px 0 0;
+      font-size: clamp(0.95rem, 1.08vw, 1.05rem);
+      line-height: 1.65;
+      color: var(--ink-muted);
+      max-width: 50ch;
+    }
+
+    /* Signature Stabilo Highlight */
+    .stabilo {
+      background-image: linear-gradient(180deg, transparent 52%, var(--stabilo) 52%, var(--stabilo) 92%, transparent 92%);
+      background-size: 0% 100%;
+      background-repeat: no-repeat;
+      background-position: left center;
+      padding: 0 5px;
+      margin: 0 -2px;
+      border-radius: 4px;
+      color: var(--ink);
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+      animation: drawStabilo 780ms 240ms var(--ease) forwards;
+    }
+    @keyframes drawStabilo { to { background-size: 100% 100%; } }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 20px;
+      border-radius: var(--r-pill);
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      transition: transform 160ms var(--ease), background-color 160ms ease, border-color 160ms ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-pill-arrow { padding: 5px 6px 5px 20px; gap: 12px; }
+    .btn-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 180ms var(--ease);
+    }
+    .btn-pill-arrow:hover .btn-circle { transform: translateX(2px); }
+
+    .btn-ink { background: var(--ink); color: var(--bg); }
+    .btn-ink .btn-circle { background: var(--bg); color: var(--ink); }
+    .btn-ink:hover { opacity: 0.92; }
+
+    .btn-gold { background: var(--gold); color: #0E0E10; }
+    .btn-gold:hover { background: var(--gold-hover); }
+
+    .btn-outline { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+    .btn-outline:hover { background: var(--ink); color: var(--bg); }
+
+    .btn-glass { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; border-color: rgba(255, 255, 255, 0.24); }
+    .btn-glass:hover { background: rgba(255, 255, 255, 0.16); }
+
+    .ok-check path {
+      stroke-dasharray: 28;
+      stroke-dashoffset: 28;
+      animation: okDraw 320ms var(--ease) forwards;
+    }
+    @keyframes okDraw { to { stroke-dashoffset: 0; } }
+
+    /* =========================================================================
+       1. STICKY STUDIO HEADER (Reveals cleanly after scrolling 50% of Hero)
+       ========================================================================= */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 60;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+      transform: translateY(-110%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 340ms var(--ease), opacity 240ms ease, background-color 240ms ease;
+    }
+    .site-header.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    html[data-theme="dark"] .site-header { background: rgba(11, 11, 12, 0.92); }
+    .header-inner {
+      height: 64px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 20px;
+    }
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .brand-link img {
+      height: 44px;
+      width: auto;
+      object-fit: contain;
+      transform: scale(1.28);
+      transform-origin: left center;
+    }
+    .logo-dark { display: none; }
+    html[data-theme="dark"] .logo-light { display: none; }
+    html[data-theme="dark"] .logo-dark { display: block; }
+
+    .nav-center { justify-self: center; display: inline-flex; align-items: center; gap: 4px; }
+    .nav-center a {
+      padding: 8px 13px;
+      border-radius: var(--r-sm);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      position: relative;
+      transition: color 150ms ease, background-color 150ms ease;
+    }
+    .nav-center a:hover { color: var(--ink); background: var(--bg-alt); }
+    .nav-center a.is-current { color: var(--ink); }
+    .nav-center a.is-current::after {
+      content: "";
+      position: absolute;
+      left: 13px;
+      right: 13px;
+      bottom: 2px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--gold);
+    }
+
+    .nav-actions { justify-self: end; display: inline-flex; align-items: center; gap: 10px; }
+    .nav-masuk {
+      padding: 0 16px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--line);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+    .nav-masuk:hover { border-color: var(--line-strong); background: var(--bg-alt); }
+
+    .nav-mobile-right { display: none; align-items: center; gap: 8px; justify-self: end; }
+    .nav-mobile-acara {
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: var(--r-pill);
+      background: var(--gold);
+      color: #0E0E10;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+    .nav-menu-btn {
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Mobile Drawer */
+    .drawer {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(11, 11, 12, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer.is-open { opacity: 1; pointer-events: auto; }
+    .drawer-box {
+      width: min(330px, 86vw);
+      height: 100%;
+      background: var(--bg);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transform: translateX(100%);
+      transition: transform 260ms var(--ease);
+      border-left: 1px solid var(--line);
+    }
+    .drawer.is-open .drawer-box { transform: translateX(0); }
+    .drawer-links { display: flex; flex-direction: column; margin-top: 14px; }
+    .drawer-links a {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    /* =========================================================================
+       SECTION 1: HERO KOLASE 3 FOTO (Compact Proportion — Fits Cleanly Above Fold!)
+       ========================================================================= */
+    .hero-wrap {
+      padding: clamp(28px, 4.2vw, 52px) 0 clamp(48px, 6vw, 76px);
+    }
+    .hc-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.68fr);
+      gap: clamp(20px, 3.5vw, 48px);
+      align-items: end;
+      padding-bottom: clamp(22px, 2.8vw, 30px);
+      border-bottom: 1px solid var(--line);
+    }
+    .hc-h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(2.2rem, 4.7vw, 4.35rem);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.042em;
+      text-wrap: balance;
+    }
+    .hc-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+    /* Compact, Proportional 3-Photo Collage Stage */
+    .hc-stage { position: relative; margin-top: clamp(28px, 3.4vw, 40px); }
+    .hc-annotation {
+      position: absolute;
+      top: -26px;
+      left: 4%;
+      z-index: 4;
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      pointer-events: none;
+      animation: nudgeCue 4.2s ease-in-out infinite;
+    }
+    @keyframes nudgeCue {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(3px, 3px); }
+    }
+    .hc-strip {
+      display: grid;
+      grid-template-columns: 1fr 1.42fr 1fr;
+      gap: clamp(14px, 2vw, 22px);
+      align-items: center;
+    }
+    .hc-fig { margin: 0; position: relative; will-change: transform; }
+    .hc-fig.is-left { animation: floatLeft 7.2s ease-in-out infinite; }
+    .hc-fig.is-mid { animation: floatMid 8.4s ease-in-out infinite; }
+    .hc-fig.is-right { animation: floatRight 6.8s ease-in-out infinite; }
+    .hc-fig:hover { animation-play-state: paused; z-index: 5; }
+    @keyframes floatLeft {
+      0%, 100% { transform: rotate(-2deg) translateY(5px); }
+      50% { transform: rotate(-1.2deg) translateY(-3px); }
+    }
+    @keyframes floatMid {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes floatRight {
+      0%, 100% { transform: rotate(2deg) translateY(5px); }
+      50% { transform: rotate(1.1deg) translateY(-3px); }
+    }
+
+    .hc-photo-frame {
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 3px solid var(--bg);
+      box-shadow: 0 14px 36px rgba(14, 14, 16, 0.1);
+      background: var(--bg-alt);
+      transition: transform 320ms var(--ease-spring), box-shadow 260ms ease;
+    }
+    .hc-fig:hover .hc-photo-frame {
+      transform: translateY(-3px) scale(1.015);
+      box-shadow: 0 22px 46px rgba(14, 14, 16, 0.16);
+    }
+    html[data-theme="dark"] .hc-photo-frame { border-color: #202025; box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+
+    /* Controlled heights so all 3 photos stay proportional and crisp */
+    .hc-photo-frame img {
+      width: 100%;
+      height: clamp(190px, 20vw, 265px);
+      object-fit: cover;
+      transition: transform 550ms var(--ease);
+    }
+    .hc-fig.is-mid .hc-photo-frame img {
+      height: clamp(220px, 24vw, 315px);
+    }
+    .hc-fig:hover .hc-photo-frame img { transform: scale(1.04); }
+    .hc-fig figcaption {
+      margin-top: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+    .hc-fig figcaption strong { color: var(--ink); font-weight: 600; }
+
+    .hc-live-dock {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(14, 14, 16, 0.8);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      transition: border-color 180ms ease, transform 180ms var(--ease);
+    }
+    .hc-live-dock:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .hld-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ADE80;
+      flex-shrink: 0;
+      animation: livePulse 2.4s ease-out infinite;
+    }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.55); }
+      70% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+    }
+    .hld-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; margin-left: 4px; }
+    .hld-eq i { width: 2px; height: 100%; border-radius: 2px; background: var(--gold); transform-origin: bottom; animation: eqBar 1.3s ease-in-out infinite; }
+    .hld-eq i:nth-child(2) { animation-delay: 0.2s; animation-duration: 1.05s; }
+    .hld-eq i:nth-child(3) { animation-delay: 0.45s; animation-duration: 1.45s; }
+    .hld-eq i:nth-child(4) { animation-delay: 0.12s; animation-duration: 1.15s; }
+    @keyframes eqBar { 0%, 100% { transform: scaleY(0.28); } 50% { transform: scaleY(1); } }
+    .hld-text { min-width: 0; }
+    .hld-sub { font-size: 11px; color: rgba(255,255,255,0.74); display: flex; align-items: center; gap: 6px; }
+    .hld-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hld-pill { padding: 5px 12px; border-radius: var(--r-pill); background: var(--gold); color: #0E0E10; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+
+    /* =========================================================================
+       SECTION 2: PENGENALAN ("Di sini kamu tidak cuma...") — GENEROUS BREATHING SPACE
+       ========================================================================= */
+    .manifesto-sec {
+      background: var(--bg-alt);
+      border-block: 1px solid var(--line);
+      padding: clamp(104px, 13vw, 184px) 0;
+    }
+    .manifesto-box {
+      max-width: 960px;
+      margin-inline: auto;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(14px, 2vw, 24px);
+    }
+    .mf-line {
+      font-family: var(--font-display);
+      font-size: clamp(1.45rem, 3.2vw, 2.85rem);
+      font-weight: 600;
+      line-height: 1.5;
+      letter-spacing: -0.032em;
+      color: var(--ink);
+      opacity: 0.18;
+      transform: translateY(14px);
+      transition: opacity 480ms var(--ease), transform 480ms var(--ease);
+    }
+    .mf-line.is-lit { opacity: 1; transform: translateY(0); }
+    .inline-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 14px 4px;
+      margin: 4px 4px;
+      border-radius: var(--r-pill);
+      border: 1.5px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.8em;
+      font-weight: 700;
+      vertical-align: baseline;
+      transform: rotate(var(--rot, -2deg));
+      transition: transform 240ms var(--ease-spring);
+    }
+    .inline-pill:hover { transform: rotate(0deg) scale(1.04); }
+    .inline-pill.is-gold { background: var(--gold); border-color: var(--gold); color: #0E0E10; }
+
+    /* =========================================================================
+       SECTION 3: AGENDA WORKSHOP & WEBINAR (Clean Editorial Showcase, No Filters)
+       ========================================================================= */
+    .agenda-sec { padding: clamp(76px, 8.5vw, 120px) 0; }
+    .agenda-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: clamp(18px, 3vw, 40px);
+      align-items: end;
+      margin-bottom: 32px;
+    }
+
+    .event-feature {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: clamp(22px, 3.6vw, 48px);
+      align-items: center;
+      padding: clamp(20px, 2.8vw, 32px);
+      border-radius: 22px;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+    }
+    .ef-media {
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 16 / 10;
+      background: #151518;
+    }
+    .ef-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 550ms var(--ease); }
+    .event-feature:hover .ef-media img { transform: scale(1.03); }
+    .ef-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .st-tag { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
+    .st-open { background: var(--open-bg); color: var(--open); }
+    .st-online { background: var(--online-bg); color: var(--online); }
+    .st-plain { background: rgba(14,14,16,0.07); color: var(--ink-muted); }
+    html[data-theme="dark"] .st-plain { background: rgba(255,255,255,0.1); }
+
+    .ef-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.4rem, 2.3vw, 2.05rem); font-weight: 700; line-height: 1.16; letter-spacing: -0.03em; }
+    .ef-desc { margin: 12px 0 0; font-size: 14.5px; line-height: 1.62; color: var(--ink-muted); }
+    .ef-specs {
+      margin: 20px 0;
+      padding: 16px 0;
+      border-block: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .ef-specs span { display: block; font-size: 11.5px; color: var(--ink-subtle); margin-bottom: 3px; }
+    .ef-specs strong { font-size: 14px; font-weight: 700; color: var(--ink); }
+    .ef-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+
+    .event-secondary {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 144px 124px minmax(0, 1fr) 128px auto;
+      gap: 20px;
+      align-items: center;
+      padding: 20px 24px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      transition: border-color 180ms ease;
+    }
+    .event-secondary:hover { border-color: var(--line-strong); }
+    .es-thumb { width: 124px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; }
+    .es-title { margin: 6px 0 4px; font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .es-price { text-align: right; font-weight: 700; font-size: 15px; }
+    .es-price span { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-subtle); }
+
+    .wa-exclusive-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 22px 26px;
+      border-radius: 18px;
+      background: var(--bg-dark);
+      color: var(--ink-dark);
+    }
+    .wa-bar-left { display: flex; align-items: flex-start; gap: 14px; max-width: 66ch; }
+    .wa-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); margin-top: 6px; flex-shrink: 0; }
+    .wa-bar-title { font-family: var(--font-display); font-size: 17px; font-weight: 700; color: #FFFFFF; }
+    .wa-bar-sub { margin: 4px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-dark-muted); }
+
+    /* =========================================================================
+       SECTION 4: TIGA PILAR — LIVELY SCROLL STORYTELLING (Desktop Pinned Stack)
+       All 3 slides rendered simultaneously with real transform/scale/draw choreography
+       + Clean full vertical narrative on Mobile (zero hidden stories!)
+       ========================================================================= */
+    .pillars-runway {
+      position: relative;
+      height: 300vh;
+      background: var(--bg-alt);
+      border-block: 1px solid var(--line);
+    }
+    .pillars-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding-top: 56px;
+      overflow: hidden;
+    }
+    .mobile-story-head { display: none; margin-bottom: 28px; }
+    .pillars-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    .pillar-chapter-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pillar-chap-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 15px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink-muted);
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 200ms var(--ease);
+    }
+    .pillar-chap-btn.is-active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .pillar-chap-btn.is-active .pc-num { color: var(--gold); }
+    .pc-num { font-size: 11px; opacity: 0.78; }
+
+    .scroll-meter { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--ink-subtle); }
+    .scroll-meter-track { width: 110px; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+    .scroll-meter-fill { height: 100%; width: 0%; background: var(--gold); will-change: width; }
+
+    /* Stacked Living Storytelling Slides (Desktop) */
+    .pillar-slides-viewport {
+      position: relative;
+      min-height: 490px;
+    }
+    .pillar-slide {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+      gap: clamp(24px, 4vw, 56px);
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(36px) scale(0.97);
+      transition: opacity 460ms var(--ease), transform 540ms var(--ease);
+    }
+    .pillar-slide.is-past {
+      opacity: 0;
+      transform: translateY(-34px) scale(0.97);
+    }
+    .pillar-slide.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .pn-big-num { font-family: var(--font-display); font-size: 13px; font-weight: 700; color: var(--gold-ink); margin-bottom: 6px; }
+    .pn-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.9rem, 3.4vw, 3rem); font-weight: 700; line-height: 1.04; letter-spacing: -0.04em; }
+    .pn-story { margin: 12px 0 0; font-size: 15.5px; line-height: 1.6; color: var(--ink-muted); max-width: 45ch; }
+    .pn-practices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .pn-practice-chip { padding: 5px 12px; border-radius: var(--r-pill); background: var(--bg); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--ink); }
+
+    /* Prominent Matching Sketch Plate */
+    .pillar-sketch-plate {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      align-items: center;
+      gap: 16px;
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: #FFFFFF;
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 26px rgba(14, 14, 16, 0.05);
+      transform: translateX(-18px);
+      opacity: 0;
+      transition: transform 560ms 120ms var(--ease), opacity 460ms 120ms ease;
+    }
+    .pillar-slide.is-active .pillar-sketch-plate { transform: translateX(0); opacity: 1; }
+    html[data-theme="dark"] .pillar-sketch-plate { background: #F4F3EE; border-color: rgba(255,255,255,0.16); }
+    .pillar-sketch-plate img { width: 100%; max-height: 152px; object-fit: contain; }
+    .psp-label { display: inline-block; font-size: 11px; font-weight: 700; color: #7A5C00; background: #FEF7D6; padding: 3px 9px; border-radius: var(--r-pill); margin-bottom: 7px; }
+    .psp-caption { font-size: 13px; line-height: 1.52; color: #46464C; }
+
+    /* Right Side Real Photo with Animated Bridge & Kinetic Zoom */
+    .pillar-photo-col { position: relative; }
+    .pillar-bridge {
+      position: absolute;
+      left: -46px;
+      bottom: 24%;
+      z-index: 5;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--ink);
+      opacity: 0;
+      transform: translateX(-10px);
+      transition: opacity 420ms 220ms ease, transform 420ms 220ms var(--ease);
+    }
+    .pillar-slide.is-active .pillar-bridge { opacity: 1; transform: translateX(0); }
+    .pillar-bridge-tag { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: var(--r-pill); background: var(--gold); color: #0E0E10; box-shadow: 0 6px 14px rgba(14,14,16,0.15); white-space: nowrap; }
+    .pillar-bridge path {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      transition: stroke-dashoffset 680ms 240ms var(--ease);
+    }
+    .pillar-slide.is-active .pillar-bridge path { stroke-dashoffset: 0; }
+
+    .pillar-main-photo {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 4px solid var(--bg);
+      box-shadow: 0 24px 52px rgba(14, 14, 16, 0.16);
+      aspect-ratio: 16 / 11;
+      background: #151518;
+    }
+    html[data-theme="dark"] .pillar-main-photo { border-color: #27272A; }
+    .pillar-main-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.08);
+      transition: transform 800ms var(--ease);
+    }
+    .pillar-slide.is-active .pillar-main-photo img { transform: scale(1); }
+    .pillar-main-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(11,11,12,0.86) 100%); pointer-events: none; }
+    .pmp-caption { position: absolute; left: 20px; right: 20px; bottom: 18px; z-index: 2; color: #FFFFFF; }
+    .pmp-caption strong { display: block; font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+    .pmp-caption span { display: block; margin-top: 3px; font-size: 13px; color: rgba(255,255,255,0.86); }
+
+    /* =========================================================================
+       SECTION 5: SEMBILAN FORMAT LATIHAN — CRISP BALANCED 3×3 EDITORIAL GRID
+       ========================================================================= */
+    .sec-programs { padding: clamp(76px, 8.5vw, 120px) 0; }
+    .head-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 40px;
+    }
+    .prog-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 36px 24px;
+    }
+    .prog-item { margin: 0; display: flex; flex-direction: column; }
+    .prog-photo {
+      overflow: hidden;
+      border-radius: var(--r-md);
+      background: var(--bg-alt);
+      aspect-ratio: 16 / 10;
+    }
+    .prog-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 520ms var(--ease);
+    }
+    .prog-item:hover .prog-photo img { transform: scale(1.04); }
+    .prog-meta { padding-top: 13px; }
+    .prog-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .prog-title { margin: 0; font-family: var(--font-display); font-size: 18.5px; font-weight: 700; letter-spacing: -0.02em; }
+    .prog-cat { font-size: 11.5px; font-weight: 600; color: var(--ink-subtle); white-space: nowrap; }
+    .prog-desc { margin: 6px 0 0; font-size: 13.5px; line-height: 1.56; color: var(--ink-muted); }
+
+    /* =========================================================================
+       SECTION 6: ALUR BERTUMBUH — LIVELY 4-STAGE SCROLL STORYTELLING RUNWAY
+       Desktop: Continuous golden timeline beam + depth-sliding stage cards + staggered milestones
+       Mobile: Complete vertical editorial timeline (all 4 stages visible naturally!)
+       ========================================================================= */
+    .journey-runway {
+      position: relative;
+      height: 360vh;
+      background: var(--bg-alt);
+      border-block: 1px solid var(--line);
+    }
+    .journey-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding-top: 56px;
+      overflow: hidden;
+    }
+    .journey-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    /* Continuous 4-Node Timeline Rail */
+    .j-timeline-rail {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-top: 16px;
+    }
+    .j-rail-bg {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 5px;
+      height: 3px;
+      background: var(--line);
+      border-radius: 99px;
+    }
+    .j-rail-fill {
+      position: absolute;
+      left: 0;
+      top: 5px;
+      height: 3px;
+      width: 12%;
+      background: var(--gold);
+      border-radius: 99px;
+      will-change: width;
+    }
+    .j-node-btn {
+      position: relative;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 6px 0 0;
+      color: var(--ink-subtle);
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: color 200ms ease;
+    }
+    .j-node-btn::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: -15px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 2px solid var(--line-strong);
+      transition: transform 240ms var(--ease-spring), background-color 200ms ease, border-color 200ms ease;
+    }
+    .j-node-btn.is-reached::before { background: var(--gold); border-color: var(--gold); }
+    .j-node-btn.is-active { color: var(--ink); }
+    .j-node-btn.is-active::before { transform: scale(1.35); box-shadow: 0 0 0 5px rgba(232, 192, 37, 0.25); }
+
+    /* Stacked Animated Stage Viewport (Desktop) */
+    .story-viewport {
+      position: relative;
+      min-height: 410px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background-image: radial-gradient(var(--line) 1px, transparent 1px);
+      background-size: 20px 20px;
+      overflow: hidden;
+    }
+    .story-pane {
+      position: absolute;
+      inset: 0;
+      padding: clamp(22px, 3vw, 38px);
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: clamp(22px, 3.6vw, 44px);
+      align-items: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(40px) scale(0.98);
+      transition: opacity 440ms var(--ease), transform 520ms var(--ease);
+    }
+    .story-pane.is-past {
+      opacity: 0;
+      transform: translateX(-40px) scale(0.98);
+    }
+    .story-pane.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+    }
+    .story-photo-wrap {
+      overflow: hidden;
+      border-radius: 14px;
+      border: 3px solid var(--bg);
+      box-shadow: 0 16px 36px rgba(14, 14, 16, 0.12);
+      aspect-ratio: 16 / 10;
+    }
+    .story-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.07);
+      transition: transform 760ms var(--ease);
+    }
+    .story-pane.is-active .story-photo { transform: scale(1); }
+    .story-callout-box {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 12px 28px rgba(14, 14, 16, 0.06);
+    }
+    .story-title { margin: 10px 0 8px; font-family: var(--font-display); font-size: clamp(1.3rem, 2.05vw, 1.8rem); font-weight: 700; letter-spacing: -0.03em; }
+    .story-leader-row { margin-top: 16px; display: flex; flex-direction: column; gap: 9px; }
+    .leader-chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--bg-alt);
+      border: 1px dashed var(--line-strong);
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 380ms var(--ease), transform 380ms var(--ease);
+    }
+    .story-pane.is-active .leader-chip:nth-child(1) { opacity: 1; transform: translateY(0); transition-delay: 140ms; }
+    .story-pane.is-active .leader-chip:nth-child(2) { opacity: 1; transform: translateY(0); transition-delay: 260ms; }
+    .leader-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+    .leader-dot.is-green { background: var(--open); }
+
+    /* =========================================================================
+       SECTION 7: FULL-BLEED PITCH BLACK STAGE — MEMBERSHIP & STUDIO GAMIFIKASI
+       ========================================================================= */
+    .stage-band { background: var(--bg-dark); color: var(--ink-dark); padding: clamp(76px, 8.5vw, 124px) 0; }
+    .stage-band .p-lead { color: var(--ink-dark-muted); }
+    .stage-grid { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+    .stage-benefits { margin: 26px 0 30px; padding: 0; list-style: none; border-top: 1px solid var(--line-dark); }
+    .stage-benefits li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line-dark); font-size: 13.5px; }
+    .stage-benefits strong { color: #FFFFFF; font-weight: 600; }
+    .stage-benefits span { color: var(--ink-dark-muted); line-height: 1.5; }
+
+    .studio-panel { background: var(--bg-dark-panel); border: 1px solid var(--line-dark); border-radius: var(--r-lg); padding: 22px; }
+    .studio-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line-dark); }
+    .studio-tabs { display: inline-flex; gap: 18px; }
+    .studio-tab { background: transparent; border: none; padding: 4px 0; font-size: 13.5px; font-weight: 600; color: var(--ink-dark-muted); border-bottom: 2px solid transparent; }
+    .studio-tab.is-active { color: #FFFFFF; border-bottom-color: var(--gold); }
+    .studio-pane { display: none; padding-top: 20px; }
+    .studio-pane.is-active { display: block; }
+
+    .prog-track { height: 6px; border-radius: 99px; background: var(--bg-dark-well); overflow: hidden; margin: 12px 0 18px; }
+    .prog-fill { height: 100%; width: 50%; background: var(--gold); transition: width 300ms var(--ease); }
+    .stage-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stage-btn { text-align: left; padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line-dark); background: transparent; color: var(--ink-dark); transition: border-color 150ms ease, background-color 150ms ease; }
+    .stage-btn:hover { border-color: rgba(232, 192, 37, 0.5); }
+    .stage-btn.is-selected { border-color: var(--gold); background: rgba(232, 192, 37, 0.1); }
+    .sb-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-dark-muted); }
+    .sb-name { font-family: var(--font-display); font-size: 15px; font-weight: 700; margin: 4px 0 2px; color: #FFFFFF; }
+    .sb-desc { font-size: 12px; color: var(--ink-dark-muted); }
+
+    .tp-box { background: #070708; border: 1px solid var(--line-dark); border-radius: var(--r-md); padding: 18px; }
+    .tp-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .on-air { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700; color: var(--ink-dark-muted); letter-spacing: 0.05em; }
+    .on-air i { width: 8px; height: 8px; border-radius: 50%; background: #52525B; display: inline-block; transition: background-color 200ms ease, box-shadow 200ms ease; }
+    .on-air.is-live { color: #FCA5A5; }
+    .on-air.is-live i { background: var(--live); box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.28); }
+    .tp-timer { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; color: #FFFFFF; }
+    .tp-view { height: 148px; overflow: hidden; position: relative; border-block: 1px solid rgba(255,255,255,0.08); padding: 14px 0; }
+    .tp-view::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #070708 0%, transparent 22%, transparent 74%, #070708 100%); pointer-events: none; }
+    .tp-text { font-size: 17px; font-weight: 600; line-height: 1.55; transition: transform 120ms linear; }
+    .tp-ctrl { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+
+    .hold-btn {
+      position: relative;
+      overflow: hidden;
+      min-height: 40px;
+      padding: 0 18px;
+      border-radius: var(--r-pill);
+      border: 1px solid rgba(232, 192, 37, 0.55);
+      background: rgba(232, 192, 37, 0.14);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      user-select: none;
+    }
+    .hold-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: var(--gold); transition: width 700ms linear; z-index: 0; }
+    .hold-btn.is-holding .hold-fill { width: 100%; }
+    .hold-btn.is-active-live { background: var(--gold); color: #0E0E10; }
+    .hold-btn span { position: relative; z-index: 1; }
+
+    .hm-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin: 16px 0; }
+    .hm-cell { aspect-ratio: 1; border-radius: 6px; background: var(--bg-dark-well); }
+    .hm-cell.c-hadir { background: #22C55E; }
+    .hm-cell.c-tampil { background: var(--gold); }
+
+    /* =========================================================================
+       SECTION 8: QUOTE ("Setiap panggung...") — GENEROUS SPACE & STORYTELLING
+       ========================================================================= */
+    .quote-runway {
+      position: relative;
+      height: 220vh;
+      background: var(--gold);
+      color: #0E0E10;
+    }
+    .quote-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 64px clamp(24px, 5vw, 64px);
+      overflow: hidden;
+    }
+    .quote-inner { max-width: 960px; width: 100%; text-align: center; }
+    .quote-story {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.8rem, 4.5vw, 4rem);
+      font-weight: 700;
+      line-height: 1.24;
+      letter-spacing: -0.036em;
+    }
+    .q-word {
+      display: inline-block;
+      margin-right: 0.24em;
+      opacity: 0.14;
+      transform: translateY(12px);
+      transition: opacity 240ms ease, transform 280ms var(--ease);
+    }
+    .q-word.is-lit { opacity: 1; transform: translateY(0); }
+    .q-highlight { position: relative; display: inline-block; }
+    .q-underline-svg { position: absolute; left: 0; bottom: -0.1em; width: 100%; height: 0.22em; overflow: visible; pointer-events: none; }
+    .quote-wave-wrap { margin: clamp(36px, 5vw, 56px) auto 0; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .quote-signoff { font-family: var(--font-display); font-size: 13.5px; font-weight: 800; letter-spacing: 0.14em; opacity: 0; transform: translateY(8px); transition: opacity 320ms ease, transform 320ms var(--ease); }
+    .quote-signoff.is-shown { opacity: 1; transform: translateY(0); }
+
+    /* =========================================================================
+       SECTION 9: GALERI (Matched Row Heights!) + FAQ
+       ========================================================================= */
+    .gallery-sec { padding: clamp(76px, 8.5vw, 118px) 0; }
+    .gal-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 34px; }
+    .gal-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 28px 20px; }
+    .gal-fig { margin: 0; }
+    .gal-img-box { overflow: hidden; border-radius: var(--r-md); height: clamp(250px, 26vw, 370px); background: var(--bg-alt); }
+    .gal-fig img { width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--ease); }
+    .gal-fig:hover img { transform: scale(1.035); }
+    .gal-fig figcaption { margin-top: 10px; font-size: 13.5px; color: var(--ink-muted); }
+    .gal-fig figcaption strong { color: var(--ink); font-weight: 600; margin-right: 8px; }
+    .g1 { grid-column: span 7; }
+    .g2 { grid-column: span 5; }
+    .g3 { grid-column: span 5; }
+    .g4 { grid-column: span 7; }
+
+    .faq-sec { padding: clamp(72px, 8vw, 110px) 0; border-top: 1px solid var(--line); }
+    .faq-grid { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: clamp(32px, 5vw, 76px); align-items: start; }
+    .faq-doodle { margin-top: 32px; max-width: 240px; }
+    html[data-theme="dark"] .faq-doodle svg { filter: invert(0.92) hue-rotate(180deg); }
+    .faq-list { border-top: 1px solid var(--line-strong); }
+    .faq-item { border-bottom: 1px solid var(--line); }
+    .faq-btn { width: 100%; background: transparent; border: none; padding: 20px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; text-align: left; font-family: var(--font-display); font-size: 17.5px; font-weight: 600; color: var(--ink); }
+    .faq-sign { font-size: 20px; font-weight: 400; color: var(--ink-muted); transition: transform 180ms ease; flex-shrink: 0; }
+    .faq-item[data-open="true"] .faq-sign { transform: rotate(45deg); color: var(--ink); }
+    .faq-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms var(--ease); }
+    .faq-item[data-open="true"] .faq-body { grid-template-rows: 1fr; }
+    .faq-body > div { overflow: hidden; }
+    .faq-body p { margin: 0 0 20px; font-size: 14.5px; line-height: 1.65; color: var(--ink-muted); max-width: 56ch; }
+
+    /* =========================================================================
+       SECTION 10: RICH EDITORIAL FOOTER
+       ========================================================================= */
+    .footer { background: var(--bg-dark); color: var(--ink-dark); overflow: hidden; }
+    .footer-collab { padding: clamp(52px, 6vw, 84px) 0; border-bottom: 1px solid var(--line-dark); }
+    .fc-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) auto; gap: 28px; align-items: end; }
+    .fc-title { margin: 0; font-family: var(--font-display); font-size: clamp(1.75rem, 3.4vw, 2.9rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.035em; color: #FFFFFF; max-width: 24ch; }
+    .fc-sub { margin: 12px 0 0; font-size: 15px; line-height: 1.6; color: var(--ink-dark-muted); max-width: 52ch; }
+
+    .footer-main { padding: clamp(48px, 5vw, 72px) 0; border-bottom: 1px solid var(--line-dark); }
+    .f-dir-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 36px 28px; }
+    .f-col-brand { grid-column: span 4; }
+    .f-col-nav { grid-column: span 2; }
+    .f-col-prog { grid-column: span 3; }
+    .f-col-contact { grid-column: span 3; }
+
+    .f-heading { margin: 0 0 16px; font-family: var(--font-display); font-size: 14px; font-weight: 700; color: #FFFFFF; }
+    .f-links { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 11px; font-size: 14px; }
+    .f-links a { color: var(--ink-dark-muted); transition: color 150ms ease; }
+    .f-links a:hover { color: var(--gold); }
+
+    .f-contact-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+    .f-contact-list li span { display: block; font-size: 11.5px; color: #71717A; margin-bottom: 2px; }
+    .f-contact-list a { color: #F4F4F5; font-weight: 500; overflow-wrap: anywhere; }
+    .f-contact-list a:hover { color: var(--gold); }
+    .f-copy-btn {
+      margin-top: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--line-dark);
+      background: rgba(255,255,255,0.05);
+      color: #F4F4F5;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: all 160ms ease;
+    }
+    .f-copy-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .f-copy-btn.is-copied { border-color: #4ADE80; color: #86EFAC; background: rgba(21,128,61,0.2); }
+
+    .footer-tagline-bar { padding: 26px 0; border-bottom: 1px solid var(--line-dark); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .footer-tagline-text { font-family: var(--font-display); font-size: clamp(1.1rem, 2vw, 1.5rem); font-weight: 600; color: #FFFFFF; letter-spacing: -0.02em; }
+    .footer-tagline-text span { color: var(--gold); }
+    .f-bottom { padding: 20px 0 6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-dark-muted); }
+    .f-legal { display: flex; gap: 20px; }
+    .f-legal a:hover { color: #FFFFFF; }
+    .f-giant-wordmark {
+      margin: 8px 0 -0.18em;
+      font-family: var(--font-display);
+      font-size: clamp(1.85rem, 9.2vw, 9.2rem);
+      font-weight: 800;
+      line-height: 0.9;
+      letter-spacing: -0.05em;
+      color: rgba(255, 255, 255, 0.07);
+      text-align: center;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    /* Modal */
+    .modal { position: fixed; inset: 0; z-index: 100; background: rgba(11,11,12,0.6); display: flex; align-items: center; justify-content: center; padding: 18px; opacity: 0; pointer-events: none; transition: opacity 180ms ease; }
+    .modal.is-open { opacity: 1; pointer-events: auto; }
+    .modal-card { width: min(500px, 100%); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+
+    /* Floating Theme FAB (Bottom-Right) + View Transitions Circular Reveal */
+    .theme-fab {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 80;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 1px solid var(--line-strong);
+      background: var(--ink);
+      color: var(--bg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 14px 32px rgba(14, 14, 16, 0.22);
+      transition: transform 240ms var(--ease-spring), background-color 240ms ease, color 240ms ease;
+    }
+    .theme-fab:hover { transform: translateY(-3px) scale(1.06); }
+    .theme-fab:active { transform: scale(0.94); }
+    .theme-fab-icon { position: relative; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+    .theme-fab-icon svg { position: absolute; inset: 0; transition: transform 420ms var(--ease-spring), opacity 240ms ease; }
+    .fab-moon { opacity: 1; transform: rotate(0deg) scale(1); }
+    .fab-sun { opacity: 0; transform: rotate(-90deg) scale(0.45); }
+    html[data-theme="dark"] .fab-moon { opacity: 0; transform: rotate(90deg) scale(0.45); }
+    html[data-theme="dark"] .fab-sun { opacity: 1; transform: rotate(0deg) scale(1); }
+    html[data-theme="dark"] .theme-fab { background: var(--gold); color: #0E0E10; border-color: var(--gold); box-shadow: 0 14px 32px rgba(0,0,0,0.45); }
+
+    ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
+
+    /* =========================================================================
+       RESPONSIVE — CLEAN TABLET (<=1024px) & MOBILE (<=720px) ARCHITECTURE
+       Zero messy stacking, zero hidden chapters, zero overflowing controls!
+       ========================================================================= */
+    @media (max-width: 1024px) {
+      .nav-center, .nav-actions { display: none; }
+      .nav-mobile-right { display: inline-flex; }
+      .header-inner { grid-template-columns: auto 1fr; }
+
+      .hc-top, .agenda-head, .event-feature, .head-row, .stage-grid, .faq-grid, .fc-grid { grid-template-columns: 1fr; }
+      .event-secondary { grid-template-columns: 120px minmax(0, 1fr) auto; }
+      .es-thumb { display: none; }
+      .prog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+      /* Mobile/Tablet Storytelling: Show ALL chapters cleanly in vertical narrative flow */
+      .pillars-runway, .journey-runway, .quote-runway { height: auto; }
+      .pillars-sticky, .journey-sticky { position: static; height: auto; padding: 72px 0; overflow: visible; }
+      .quote-sticky { position: static; height: auto; padding: 104px 24px; overflow: visible; }
+      .pillars-top-bar, .scroll-meter, .j-timeline-rail, .pillar-bridge { display: none; }
+      .mobile-story-head { display: block; }
+
+      .pillar-slides-viewport { position: static; min-height: 0; display: flex; flex-direction: column; gap: 40px; }
+      .pillar-slide,
+      .pillar-slide.is-past,
+      .pillar-slide.is-active {
+        position: static;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: none !important;
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding-bottom: 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      .pillar-slide:last-child { padding-bottom: 0; border-bottom: none; }
+      .pillar-sketch-plate { opacity: 1 !important; transform: none !important; }
+      .pillar-main-photo img { transform: none !important; }
+
+      .story-viewport { position: static; min-height: 0; background: transparent; border: none; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 24px; }
+      .story-pane,
+      .story-pane.is-past,
+      .story-pane.is-active {
+        position: static;
+        padding: 20px;
+        border-radius: 18px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: none !important;
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+      .story-photo { transform: none !important; }
+      .leader-chip { opacity: 1 !important; transform: none !important; }
+
+      .q-word, .quote-signoff { opacity: 1 !important; transform: none !important; }
+      .f-col-brand, .f-col-prog, .f-col-nav, .f-col-contact { grid-column: span 6; }
+    }
+
+    @media (max-width: 720px) {
+      .wrap { padding-inline: 18px; }
+      .brand-link img { height: 38px; transform: scale(1.18); }
+
+      /* Compact Mobile Hero: Main landscape photo on top + 2 neat side-by-side photos below */
+      .hero-wrap { padding: 24px 0 44px; }
+      .hc-h1 { font-size: clamp(2rem, 8.6vw, 2.55rem); line-height: 1.04; }
+      .hc-btns { flex-direction: column; align-items: stretch; }
+      .hc-btns .btn { width: 100%; }
+      .hc-annotation { display: none; }
+      .hc-stage { margin-top: 22px; }
+      .hc-strip {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .hc-fig.is-left, .hc-fig.is-mid, .hc-fig.is-right { animation: none; transform: none; }
+      .hc-fig.is-mid { grid-column: 1 / -1; grid-row: 1; }
+      .hc-fig.is-left { grid-column: 1; grid-row: 2; }
+      .hc-fig.is-right { grid-column: 2; grid-row: 2; }
+      .hc-fig.is-mid .hc-photo-frame img { height: 220px; }
+      .hc-fig.is-left .hc-photo-frame img,
+      .hc-fig.is-right .hc-photo-frame img { height: 132px; }
+      .hc-fig figcaption { font-size: 11.5px; margin-top: 6px; }
+      .hc-fig figcaption span { display: none; }
+      .hc-live-dock { left: 8px; right: 8px; bottom: 8px; padding: 8px 10px; gap: 8px; flex-direction: row; align-items: center; }
+      .hld-sub { font-size: 10px; }
+      .hld-title { font-size: 12px; }
+      .hld-pill { padding: 4px 10px; font-size: 11px; }
+
+      /* Generous Mobile Space for Manifesto & Quote */
+      .manifesto-sec { padding: 84px 0; }
+      .mf-line { font-size: 1.38rem; line-height: 1.56; opacity: 1; transform: none; }
+      .inline-pill { padding: 2px 11px 3px; margin: 3px 2px; font-size: 0.85em; }
+
+      .quote-sticky { padding: 88px 20px; }
+      .quote-story { font-size: 1.65rem; line-height: 1.3; }
+
+      /* Clean Agenda & Program Reflow */
+      .agenda-sec, .sec-programs, .gallery-sec, .faq-sec { padding: 64px 0; }
+      .event-feature { padding: 16px; border-radius: 18px; }
+      .ef-specs { grid-template-columns: 1fr; gap: 10px; }
+      .ef-foot .btn { width: 100%; }
+      .event-secondary { grid-template-columns: 1fr; gap: 12px; padding: 18px; }
+      .es-price { text-align: left; }
+      .event-secondary .btn { width: 100%; }
+      .wa-exclusive-bar { padding: 18px; }
+      .wa-exclusive-bar .btn { width: 100%; }
+
+      .pillar-sketch-plate { grid-template-columns: 1fr; padding: 14px; }
+      .pillar-sketch-plate img { max-height: 126px; }
+      .prog-grid { grid-template-columns: 1fr; gap: 28px; }
+
+      .stage-band { padding: 68px 0; }
+      .stage-band .btn { width: 100%; }
+      .stage-benefits li, .stage-rows { grid-template-columns: 1fr; gap: 4px; }
+      .studio-panel { padding: 16px; }
+      .studio-tabs { gap: 14px; }
+
+      .gal-grid { gap: 20px; }
+      .g1, .g2, .g3, .g4 { grid-column: span 12; }
+      .gal-img-box { height: 220px; }
+
+      .faq-btn { font-size: 16px; padding: 16px 0; }
+      .faq-doodle { max-width: 190px; margin-top: 20px; }
+
+      .f-col-brand, .f-col-nav, .f-col-prog, .f-col-contact { grid-column: span 12; }
+      .footer-collab .btn { width: 100%; }
+      .theme-fab { right: 16px; bottom: 16px; width: 46px; height: 46px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+      .stabilo { background-size: 100% 100% !important; }
+      .mf-line, .q-word, .quote-signoff, .pillar-slide, .story-pane, .leader-chip, .pillar-sketch-plate { opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =======================================================================
+       STICKY HEADER (Reveals smoothly once scrolled past 50% of Hero)
+       ======================================================================= -->
+  <header class="site-header" id="siteHeader">
+    <div class="wrap header-inner">
+      <a href="#top" class="brand-link" aria-label="Beranda Panggung Kreator">
+        <img src="../../front/public/assets/panggung-kreator-logo-light.webp" alt="Panggung Kreator" class="logo-light" />
+        <img src="../../front/public/assets/panggung-kreator-logo-dark.webp" alt="Panggung Kreator" class="logo-dark" />
+      </a>
+
+      <nav class="nav-center" aria-label="Navigasi utama">
+        <a href="#pilar" class="is-current">Komunitas</a>
+        <a href="#agenda">Acara</a>
+        <a href="#program">Program</a>
+        <a href="#journey">Talent</a>
+        <a href="#kolaborasi">Kerja Sama</a>
+        <a href="#membership">Membership</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="#membership" class="nav-masuk">Masuk</a>
+        <a href="#membership" class="btn btn-ink btn-pill-arrow" style="min-height:40px; font-size:13.5px;">
+          Gabung
+          <span class="btn-circle" aria-hidden="true" style="width:28px; height:28px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </span>
+        </a>
+      </div>
+
+      <div class="nav-mobile-right">
+        <a href="#agenda" class="nav-mobile-acara">Acara</a>
+        <button type="button" class="nav-menu-btn" id="openDrawer" aria-expanded="false" aria-controls="mobileDrawer">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer" id="mobileDrawer" aria-hidden="true">
+    <div class="drawer-box" role="dialog" aria-label="Menu navigasi">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Panggung Kreator</strong>
+        <button type="button" id="closeDrawer" class="btn btn-outline" style="min-height:36px; padding:0 14px; font-size:13px;">Tutup</button>
+      </div>
+      <div class="drawer-links">
+        <a href="#agenda">Acara &amp; Workshop</a>
+        <a href="#pilar">Tiga Pilar Komunitas</a>
+        <a href="#program">Sembilan Program</a>
+        <a href="#journey">Alur &amp; Talent</a>
+        <a href="#membership">Membership</a>
+        <a href="#kolaborasi">Kerja Sama</a>
+      </div>
+      <div style="margin-top:auto; display:flex; flex-direction:column; gap:10px;">
+        <a href="#membership" class="btn btn-ink" style="width:100%;">Gabung Membership</a>
+        <a href="#membership" class="btn btn-outline" style="width:100%;">Masuk Portal Member</a>
+      </div>
+    </div>
+  </div>
+
+  <main id="top">
+    <!-- =====================================================================
+         SECTION 1: HERO KOLASE 3 FOTO (Compact, Proportional, Idle Alive)
+         ===================================================================== -->
+    <section class="hero-wrap" id="heroSection" aria-label="Pengenalan Panggung Kreator">
+      <div class="wrap">
+        <div class="hc-top">
+          <h1 class="hc-h1">
+            Temukan panggungmu,<br/>
+            <span class="muted-tone">bangun <span class="stabilo">kepercayaan diri</span> lewat praktik nyata.</span>
+          </h1>
+          <div>
+            <p class="p-lead" style="margin-top:0;">
+              Komunitas pengembangan diri di Bandung untuk Public Speaking, Content Creation, dan Personal Branding lewat workshop, webinar, dan latihan terstruktur.
+            </p>
+            <div class="hc-btns">
+              <a href="#agenda" class="btn btn-ink btn-pill-arrow">
+                Lihat jadwal workshop
+                <span class="btn-circle" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </span>
+              </a>
+              <a href="#program" class="btn btn-outline">Jelajahi 9 program</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="hc-stage">
+          <div class="hc-annotation" aria-hidden="true">
+            <span>bukan cuma Open Mic</span>
+            <svg width="36" height="22" viewBox="0 0 38 24" fill="none">
+              <path d="M3 5 C 16 4, 26 9, 29 20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M23 16 L 29.5 21 L 33 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="hc-strip">
+            <figure class="hc-fig is-left">
+              <div class="hc-photo-frame">
+                <img src="../../front/public/assets/landing-page/content-creator.JPG" alt="Praktik berbicara di depan kamera ponsel untuk Content Creation" fetchpriority="high" />
+              </div>
+              <figcaption><strong>Content Creation</strong><span>Kamera &amp; narasi</span></figcaption>
+            </figure>
+
+            <figure class="hc-fig is-mid">
+              <div class="hc-photo-frame">
+                <img src="../../front/public/assets/landing-page/networking.jpg" alt="Pertemuan hangat anggota komunitas Panggung Kreator Bandung" fetchpriority="high" />
+                <a href="#agenda" class="hc-live-dock" aria-label="Lihat detail contoh agenda terdekat">
+                  <div class="hld-text">
+                    <div class="hld-sub">
+                      <span class="hld-dot"></span>
+                      Contoh agenda · Sabtu, 19.30 WIB
+                      <span class="hld-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    </div>
+                    <div class="hld-title">Webinar Public Speaking: Bicara Tanpa Gugup</div>
+                  </div>
+                  <span class="hld-pill">Detail</span>
+                </a>
+              </div>
+              <figcaption><strong>Komunitas &amp; Networking</strong><span>Bandung, rutin mingguan</span></figcaption>
+            </figure>
+
+            <figure class="hc-fig is-right">
+              <div class="hc-photo-frame">
+                <img src="../../front/public/assets/landing-page/public-speaking.jpg" alt="Anggota melatih presentasi public speaking bersama rekan" fetchpriority="high" />
+              </div>
+              <figcaption><strong>Public Speaking</strong><span>Presentasi &amp; MC</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2: PENGENALAN — SPACIOUS SCROLL-FOCUS MANIFESTO
+         ===================================================================== -->
+    <section class="manifesto-sec" id="manifesto" aria-label="Pengenalan komunitas">
+      <div class="wrap manifesto-box">
+        <div class="mf-line is-lit">
+          Di sini kamu tidak cuma datang untuk
+          <span class="inline-pill" style="--rot:-2.2deg;">Open Mic</span>,
+        </div>
+        <div class="mf-line">
+          tapi melatih
+          <span class="inline-pill" style="--rot:1.8deg;">Public Speaking</span>,
+          <span class="inline-pill" style="--rot:-1.5deg;">Content Creation</span>,
+          dan
+          <span class="inline-pill" style="--rot:2deg;">Personal Branding</span>
+        </div>
+        <div class="mf-line">
+          lewat
+          <span class="inline-pill is-gold" style="--rot:-1.6deg;">9 format praktik</span>
+          yang aman bagi pemula hingga siap jadi talent.
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3: AGENDA WORKSHOP & WEBINAR (No Filters · Exclusive WA Note)
+         ===================================================================== -->
+    <section class="agenda-sec" id="agenda">
+      <div class="wrap">
+        <div class="agenda-head">
+          <div>
+            <h2 class="h2-ed">Workshop &amp; webinar,<br/><span class="muted-tone">terbuka untuk umum dan member.</span></h2>
+          </div>
+          <p class="p-lead" style="margin-top:0;">
+            Agenda publik di halaman ini dikurasi khusus untuk kelas terstruktur, webinar daring, dan workshop praktik. Kamu bisa langsung mendaftar tanpa wajib menjadi anggota lebih dulu.
+          </p>
+        </div>
+
+        <div style="font-size:12.5px; color:var(--ink-subtle); margin-bottom:16px;">
+          Contoh jadwal untuk pratinjau (data aktual diambil otomatis dari CMS acara).
+        </div>
+
+        <article class="event-feature">
+          <div class="ef-media">
+            <img src="../../front/public/assets/landing-page/sharing-session.jpg" alt="Suasana kelas dan webinar public speaking Panggung Kreator" />
+          </div>
+          <div>
+            <div class="ef-badges">
+              <span class="st-tag st-open">Pendaftaran dibuka</span>
+              <span class="st-tag st-online">Webinar Online</span>
+            </div>
+            <h3 class="ef-title">Webinar Public Speaking: Menyusun Cerita &amp; Struktur Bicara Tanpa Blank</h3>
+            <p class="ef-desc">
+              Sesi daring interaktif bagi pelajar, mahasiswa, dan pekerja muda untuk membuka presentasi dengan tenang, mengurangi filler, dan menutup pesan secara meyakinkan.
+            </p>
+            <div class="ef-specs tnum">
+              <div><span>Jadwal</span><strong>Sabtu, 19.30 WIB</strong></div>
+              <div><span>Platform</span><strong>Online via Zoom</strong></div>
+              <div><span>Tiket (Contoh)</span><strong>Rp49.000</strong></div>
+            </div>
+            <div class="ef-foot">
+              <button type="button" class="btn btn-ink btn-pill-arrow open-modal" data-title="Webinar Public Speaking: Menyusun Cerita & Struktur Bicara Tanpa Blank" data-meta="Sabtu, 19.30–21.00 WIB · Online (Zoom) · Contoh pratinjau" data-desc="Sesi daring interaktif untuk menyusun kerangka pembuka, isi, dan penutup presentasi beserta tanya jawab langsung bersama mentor.">
+                Daftar &amp; lihat detail
+                <span class="btn-circle" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </span>
+              </button>
+              <span style="font-size:13px; color:var(--ink-subtle);">Termasuk modul ringkas &amp; tanya jawab</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="event-secondary">
+          <div class="tnum">
+            <div style="font-size:14px; font-weight:700;">Minggu depan</div>
+            <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;">13.00–16.00 WIB</div>
+          </div>
+          <img class="es-thumb" src="../../front/public/assets/landing-page/content-creator.JPG" alt="Workshop Content Creation" />
+          <div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <span class="st-tag st-open">Pendaftaran dibuka</span>
+              <span class="st-tag st-plain">Workshop Bandung</span>
+            </div>
+            <h3 class="es-title">Workshop Content Creation: Dari Ide Mentah ke Video 60 Detik</h3>
+            <p style="margin:0; font-size:13.5px; color:var(--ink-muted);">Praktik menyusun skrip pendek, framing ponsel, dan review karya langsung bersama mentor.</p>
+          </div>
+          <div class="tnum es-price">
+            Rp75.000<span>Contoh tiket</span>
+          </div>
+          <button type="button" class="btn btn-outline open-modal" data-title="Workshop Content Creation: Dari Ide Mentah ke Video 60 Detik" data-meta="13.00–16.00 WIB · Bandung · Contoh pratinjau" data-desc="Peserta menyusun skrip pendek, mengambil gambar dengan ponsel, dan mendapat masukan langsung dari mentor serta teman satu kelompok.">
+            Lihat detail
+          </button>
+        </article>
+
+        <div class="wa-exclusive-bar">
+          <div class="wa-bar-left">
+            <span class="wa-dot" aria-hidden="true"></span>
+            <div>
+              <div class="wa-bar-title">Kegiatan mingguan diumumkan eksklusif di Grup WhatsApp Anggota</div>
+              <p class="wa-bar-sub">
+                Jadwal rutin seperti Open Mic, Public Speaking Practice, Sharing Session, dan Networking di kafe Bandung dibagikan khusus di dalam grup agar suasana pertemuan tetap akrab dan terkurasi.
+              </p>
+            </div>
+          </div>
+          <a href="#membership" class="btn btn-gold">Gabung untuk akses grup</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 4: TIGA PILAR — LIVELY SCROLL STORYTELLING (All 3 Slides Live!)
+         ===================================================================== -->
+    <section class="pillars-runway" id="pilar" aria-label="Tiga pilar komunitas">
+      <div class="pillars-sticky">
+        <div class="wrap">
+          <div class="mobile-story-head">
+            <h2 class="h2-ed">Tiga pilar setara,<br/><span class="muted-tone">satu ruang bertumbuh.</span></h2>
+          </div>
+          <div class="pillars-top-bar">
+            <div class="pillar-chapter-nav" role="tablist" aria-label="Pilih pilar komunitas">
+              <button type="button" class="pillar-chap-btn is-active" role="tab" aria-selected="true" data-pillar="0"><span class="pc-num tnum">01</span> Public Speaking</button>
+              <button type="button" class="pillar-chap-btn" role="tab" aria-selected="false" data-pillar="1"><span class="pc-num tnum">02</span> Content Creation</button>
+              <button type="button" class="pillar-chap-btn" role="tab" aria-selected="false" data-pillar="2"><span class="pc-num tnum">03</span> Personal Branding</button>
+            </div>
+            <div class="scroll-meter" aria-hidden="true">
+              <span class="tnum" id="pillarStepCounter">01 / 03</span>
+              <div class="scroll-meter-track"><div class="scroll-meter-fill" id="pillarMeterFill"></div></div>
+              <span>Scroll untuk cerita pilar</span>
+            </div>
+          </div>
+
+          <div class="pillar-slides-viewport">
+            <!-- Slide 01: Public Speaking -->
+            <article class="pillar-slide is-active" data-pslide="0">
+              <div>
+                <div class="pn-big-num tnum">PILAR 01 · TIGA PILAR SETARA</div>
+                <h2 class="pn-title">Public Speaking</h2>
+                <p class="pn-story">
+                  Dari gugup saat presentasi di kelas atau rapat, sampai nyaman berbicara runtut, artikulatif, dan menghidupkan suasana audiens.
+                </p>
+                <div class="pn-practices">
+                  <span class="pn-practice-chip">Public Speaking Practice</span>
+                  <span class="pn-practice-chip">MC Practice</span>
+                  <span class="pn-practice-chip">Voice Over</span>
+                  <span class="pn-practice-chip">Open Mic</span>
+                </div>
+                <div class="pillar-sketch-plate">
+                  <img src="../../front/public/assets/community/pillars/public-speaking.svg" alt="Sketsa garis tangan latihan Public Speaking" />
+                  <div class="psp-caption">
+                    <span class="psp-label">Sketsa Adegan</span>
+                    <div>Mulai dari cerita 1 menit di kelompok kecil, lalu dengarkan bagian mana yang paling diingat temanmu.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="pillar-photo-col">
+                <div class="pillar-bridge" aria-hidden="true">
+                  <span class="pillar-bridge-tag">Praktik nyatanya</span>
+                  <svg width="64" height="30" viewBox="0 0 68 32" fill="none">
+                    <path d="M4 22 C 22 6, 44 6, 62 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M54 9 L 63 16.5 L 52 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="pillar-main-photo">
+                  <img src="../../front/public/assets/landing-page/public-speaking.jpg" alt="Suasana Public Speaking Practice" />
+                  <div class="pmp-caption">
+                    <strong>Suasana Public Speaking Practice</strong>
+                    <span>Peserta berlatih presentasi di depan meja kelompok kecil dan langsung mendapat apresiasi hangat.</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Slide 02: Content Creation -->
+            <article class="pillar-slide" data-pslide="1">
+              <div>
+                <div class="pn-big-num tnum">PILAR 02 · TIGA PILAR SETARA</div>
+                <h2 class="pn-title">Content Creation</h2>
+                <p class="pn-story">
+                  Dari ide mentah yang bingung mau dimulai dari mana, sampai luwes berbicara di depan kamera ponsel dan rutin menghasilkan video yang berdampak.
+                </p>
+                <div class="pn-practices">
+                  <span class="pn-practice-chip">Content Creator Class</span>
+                  <span class="pn-practice-chip">Storyboarding</span>
+                  <span class="pn-practice-chip">On Camera</span>
+                  <span class="pn-practice-chip">News Presenter</span>
+                </div>
+                <div class="pillar-sketch-plate">
+                  <img src="../../front/public/assets/community/pillars/content-creation.svg" alt="Sketsa garis tangan storyboard dan kamera ponsel" />
+                  <div class="psp-caption">
+                    <span class="psp-label">Sketsa Adegan</span>
+                    <div>Susun adegan pembuka, atur posisi tripod ponselmu, lalu rekam dan uji reaksinya bareng teman.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="pillar-photo-col">
+                <div class="pillar-bridge" aria-hidden="true">
+                  <span class="pillar-bridge-tag">Praktik nyatanya</span>
+                  <svg width="64" height="30" viewBox="0 0 68 32" fill="none">
+                    <path d="M4 22 C 22 6, 44 6, 62 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M54 9 L 63 16.5 L 52 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="pillar-main-photo">
+                  <img src="../../front/public/assets/landing-page/content-creator.JPG" alt="Anggota merekam konten menggunakan tripod dan mikrofon" />
+                  <div class="pmp-caption">
+                    <strong>Praktik Langsung di Depan Kamera</strong>
+                    <span>Anggota melatih gestur, artikulasi, dan framing langsung menggunakan ponsel dan mikrofon.</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Slide 03: Personal Branding -->
+            <article class="pillar-slide" data-pslide="2">
+              <div>
+                <div class="pn-big-num tnum">PILAR 03 · TIGA PILAR SETARA</div>
+                <h2 class="pn-title">Personal Branding</h2>
+                <p class="pn-story">
+                  Dari sekadar ikut kegiatan, menjadi individu yang jelas karakter dan karyanya hingga siap dikenal lewat direktori Talent dan kolaborasi.
+                </p>
+                <div class="pn-practices">
+                  <span class="pn-practice-chip">Personal Branding Class</span>
+                  <span class="pn-practice-chip">Portofolio Talent</span>
+                  <span class="pn-practice-chip">Networking</span>
+                  <span class="pn-practice-chip">Kolaborasi</span>
+                </div>
+                <div class="pillar-sketch-plate">
+                  <img src="../../front/public/assets/community/pillars/personal-branding.svg" alt="Sketsa garis tangan berbagi karya Personal Branding" />
+                  <div class="psp-caption">
+                    <span class="psp-label">Sketsa Adegan</span>
+                    <div>Pilih satu karya yang ingin kamu kenalkan, lalu latih cara menceritakan peranmu di balik karya itu.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="pillar-photo-col">
+                <div class="pillar-bridge" aria-hidden="true">
+                  <span class="pillar-bridge-tag">Praktik nyatanya</span>
+                  <svg width="64" height="30" viewBox="0 0 68 32" fill="none">
+                    <path d="M4 22 C 22 6, 44 6, 62 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M54 9 L 63 16.5 L 52 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="pillar-main-photo">
+                  <img src="../../front/public/assets/landing-page/personal-branding.jpg" alt="Anggota mengevaluasi citra diri di Personal Branding Class" />
+                  <div class="pmp-caption">
+                    <strong>Membangun Citra &amp; Karya Nyata</strong>
+                    <span>Anggota saling mengamati, merekam progres, dan merumuskan keunikan diri untuk portofolio profesional.</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 5: SEMBILAN FORMAT LATIHAN — CRISP 3×3 BALANCED GRID (NO FILTER)
+         ===================================================================== -->
+    <section class="sec-programs" id="program">
+      <div class="wrap">
+        <div class="head-row">
+          <div>
+            <h2 class="h2-ed">Sembilan format latihan,<br/><span class="muted-tone">bukan cuma satu panggung.</span></h2>
+          </div>
+          <p class="p-lead" style="margin-top:0;">
+            Open Mic hanyalah satu dari sembilan format praktik rutin yang kami jalankan untuk melatih tiga pilar keterampilan secara seimbang.
+          </p>
+        </div>
+
+        <div class="prog-grid">
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/public-speaking.jpg" alt="Public Speaking Practice" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Public Speaking Practice</h3><span class="prog-cat">Public Speaking</span></div>
+              <p class="prog-desc">Latihan vokal, artikulasi, bahasa tubuh, dan struktur presentasi langsung di kelas praktik.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/content-creator.JPG" alt="Content Creator Class" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Content Creator Class</h3><span class="prog-cat">Content &amp; Branding</span></div>
+              <p class="prog-desc">Menyusun ide konten, berbicara luwes di depan kamera, hingga memproduksi video secara konsisten.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/personal-branding.jpg" alt="Personal Branding Class" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Personal Branding Class</h3><span class="prog-cat">Content &amp; Branding</span></div>
+              <p class="prog-desc">Memetakan keunikan diri, menata citra profesional, dan menyiapkan portofolio digital.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/mc-practice.jpg" alt="MC Practice" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">MC Practice</h3><span class="prog-cat">Public Speaking</span></div>
+              <p class="prog-desc">Pelatihan memandu acara formal maupun santai, mencairkan suasana, dan mengelola audiens.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/open-mic.jpg" alt="Open Mic" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Open Mic</h3><span class="prog-cat">Public Speaking</span></div>
+              <p class="prog-desc">Salah satu sesi mingguan untuk melatih mental, improvisasi, dan ketenangan di depan publik.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/voice-over.jpg" alt="Voice Over Challenge" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Voice Over Challenge</h3><span class="prog-cat">Olah Suara</span></div>
+              <p class="prog-desc">Tantangan mengisi suara naskah iklan dan narasi untuk melatih intonasi serta karakter vokal.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/news-presenter.JPG" alt="News Presenter Challenge" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">News Presenter Challenge</h3><span class="prog-cat">Olah Suara</span></div>
+              <p class="prog-desc">Simulasi membawakan berita dan siaran terstruktur untuk melatih tempo serta fokus kamera.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/sharing-session.jpg" alt="Sharing Session" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Sharing Session</h3><span class="prog-cat">Relasi &amp; Sharing</span></div>
+              <p class="prog-desc">Diskusi berbasis pengalaman nyata seputar rasa percaya diri, karier, dan pertumbuhan diri.</p>
+            </figcaption>
+          </figure>
+
+          <figure class="prog-item">
+            <div class="prog-photo"><img src="../../front/public/assets/landing-page/networking.jpg" alt="Networking Session" /></div>
+            <figcaption class="prog-meta">
+              <div class="prog-head"><h3 class="prog-title">Networking Session</h3><span class="prog-cat">Relasi &amp; Sharing</span></div>
+              <p class="prog-desc">Ruang memperluas relasi lintas profesi antar pelajar, mahasiswa, kreator, MC, dan pekerja kreatif.</p>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 6: ALUR BERTUMBUH — LIVELY 4-STAGE SCROLL STORYTELLING
+         ===================================================================== -->
+    <section class="journey-runway" id="journey" aria-label="Alur bertumbuh anggota">
+      <div class="journey-sticky">
+        <div class="wrap">
+          <div class="journey-top-row">
+            <div>
+              <h2 class="h2-ed">Alur bertumbuh,<br/><span class="muted-tone">dari pertemuan pertama ke talent.</span></h2>
+            </div>
+            <span class="tnum scroll-meter" id="journeyCounter">TAHAP 01 / 04 · SCROLL UNTUK LANJUT</span>
+          </div>
+
+          <div class="j-timeline-rail" role="tablist" aria-label="Tahapan perjalanan anggota">
+            <div class="j-rail-bg" aria-hidden="true"></div>
+            <div class="j-rail-fill" id="journeyRailFill" aria-hidden="true"></div>
+            <button type="button" class="j-node-btn is-active is-reached" role="tab" aria-selected="true" data-step="0">01 · Ikut Acara</button>
+            <button type="button" class="j-node-btn" role="tab" aria-selected="false" data-step="1">02 · Praktik Pertama</button>
+            <button type="button" class="j-node-btn" role="tab" aria-selected="false" data-step="2">03 · Latihan 6 Stage</button>
+            <button type="button" class="j-node-btn" role="tab" aria-selected="false" data-step="3">04 · Profil Talent</button>
+          </div>
+
+          <div class="story-viewport">
+            <article class="story-pane is-active" data-pane="0">
+              <div class="story-photo-wrap"><img class="story-photo" src="../../front/public/assets/landing-page/journey-section/01-datng-duduk.jpg" alt="Peserta baru menyimak pertemuan komunitas" /></div>
+              <div class="story-callout-box">
+                <span class="st-tag st-open">Tahap 01 · Mulai Tanpa Tekanan</span>
+                <h3 class="story-title">Datang, menyimak, dan kenali ritmenya</h3>
+                <p class="p-lead" style="margin-top:0; font-size:14.5px;">Kamu bisa ikut webinar, workshop, atau datang menyimak dulu di pertemuan grup anggota. Setiap kehadiran tercatat lewat QR absensi.</p>
+                <div class="story-leader-row">
+                  <div class="leader-chip"><span class="leader-dot is-green"></span> Absensi QR otomatis masuk ke riwayat My Profile</div>
+                  <div class="leader-chip"><span class="leader-dot"></span> Onboarding minat memetakan fokus belajarmu</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="story-pane" data-pane="1">
+              <div class="story-photo-wrap"><img class="story-photo" src="../../front/public/assets/landing-page/journey-section/02-berani-tampil.jpg" alt="Anggota mulai mengambil giliran praktik berbicara" /></div>
+              <div class="story-callout-box">
+                <span class="st-tag st-open">Tahap 02 · Praktik di Ruang Aman</span>
+                <h3 class="story-title">Ambil giliran pertamamu tanpa takut dihakimi</h3>
+                <p class="p-lead" style="margin-top:0; font-size:14.5px;">Mulai dari presentasi singkat, merekam konten latihan, atau mencoba sesi panggung di hadapan rekan komunitas yang suportif.</p>
+                <div class="story-leader-row">
+                  <div class="leader-chip"><span class="leader-dot"></span> Bukti tampil terverifikasi membuka lencana "Berani Tampil"</div>
+                  <div class="leader-chip"><span class="leader-dot is-green"></span> Masukan langsung dari rekan dan mentor di sesi praktik</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="story-pane" data-pane="2">
+              <div class="story-photo-wrap"><img class="story-photo" src="../../front/public/assets/landing-page/journey-section/03-evaluasi.jpg" alt="Sesi evaluasi dan latihan terstruktur" /></div>
+              <div class="story-callout-box">
+                <span class="st-tag st-online">Tahap 03 · Gamifikasi Startup</span>
+                <h3 class="story-title">Latihan rutin lewat 6 Stage &amp; Studio Teleprompter</h3>
+                <p class="p-lead" style="margin-top:0; font-size:14.5px;">Asah kelancaran bicara, intonasi vokal, storytelling, hingga pitching lewat latihan mandiri yang terhubung dengan progres akunmu.</p>
+                <div class="story-leader-row">
+                  <div class="leader-chip"><span class="leader-dot"></span> 6 Stage: On Air → Golden Voice → Storyteller → On Camera → MC → Penggerak</div>
+                  <div class="leader-chip"><span class="leader-dot is-green"></span> Latihan teleprompter mandiri &amp; refleksi mingguan tercatat</div>
+                </div>
+              </div>
+            </article>
+
+            <article class="story-pane" data-pane="3">
+              <div class="story-photo-wrap"><img class="story-photo" src="../../front/public/assets/landing-page/journey-section/04-tampilaja.jpg" alt="Anggota tampil percaya diri sebagai performer dan talent" /></div>
+              <div class="story-callout-box">
+                <span class="st-tag st-open">Tahap 04 · Portofolio &amp; Talent</span>
+                <h3 class="story-title">Tunjukkan karyamu ke mitra, kampus, &amp; klien</h3>
+                <p class="p-lead" style="margin-top:0; font-size:14.5px;">Lengkapi pengalaman, video demo, dan aktifkan izin publikasi untuk tampil di direktori Talent publik Panggung Kreator.</p>
+                <div class="story-leader-row">
+                  <div class="leader-chip"><span class="leader-dot"></span> Etalase profil publik di /talent/[username] dengan izin pemilik</div>
+                  <div class="leader-chip"><span class="leader-dot is-green"></span> Terhubung ke peluang MC, pembicara, dan kolaborasi kreatif</div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 7: FULL-BLEED PITCH BLACK STAGE — MEMBERSHIP & STUDIO GAMIFIKASI
+         ===================================================================== -->
+    <section class="stage-band" id="membership">
+      <div class="wrap stage-grid">
+        <div>
+          <h2 class="h2-ed" style="color:#FFFFFF;">Masuk lebih dalam,<br/><span style="color:var(--ink-dark-muted);">tumbuh lebih terarah.</span></h2>
+          <p class="p-lead">
+            Satu akun untuk akses grup mingguan anggota, rekam jejak kehadiran, studio teleprompter, misi 6 Stage, dan portofolio talent.
+          </p>
+
+          <ul class="stage-benefits">
+            <li><strong>Grup WA Anggota</strong><span>Akses jadwal kegiatan rutin mingguan komunitas di Bandung.</span></li>
+            <li><strong>Materi &amp; E-Journal</strong><span>Panduan latihan berkala dan materi terkurasi dari mentor.</span></li>
+            <li><strong>Latihan &amp; Progres</strong><span>Rekam jejak kehadiran, misi per Stage, dan teleprompter mandiri.</span></li>
+            <li><strong>Jejaring &amp; Talent</strong><span>Sesi networking anggota dan etalase portofolio publik berizin.</span></li>
+          </ul>
+
+          <div style="display:flex; flex-wrap:wrap; gap:12px;">
+            <button type="button" class="btn btn-gold open-modal" data-title="Pilihan Membership Panggung Kreator" data-meta="Rute /registration · Paket mengikuti pengaturan aktif platform" data-desc="Bandingkan benefit paket keanggotaan Regular, Priority, dan MVP secara transparan di halaman pendaftaran anggota.">
+              Lihat pilihan membership
+            </button>
+            <a href="#agenda" class="btn btn-glass">Coba ikut workshop dulu</a>
+          </div>
+        </div>
+
+        <div class="studio-panel" aria-label="Pratinjau interaktif portal member">
+          <div class="studio-bar">
+            <div class="studio-tabs" role="tablist">
+              <button type="button" class="studio-tab is-active" role="tab" aria-selected="true" data-st="tele">Teleprompter</button>
+              <button type="button" class="studio-tab" role="tab" aria-selected="false" data-st="stages">6 Stage</button>
+              <button type="button" class="studio-tab" role="tab" aria-selected="false" data-st="heat">Jejak Hadir</button>
+            </div>
+            <span style="font-size:11.5px; color:var(--ink-dark-muted);">Pratinjau fitur member</span>
+          </div>
+
+          <div class="studio-pane is-active" id="st-tele">
+            <div class="tp-box">
+              <div class="tp-top">
+                <span class="on-air" id="onAirBadge"><i></i> <span id="onAirLabel">STANDBY · STUDIO</span></span>
+                <span class="tp-timer tnum" id="tpTimer">00:00 / 01:00</span>
+              </div>
+              <div class="tp-view">
+                <div class="tp-text" id="tpText">
+                  Halo semuanya, ini latihan perkenalan 60 detik.<br/><br/>
+                  Dulu setiap kali diminta presentasi, kalimat pertamaku sering terhenti karena gugup.<br/><br/>
+                  Hari ini aku melatih jeda yang tenang, artikulasi jelas, dan menutup pesan dengan ajakan yang mudah diingat.
+                </div>
+              </div>
+              <div class="tp-ctrl">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" class="hold-btn" id="holdOnAirBtn">
+                    <span class="hold-fill"></span>
+                    <span id="holdOnAirText">Tahan untuk ON AIR</span>
+                  </button>
+                  <button type="button" class="btn btn-glass" id="tpReset" style="min-height:40px; padding:0 14px; font-size:13px;">Ulang</button>
+                </div>
+                <span style="font-size:11.5px; color:var(--ink-dark-muted);">Tahan 0,7 dtk (atau tekan Enter)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-pane" id="st-stages">
+            <div style="display:flex; justify-content:space-between; align-items:baseline;">
+              <strong id="stLabel" style="font-family:var(--font-display); font-size:17px;">Stage 03: The Storyteller</strong>
+              <span id="stPct" class="tnum" style="color:var(--gold); font-weight:700; font-size:14px;">50%</span>
+            </div>
+            <div class="prog-track"><div class="prog-fill" id="stFill"></div></div>
+            <div class="stage-rows">
+              <button type="button" class="stage-btn" data-label="Stage 01: On Air" data-pct="17"><div class="sb-meta"><span>01</span><span>Audio</span></div><div class="sb-name">On Air</div><div class="sb-desc">Penyiar radio · Tempo &amp; kelancaran</div></button>
+              <button type="button" class="stage-btn" data-label="Stage 02: Golden Voice" data-pct="34"><div class="sb-meta"><span>02</span><span>Audio</span></div><div class="sb-name">Golden Voice</div><div class="sb-desc">Voice over · Intonasi &amp; artikulasi</div></button>
+              <button type="button" class="stage-btn is-selected" data-label="Stage 03: The Storyteller" data-pct="50"><div class="sb-meta"><span>03</span><span style="color:var(--gold);">Aktif</span></div><div class="sb-name">The Storyteller</div><div class="sb-desc">Podcaster · Struktur cerita</div></button>
+              <button type="button" class="stage-btn" data-label="Stage 04: On Camera" data-pct="67"><div class="sb-meta"><span>04</span><span>Video</span></div><div class="sb-name">On Camera</div><div class="sb-desc">Host · Gestur &amp; karakter</div></button>
+              <button type="button" class="stage-btn" data-label="Stage 05: Penghidup Suasana" data-pct="84"><div class="sb-meta"><span>05</span><span>Video</span></div><div class="sb-name">Penghidup Suasana</div><div class="sb-desc">MC · Interaksi &amp; energi</div></button>
+              <button type="button" class="stage-btn" data-label="Stage 06: Penggerak" data-pct="100"><div class="sb-meta"><span>06</span><span>Video</span></div><div class="sb-name">Penggerak</div><div class="sb-desc">Pitching · Daya meyakinkan</div></button>
+            </div>
+          </div>
+
+          <div class="studio-pane" id="st-heat">
+            <div style="display:flex; justify-content:space-between; align-items:baseline;">
+              <strong style="font-family:var(--font-display); font-size:17px;">Rekam jejak 16 sesi (contoh)</strong>
+              <span class="tnum" style="font-size:13px; color:var(--gold); font-weight:600;">3 minggu beruntun</span>
+            </div>
+            <div class="hm-grid" aria-label="Contoh heatmap 16 sesi">
+              <div class="hm-cell c-hadir"></div><div class="hm-cell c-tampil"></div><div class="hm-cell"></div><div class="hm-cell c-hadir"></div>
+              <div class="hm-cell c-hadir"></div><div class="hm-cell c-tampil"></div><div class="hm-cell c-hadir"></div><div class="hm-cell"></div>
+              <div class="hm-cell c-hadir"></div><div class="hm-cell c-tampil"></div><div class="hm-cell c-hadir"></div><div class="hm-cell c-hadir"></div>
+              <div class="hm-cell c-tampil"></div><div class="hm-cell"></div><div class="hm-cell"></div><div class="hm-cell"></div>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:16px; font-size:12px; color:var(--ink-dark-muted);">
+              <span>Hijau: hadir kegiatan</span>
+              <span>Emas: berani tampil / praktik</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 8: QUOTE ("Setiap panggung...") — SPACIOUS SCROLL STORYTELLING
+         ===================================================================== -->
+    <section class="quote-runway" id="quoteStory" aria-label="Filosofi Panggung Kreator">
+      <div class="quote-sticky">
+        <div class="quote-inner">
+          <p class="quote-story" id="quoteWords">
+            <span class="q-word">“Setiap</span>
+            <span class="q-word">panggung</span>
+            <span class="q-word">yang</span>
+            <span class="q-word">kita</span>
+            <span class="q-word">pijak,</span>
+            <span class="q-word">sekecil</span>
+            <span class="q-word">apa</span>
+            <span class="q-word">pun,</span>
+            <span class="q-word">adalah</span>
+            <span class="q-word q-highlight">satu langkah nyata<svg class="q-underline-svg" viewBox="0 0 360 22" fill="none" aria-hidden="true"><path id="quoteUnderlinePath" d="M4 16 C 102 5, 254 5, 356 13" stroke="#0E0E10" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="380" stroke-dashoffset="380"/></svg></span>
+            <span class="q-word">menuju</span>
+            <span class="q-word">versi</span>
+            <span class="q-word">terbaik</span>
+            <span class="q-word">diri</span>
+            <span class="q-word">sendiri.”</span>
+          </p>
+
+          <div class="quote-wave-wrap">
+            <svg width="260" height="28" viewBox="0 0 260 28" fill="none" aria-hidden="true">
+              <path id="quoteWavePath" d="M4 16 C 34 3, 56 26, 86 14 C 116 2, 144 26, 174 14 C 204 2, 228 24, 256 12" stroke="#0E0E10" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="320" stroke-dashoffset="320"/>
+            </svg>
+            <div class="quote-signoff" id="quoteSignoff">1 STAGE, 1 PROGRESS · #ONESTAGEONEPROGRESS</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 9: GALERI (Matched Row Heights) + FAQ
+         ===================================================================== -->
+    <section class="gallery-sec" id="galeri">
+      <div class="wrap">
+        <div class="gal-head">
+          <h2 class="h2-ed">Suasana pertemuan,<br/><span class="muted-tone">dokumentasi nyata di Bandung.</span></h2>
+          <a href="#top" class="btn btn-outline">Lihat semua galeri</a>
+        </div>
+
+        <div class="gal-grid">
+          <figure class="gal-fig g1">
+            <div class="gal-img-box"><img src="../../front/public/assets/landing-page/gallery-section/public-speaking-practice.jpg" alt="Public Speaking Practice" /></div>
+            <figcaption><strong>Public Speaking Practice</strong> Latihan terstruktur bersama mentor &amp; peserta</figcaption>
+          </figure>
+          <figure class="gal-fig g2">
+            <div class="gal-img-box"><img src="../../front/public/assets/landing-page/gallery-section/openmicnight.jpg" alt="Open Mic Night" /></div>
+            <figcaption><strong>Open Mic Night</strong> Sesi panggung mingguan</figcaption>
+          </figure>
+          <figure class="gal-fig g3">
+            <div class="gal-img-box"><img src="../../front/public/assets/landing-page/voice-over.jpg" alt="Voice Over Challenge" /></div>
+            <figcaption><strong>Voice Over Challenge</strong> Diskusi &amp; olah vokal</figcaption>
+          </figure>
+          <figure class="gal-fig g4">
+            <div class="gal-img-box"><img src="../../front/public/assets/landing-page/gallery-section/networking-session.jpg" alt="Networking Session Bandung" /></div>
+            <figcaption><strong>Networking Session</strong> Pertemuan lintas latar belakang di Bandung</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq-sec" id="faq">
+      <div class="wrap faq-grid">
+        <div>
+          <h2 class="h2-ed">Baru pertama kali?<br/><span class="muted-tone">Mulai dari sini.</span></h2>
+          <p class="p-lead">Kamu bisa ikut satu webinar atau workshop lebih dulu sebelum memutuskan bergabung sebagai anggota.</p>
+
+          <div class="faq-doodle" aria-hidden="true">
+            <svg viewBox="0 0 240 100" fill="none" style="width:100%; height:auto;">
+              <g stroke="#0E0E10" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 80 C 76 76, 164 77, 228 81" stroke-width="1.5" stroke-opacity="0.3"/>
+                <path d="M28 54 L80 48 L85 77 L33 81 Z" fill="#FFFFFF" stroke-width="1.9"/>
+                <path d="M80 48 L130 53 L127 79 L85 77 Z" fill="#FEF7D6" stroke-width="1.9"/>
+                <path d="M42 60 L71 57 M43 68 L68 65" stroke-width="1.4" stroke-opacity="0.65"/>
+                <path d="M93 58 L118 60 M92 66 L112 68" stroke-width="1.4" stroke-opacity="0.65"/>
+                <path d="M154 55 L178 55 L175 79 L157 79 Z" fill="#FFFFFF" stroke-width="1.9"/>
+                <path d="M178 60 C 187 60, 187 71, 177 71" stroke-width="1.7"/>
+                <path d="M163 47 C 160 40, 167 36, 164 29" stroke="#E8C025" stroke-width="2.2"/>
+                <path d="M172 45 C 170 40, 175 36, 173 31" stroke="#E8C025" stroke-width="2"/>
+                <path d="M70 28 C 84 17, 106 17, 122 27" stroke="#E8C025" stroke-width="2.4"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item" data-open="true">
+            <button type="button" class="faq-btn" aria-expanded="true">
+              Aku masih pemula dan sering gugup. Mulai dari mana?
+              <span class="faq-sign" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body"><div><p>Pilih topik yang paling dekat dengan kebutuhanmu, mulai dari webinar public speaking atau workshop praktik. Di sesi rutin komunitas, banyak anggota memulai dengan menyimak dulu di pertemuan pertama.</p></div></div>
+          </div>
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-btn" aria-expanded="false">
+              Apakah kegiatannya cuma Open Mic saja?
+              <span class="faq-sign" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body"><div><p>Tidak. Open Mic hanya salah satu format praktik. Kami juga menjalankan Public Speaking Practice, MC Practice, Content Creator Class, Personal Branding Class, Voice Over Challenge, News Presenter Challenge, Sharing Session, Networking, serta webinar dan workshop.</p></div></div>
+          </div>
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-btn" aria-expanded="false">
+              Di mana jadwal pertemuan mingguan diumumkan?
+              <span class="faq-sign" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body"><div><p>Jadwal sesi rutin mingguan diumumkan secara eksklusif di Grup WhatsApp Anggota agar suasana pertemuan tetap akrab. Sementara webinar dan workshop terbuka diumumkan langsung di halaman Acara.</p></div></div>
+          </div>
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-btn" aria-expanded="false">
+              Bagaimana kalau kampus, kafe, atau brand ingin berkolaborasi?
+              <span class="faq-sign" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-body"><div><p>Kami terbuka untuk aktivasi kafe, workshop kampus, media partner, hingga kebutuhan talent MC dan pembicara lewat halaman Kolaborasi atau kontak resmi di bawah.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =======================================================================
+       SECTION 10: RICH & ELEGANT EDITORIAL FOOTER
+       ======================================================================= -->
+  <footer class="footer" id="kolaborasi">
+    <div class="footer-collab">
+      <div class="wrap fc-grid">
+        <div>
+          <h2 class="fc-title">Ingin mengadakan kegiatan bersama Panggung Kreator?</h2>
+          <p class="fc-sub">
+            Terbuka untuk kolaborasi kafe dan ruang kreatif, workshop kampus, aktivasi brand, media partner, hingga penyediaan talent MC dan pembicara.
+          </p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button type="button" class="btn btn-gold btn-pill-arrow open-modal" data-title="Pilihan Kerja Sama & Kolaborasi" data-meta="Rute /kolaborasi · Kafe, Kampus, Brand, Media Partner & Talent" data-desc="Hubungi tim Panggung Kreator lewat WhatsApp resmi 0878-2323-9575 atau email panggungkreator.idn@gmail.com untuk mendiskusikan format kolaborasi.">
+            Lihat pilihan kerja sama
+            <span class="btn-circle" aria-hidden="true" style="background:#0E0E10; color:#E8C025;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </span>
+          </button>
+          <a href="https://wa.me/6287823239575" target="_blank" rel="noopener noreferrer" class="btn btn-glass">Hubungi via WhatsApp</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-main">
+      <div class="wrap f-dir-grid">
+        <div class="f-col-brand">
+          <img src="../../front/public/assets/panggung-kreator-logo-dark.webp" alt="Panggung Kreator" style="height:40px; width:auto; margin-bottom:16px;" />
+          <p style="margin:0 0 12px; font-size:14.5px; line-height:1.65; color:var(--ink-dark-muted); max-width:36ch;">
+            Komunitas pengembangan diri di Bandung dengan tiga pilar setara: Public Speaking, Content Creation, dan Personal Branding.
+          </p>
+          <p style="margin:0; font-size:13.5px; font-weight:600; color:var(--gold);">
+            1 Stage, 1 Progress · Bandung, Indonesia
+          </p>
+        </div>
+
+        <div class="f-col-nav">
+          <h3 class="f-heading">Eksplorasi</h3>
+          <ul class="f-links">
+            <li><a href="#pilar">Tentang Komunitas</a></li>
+            <li><a href="#agenda">Acara &amp; Workshop</a></li>
+            <li><a href="#galeri">Galeri Kegiatan</a></li>
+            <li><a href="#journey">Direktori Talent</a></li>
+            <li><a href="#membership">Membership</a></li>
+            <li><a href="#membership">Platform Akademi</a></li>
+          </ul>
+        </div>
+
+        <div class="f-col-prog">
+          <h3 class="f-heading">Program &amp; Ekosistem</h3>
+          <ul class="f-links">
+            <li><a href="#program">Public Speaking Practice</a></li>
+            <li><a href="#program">Content Creator Class</a></li>
+            <li><a href="#program">Personal Branding Class</a></li>
+            <li><a href="#program">MC &amp; Voice Over Challenge</a></li>
+            <li><a href="#program">Open Mic &amp; Networking</a></li>
+            <li><a href="#membership">Portal Member &amp; Latihan</a></li>
+          </ul>
+        </div>
+
+        <div class="f-col-contact">
+          <h3 class="f-heading">Kontak Resmi</h3>
+          <ul class="f-contact-list">
+            <li><span>Instagram</span><a href="https://instagram.com/panggungkreator" target="_blank" rel="noopener noreferrer">@panggungkreator</a></li>
+            <li><span>WhatsApp Resmi</span><a href="https://wa.me/6287823239575" target="_blank" rel="noopener noreferrer">0878-2323-9575</a></li>
+            <li><span>Email</span><a href="mailto:panggungkreator.idn@gmail.com">panggungkreator.idn@gmail.com</a></li>
+          </ul>
+          <button type="button" class="f-copy-btn" id="copyEmailBtn">
+            <span id="copyEmailIcon" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </span>
+            <span id="copyEmailLabel">Salin email resmi</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="footer-tagline-bar">
+        <div class="footer-tagline-text">Mari Bertumbuh Bersama. <span>#OneStageOneProgress</span></div>
+        <div class="f-legal">
+          <a href="#top">Kebijakan Privasi</a>
+          <a href="#top">Syarat &amp; Ketentuan</a>
+        </div>
+      </div>
+      <div class="f-bottom">
+        <span>© 2026 Panggung Kreator. Bandung, Jawa Barat, Indonesia.</span>
+        <span>Pratinjau Desain v5 (Editorial Studio × Scroll Storytelling)</span>
+      </div>
+    </div>
+    <div class="f-giant-wordmark" aria-hidden="true">PANGGUNG KREATOR</div>
+  </footer>
+
+  <!-- DETAIL MODAL -->
+  <div class="modal" id="detailModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+        <h3 id="mTitle" style="margin:0; font-family:var(--font-display); font-size:21px; line-height:1.25;"></h3>
+        <button type="button" id="mClose" class="btn btn-outline" style="min-height:34px; padding:0 12px; font-size:12.5px;">Tutup</button>
+      </div>
+      <p id="mMeta" style="margin:8px 0 14px; font-size:13px; color:var(--ink-subtle);"></p>
+      <p id="mDesc" style="margin:0 0 22px; font-size:14.5px; line-height:1.6; color:var(--ink-muted);"></p>
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" id="mOk" class="btn btn-ink">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING THEME FAB (Bottom-Right with Circular Reveal Transition) -->
+  <button type="button" class="theme-fab" id="themeFab" aria-label="Ganti ke mode gelap" title="Ganti mode terang / gelap">
+    <span class="theme-fab-icon" aria-hidden="true">
+      <svg class="fab-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <svg class="fab-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+    </span>
+  </button>
+
+  <script>
+    // 1. Sticky Header (50% Hero) + Animated Bottom-Right Theme FAB
+    const siteHeader = document.getElementById("siteHeader");
+    const heroSection = document.getElementById("heroSection");
+    const themeFab = document.getElementById("themeFab");
+
+    function applyTheme(next) {
+      document.documentElement.dataset.theme = next;
+      themeFab.setAttribute("aria-label", next === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap");
+    }
+
+    themeFab.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const rect = themeFab.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+      if (!prefersReduced && typeof document.startViewTransition === "function") {
+        const transition = document.startViewTransition(() => applyTheme(next));
+        transition.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+            { duration: 540, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
+          );
+        });
+      } else {
+        applyTheme(next);
+      }
+    });
+
+    // 2. Mobile Drawer
+    const drawer = document.getElementById("mobileDrawer");
+    const openDrawer = document.getElementById("openDrawer");
+    const closeDrawer = document.getElementById("closeDrawer");
+    function toggleDrawer(open) {
+      drawer.classList.toggle("is-open", open);
+      drawer.setAttribute("aria-hidden", String(!open));
+      openDrawer.setAttribute("aria-expanded", String(open));
+      if (!open) openDrawer.focus();
+    }
+    openDrawer.addEventListener("click", () => toggleDrawer(true));
+    closeDrawer.addEventListener("click", () => toggleDrawer(false));
+    drawer.addEventListener("click", (e) => { if (e.target === drawer) toggleDrawer(false); });
+    drawer.querySelectorAll("a").forEach(a => a.addEventListener("click", () => toggleDrawer(false)));
+
+    // 3. Elements for Unified Scroll Storytelling Engine
+    const mfLines = document.querySelectorAll(".mf-line");
+
+    const pillarsRunway = document.getElementById("pilar");
+    const pillarBtns = document.querySelectorAll(".pillar-chap-btn");
+    const pillarSlides = document.querySelectorAll(".pillar-slide");
+    const pillarCounter = document.getElementById("pillarStepCounter");
+    const pillarMeter = document.getElementById("pillarMeterFill");
+    let activePillar = 0;
+
+    function setPillarSlide(idx) {
+      activePillar = idx;
+      pillarBtns.forEach((b, i) => {
+        b.classList.toggle("is-active", i === idx);
+        b.setAttribute("aria-selected", String(i === idx));
+      });
+      pillarSlides.forEach((s, i) => {
+        s.classList.toggle("is-active", i === idx);
+        s.classList.toggle("is-past", i < idx);
+      });
+      if (pillarCounter) pillarCounter.textContent = `0${idx + 1} / 03`;
+    }
+
+    const journeyRunway = document.getElementById("journey");
+    const journeyBtns = document.querySelectorAll(".j-node-btn");
+    const journeyPanes = document.querySelectorAll(".story-pane");
+    const journeyRailFill = document.getElementById("journeyRailFill");
+    const journeyCounter = document.getElementById("journeyCounter");
+    let activeJourney = 0;
+
+    function setJourneySlide(idx) {
+      activeJourney = idx;
+      journeyBtns.forEach((b, i) => {
+        b.classList.toggle("is-active", i === idx);
+        b.classList.toggle("is-reached", i <= idx);
+        b.setAttribute("aria-selected", String(i === idx));
+      });
+      journeyPanes.forEach((p, i) => {
+        p.classList.toggle("is-active", i === idx);
+        p.classList.toggle("is-past", i < idx);
+      });
+      if (journeyCounter) journeyCounter.textContent = `TAHAP 0${idx + 1} / 04 · SCROLL UNTUK LANJUT`;
+    }
+
+    function scrollToRunwayStep(runwayEl, stepIdx, totalSteps) {
+      if (window.innerWidth <= 1024) return;
+      const top = runwayEl.getBoundingClientRect().top + window.scrollY;
+      const travel = runwayEl.offsetHeight - window.innerHeight;
+      if (travel <= 0) return;
+      const targetProgress = (stepIdx + 0.18) / totalSteps;
+      window.scrollTo({ top: top + travel * targetProgress, behavior: "smooth" });
+    }
+
+    pillarBtns.forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.pillar);
+      setPillarSlide(idx);
+      scrollToRunwayStep(pillarsRunway, idx, 3);
+    }));
+    journeyBtns.forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.step);
+      setJourneySlide(idx);
+      scrollToRunwayStep(journeyRunway, idx, 4);
+    }));
+
+    const quoteRunway = document.getElementById("quoteStory");
+    const quoteWords = document.querySelectorAll("#quoteWords .q-word");
+    const quoteUnderline = document.getElementById("quoteUnderlinePath");
+    const quoteWave = document.getElementById("quoteWavePath");
+    const quoteSignoff = document.getElementById("quoteSignoff");
+
+    let scrollTicking = false;
+    function runScrollStory() {
+      scrollTicking = false;
+      const vh = window.innerHeight;
+      const isDesktop = window.innerWidth > 1024;
+
+      // Sticky header reveals after 50% of Hero height
+      const heroThreshold = heroSection ? heroSection.offsetHeight * 0.5 : 300;
+      siteHeader.classList.toggle("is-visible", window.scrollY > heroThreshold);
+
+      // Manifesto scroll focus (desktop & tablet)
+      if (window.innerWidth > 720) {
+        mfLines.forEach((line, idx) => {
+          const rect = line.getBoundingClientRect();
+          line.classList.toggle("is-lit", rect.top < vh * (0.85 - idx * 0.04));
+        });
+      }
+
+      if (!isDesktop) {
+        if (quoteUnderline) quoteUnderline.style.strokeDashoffset = "0";
+        if (quoteWave) quoteWave.style.strokeDashoffset = "0";
+        return;
+      }
+
+      // 3 Pillars Scroll Storytelling
+      const pr = pillarsRunway.getBoundingClientRect();
+      const pTravel = pillarsRunway.offsetHeight - vh;
+      if (pTravel > 0) {
+        const pProg = Math.min(1, Math.max(0, -pr.top / pTravel));
+        if (pillarMeter) pillarMeter.style.width = `${Math.max(10, pProg * 100)}%`;
+        const pIdx = Math.min(2, Math.floor(pProg * 3));
+        if (pIdx !== activePillar) setPillarSlide(pIdx);
+      }
+
+      // 4-Stage Journey Scroll Storytelling
+      const jr = journeyRunway.getBoundingClientRect();
+      const jTravel = journeyRunway.offsetHeight - vh;
+      if (jTravel > 0) {
+        const jProg = Math.min(1, Math.max(0, -jr.top / jTravel));
+        if (journeyRailFill) journeyRailFill.style.width = `${Math.max(6, jProg * 100)}%`;
+        const jIdx = Math.min(3, Math.floor(jProg * 4));
+        if (jIdx !== activeJourney) setJourneySlide(jIdx);
+      }
+
+      // Quote Word-by-Word Scroll Storytelling
+      const qr = quoteRunway.getBoundingClientRect();
+      const qTravel = quoteRunway.offsetHeight - vh;
+      if (qTravel > 0) {
+        const qProg = Math.min(1, Math.max(0, (-qr.top + vh * 0.25) / (qTravel + vh * 0.25)));
+        const litCount = Math.floor(qProg * (quoteWords.length + 2));
+        quoteWords.forEach((w, i) => w.classList.toggle("is-lit", i < litCount));
+
+        const uProg = Math.min(1, Math.max(0, (qProg - 0.4) / 0.34));
+        quoteUnderline.style.strokeDashoffset = String(380 * (1 - uProg));
+
+        const wProg = Math.min(1, Math.max(0, (qProg - 0.56) / 0.34));
+        quoteWave.style.strokeDashoffset = String(320 * (1 - wProg));
+
+        quoteSignoff.classList.toggle("is-shown", qProg > 0.78);
+      }
+    }
+
+    window.addEventListener("scroll", () => {
+      if (!scrollTicking) {
+        scrollTicking = true;
+        window.requestAnimationFrame(runScrollStory);
+      }
+    }, { passive: true });
+    window.addEventListener("resize", () => window.requestAnimationFrame(runScrollStory));
+    runScrollStory();
+
+    // 4. Startup Studio Tabs + 6 Stage + Hold-to-ON-AIR Teleprompter
+    const stTabs = document.querySelectorAll(".studio-tab");
+    const stPanes = document.querySelectorAll(".studio-pane");
+    stTabs.forEach(tab => tab.addEventListener("click", () => {
+      const id = tab.dataset.st;
+      stTabs.forEach(t => { t.classList.toggle("is-active", t === tab); t.setAttribute("aria-selected", String(t === tab)); });
+      stPanes.forEach(p => p.classList.toggle("is-active", p.id === `st-${id}`));
+    }));
+
+    const sBtns = document.querySelectorAll(".stage-btn");
+    const stLabel = document.getElementById("stLabel");
+    const stPct = document.getElementById("stPct");
+    const stFill = document.getElementById("stFill");
+    sBtns.forEach(btn => btn.addEventListener("click", () => {
+      sBtns.forEach(b => b.classList.remove("is-selected"));
+      btn.classList.add("is-selected");
+      stLabel.textContent = btn.dataset.label;
+      stPct.textContent = btn.dataset.pct + "%";
+      stFill.style.width = btn.dataset.pct + "%";
+    }));
+
+    let tpRun = false, tpSec = 0, tpY = 0, tpInt = null, holdTimeout = null;
+    const holdBtn = document.getElementById("holdOnAirBtn");
+    const holdText = document.getElementById("holdOnAirText");
+    const onAirBadge = document.getElementById("onAirBadge");
+    const onAirLabel = document.getElementById("onAirLabel");
+    const tpReset = document.getElementById("tpReset");
+    const tpTimer = document.getElementById("tpTimer");
+    const tpText = document.getElementById("tpText");
+
+    function renderTp() {
+      tpTimer.textContent = `${String(Math.floor(tpSec / 60)).padStart(2,"0")}:${String(tpSec % 60).padStart(2,"0")} / 01:00`;
+      tpText.style.transform = `translateY(-${tpY}px)`;
+    }
+    function setTeleState(running) {
+      tpRun = running;
+      holdBtn.classList.remove("is-holding");
+      holdBtn.classList.toggle("is-active-live", running);
+      onAirBadge.classList.toggle("is-live", running);
+      onAirLabel.textContent = running ? "ON AIR · MEREKAM LATIHAN" : "STANDBY · STUDIO";
+      holdText.textContent = running ? "Jeda latihan" : "Tahan untuk ON AIR";
+      clearInterval(tpInt);
+      if (running) {
+        tpInt = setInterval(() => {
+          tpSec = Math.min(60, tpSec + 1);
+          tpY = Math.min(130, tpY + 6);
+          renderTp();
+          if (tpSec >= 60) { setTeleState(false); holdText.textContent = "Selesai · Ulang"; }
+        }, 1000);
+      }
+    }
+    function startHold() {
+      if (tpRun) { setTeleState(false); return; }
+      holdBtn.classList.add("is-holding");
+      holdText.textContent = "Menyiapkan ON AIR...";
+      holdTimeout = setTimeout(() => setTeleState(true), 700);
+    }
+    function cancelHold() {
+      if (holdTimeout) { clearTimeout(holdTimeout); holdTimeout = null; }
+      if (!tpRun) { holdBtn.classList.remove("is-holding"); holdText.textContent = "Tahan untuk ON AIR"; }
+    }
+    holdBtn.addEventListener("pointerdown", startHold);
+    holdBtn.addEventListener("pointerup", cancelHold);
+    holdBtn.addEventListener("pointerleave", cancelHold);
+    holdBtn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setTeleState(!tpRun); } });
+    tpReset.addEventListener("click", () => { clearTimeout(holdTimeout); tpSec = 0; tpY = 0; setTeleState(false); renderTp(); });
+
+    // 5. Footer Copy Email
+    const copyEmailBtn = document.getElementById("copyEmailBtn");
+    const copyEmailIcon = document.getElementById("copyEmailIcon");
+    const copyEmailLabel = document.getElementById("copyEmailLabel");
+    const origEmailSvg = copyEmailIcon.innerHTML;
+    let emailTimer = null;
+    copyEmailBtn.addEventListener("click", () => {
+      if (navigator.clipboard) navigator.clipboard.writeText("panggungkreator.idn@gmail.com").catch(() => {});
+      copyEmailBtn.classList.add("is-copied");
+      copyEmailLabel.textContent = "Email tersalin";
+      copyEmailIcon.innerHTML = '<svg class="ok-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>';
+      clearTimeout(emailTimer);
+      emailTimer = setTimeout(() => {
+        copyEmailBtn.classList.remove("is-copied");
+        copyEmailLabel.textContent = "Salin email resmi";
+        copyEmailIcon.innerHTML = origEmailSvg;
+      }, 1800);
+    });
+
+    // 6. FAQ & Modal
+    document.querySelectorAll(".faq-btn").forEach(btn => btn.addEventListener("click", () => {
+      const item = btn.closest(".faq-item");
+      const open = item.dataset.open === "true";
+      item.dataset.open = String(!open);
+      btn.setAttribute("aria-expanded", String(!open));
+    }));
+
+    const modal = document.getElementById("detailModal");
+    let lastTrigger = null;
+    function closeModal() {
+      modal.classList.remove("is-open"); modal.setAttribute("aria-hidden", "true");
+      if (lastTrigger) lastTrigger.focus();
+    }
+    document.querySelectorAll(".open-modal").forEach(btn => btn.addEventListener("click", () => {
+      lastTrigger = btn;
+      document.getElementById("mTitle").textContent = btn.dataset.title;
+      document.getElementById("mMeta").textContent = btn.dataset.meta;
+      document.getElementById("mDesc").textContent = btn.dataset.desc;
+      modal.classList.add("is-open"); modal.setAttribute("aria-hidden", "false");
+      document.getElementById("mClose").focus();
+    }));
+    document.getElementById("mClose").addEventListener("click", closeModal);
+    document.getElementById("mOk").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (modal.classList.contains("is-open")) closeModal();
+        if (drawer.classList.contains("is-open")) toggleDrawer(false);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" fill="none">
+  <g stroke="#111110" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Warm floor line & cozy circle rug -->
+    <path d="M36 286 C140 282, 330 284, 444 287" stroke-width="1.6" stroke-opacity="0.35" />
+    <ellipse cx="242" cy="285" rx="176" ry="20" fill="#FFF1B8" fill-opacity="0.55" stroke="none" />
+
+    <!-- Speaker on left gesturing warmly -->
+    <path d="M114 114 C112 96, 134 92, 139 109 C143 124, 128 134, 117 128 C113 125, 114 119, 114 114 Z" stroke-width="2.4" />
+    <!-- Speaker hair & warm expression -->
+    <path d="M113 107 C118 96, 136 96, 140 107" stroke-width="2.2" />
+    <path d="M126 119 C130 121, 134 120, 136 118" stroke-width="1.8" />
+    <!-- Speaker torso & arms gesturing -->
+    <path d="M104 148 C112 138, 138 138, 146 150 L153 206 C135 210, 111 210, 96 205 Z" stroke-width="2.4" />
+    <path d="M144 156 C164 160, 181 151, 194 141" stroke-width="2.4" />
+    <path d="M194 141 C198 138, 203 139, 205 142" stroke-width="2.2" />
+    <path d="M102 158 C88 171, 88 188, 107 190 C118 191, 127 185, 134 180" stroke-width="2.4" />
+    <!-- Speaker legs & chair -->
+    <path d="M101 206 C99 232, 100 258, 97 282" stroke-width="2.3" />
+    <path d="M146 207 C150 232, 152 257, 156 282" stroke-width="2.3" />
+
+    <!-- Organic speech flow lines in warm gold -->
+    <path d="M168 106 C188 94, 214 95, 232 108" stroke="#E2BC32" stroke-width="3.2" />
+    <path d="M178 119 C194 112, 212 113, 224 121" stroke="#E2BC32" stroke-width="2.4" />
+    <circle cx="244" cy="113" r="4" fill="#E2BC32" stroke="none" />
+
+    <!-- Small group of 3 listeners seated right -->
+    <!-- Listener 1 (front-left, leaning in & responding with raised hand) -->
+    <path d="M276 135 C275 119, 297 117, 300 133 C303 147, 289 155, 279 149 C275 146, 276 140, 276 135 Z" stroke-width="2.3" />
+    <path d="M266 168 C275 157, 298 158, 308 170 L313 224 C294 227, 274 227, 260 223 Z" stroke-width="2.3" />
+    <!-- Responding raised hand -->
+    <path d="M268 176 C251 171, 244 159, 248 145" stroke-width="2.3" />
+    <path d="M248 145 C247 139, 251 136, 255 138" stroke-width="2" />
+    <!-- Response spark in gold -->
+    <path d="M236 134 C232 128, 234 122, 239 120" stroke="#E2BC32" stroke-width="2.4" />
+    <!-- Chair & legs -->
+    <path d="M264 224 C260 245, 257 264, 254 282" stroke-width="2.2" />
+    <path d="M304 225 C307 246, 309 264, 310 282" stroke-width="2.2" />
+    <!-- Notebook on lap -->
+    <path d="M265 206 L296 202 L301 214 L270 218 Z" fill="#FFF1B8" stroke-width="1.8" />
+
+    <!-- Listener 2 (back-middle, attentive smile) -->
+    <path d="M336 122 C335 107, 355 105, 358 120 C361 133, 349 141, 339 135 Z" stroke-width="2.1" />
+    <path d="M326 152 C335 143, 356 143, 365 154 L369 205 C353 207, 335 207, 322 204 Z" stroke-width="2.1" />
+    <path d="M330 206 L328 274" stroke-width="1.9" stroke-opacity="0.7" />
+    <path d="M362 206 L364 274" stroke-width="1.9" stroke-opacity="0.7" />
+
+    <!-- Listener 3 (right, leaning forward listening) -->
+    <path d="M386 142 C385 127, 405 125, 408 140 C411 153, 398 161, 389 155 Z" stroke-width="2.2" />
+    <path d="M377 174 C386 164, 407 165, 415 177 L418 228 C402 231, 384 230, 372 226 Z" stroke-width="2.2" />
+    <path d="M379 228 L374 281" stroke-width="2.1" />
+    <path d="M411 228 L416 281" stroke-width="2.1" />
+
+    <!-- Small café table in foreground with two mugs -->
+    <path d="M180 234 C202 230, 224 230, 242 234" stroke-width="2.1" />
+    <path d="M210 233 L210 282" stroke-width="2" />
+    <path d="M194 282 C205 280, 217 280, 227 282" stroke-width="2" />
+    <path d="M196 222 L207 222 L206 232 L197 232 Z" stroke-width="1.7" />
+  </g>
+</svg>

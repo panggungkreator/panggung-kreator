@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { checkAndSettleMayarOrder } from "@/lib/payments/settle";
+import {
+  checkEventPayment,
+  findEventOrderIdByMayarTransactionId,
+} from "@/lib/payments/event-orders";
 
 const MAX_BODY_BYTES = 16 * 1024; // 16 KB
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -114,10 +118,23 @@ export async function POST(
     const supabaseAdmin = createServiceRoleClient();
 
     if (typeof data.transactionId === "string" && data.transactionId.trim()) {
+      const vendorTxId = data.transactionId.trim();
+
+      // AC-03.4: Cocokkan ID vendor pada jalur tiket acara SEBELUM early-return jalur membership
+      const eventOrderId = await findEventOrderIdByMayarTransactionId(vendorTxId);
+      if (eventOrderId) {
+        const evtResult = await checkEventPayment(eventOrderId, "webhook");
+        return evtResult.status === "paid" ||
+          evtResult.status === "free" ||
+          evtResult.status === "review"
+          ? NextResponse.json({ received: true })
+          : NextResponse.json({ received: false }, { status: 503 });
+      }
+
       const { data: transaction, error } = await supabaseAdmin
         .from("transactions")
         .select("id")
-        .eq("mayar_transaction_id", data.transactionId.trim())
+        .eq("mayar_transaction_id", vendorTxId)
         .maybeSingle();
 
       if (error) {

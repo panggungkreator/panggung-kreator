@@ -8,6 +8,7 @@ import { getReferralCommissionSettingsAction } from "@/lib/actions/settings-acti
 import { sendReferralRewardNotificationEmail } from "@/lib/actions/referral-actions";
 import { notifyAdminGroupPaymentPaid } from "@/lib/notifications/whatsapp-admin";
 import { getMembershipGroupInvite } from "./membership-whatsapp";
+import { triggerMembershipOnboarding } from "./membership-onboarding";
 import { calculateReferralCommission } from "./referral-commission";
 
 export type SettlementSource = "webhook" | "poll" | "admin_check";
@@ -65,6 +66,7 @@ export async function settleTransaction({
         full_name,
         stage_name,
         email,
+        whatsapp_number,
         username,
         temporary_password,
         referred_by,
@@ -91,6 +93,7 @@ export async function settleTransaction({
     full_name?: string | null;
     stage_name?: string | null;
     email?: string | null;
+    whatsapp_number?: string | null;
     username?: string | null;
     temporary_password?: string | null;
     referred_by?: string | null;
@@ -177,6 +180,23 @@ export async function settleTransaction({
 
   if (notificationError) {
     console.error("[settleTransaction] Gagal mencatat notifikasi WhatsApp:", notificationError.message);
+  }
+
+  // WA-01 & WA-02: Kirim undangan WA member & email internal admin sekali per aktivasi (idempoten, gagal tidak membatalkan hak member)
+  if (payingMember?.id) {
+    await triggerMembershipOnboarding({
+      activationKey: `tx:${txId}`,
+      sourceType: "membership_checkout",
+      sourceReference: existingTx.order_id,
+      memberId: payingMember.id,
+      memberName,
+      whatsappNumber: payingMember.whatsapp_number,
+      amount: Number(existingTx.final_amount) || 0,
+      waOptIn: true,
+      supabaseAdmin,
+    }).catch((err) => {
+      console.warn("[settleTransaction] Onboarding WA/email warning:", err);
+    });
   }
 
   // Calculate referral reward from pure product subtotal (excluding QRIS payment fee)

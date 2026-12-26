@@ -182,7 +182,7 @@ Aturan bahasa: Bahasa Indonesia, sapaan "kamu", kalimat pendek, tanpa jargon. La
 | O-2 | Private mentoring | Sub-paket Akademi atau produk sendiri? | F-19, F-25 |
 | O-3 | WA group | Undangan grup manual atau otomatis setelah daftar? | — |
 | O-4 | Analytics tool | Cukup Supabase atau tambah PostHog/Mixpanel? | F-29 |
-| O-5 | Mayar | Keputusan Q-1 – Q-6 & D-1 – D-7 di [plan Fase 6 §8](../plan/2026-12-10-fase-6-mayar-native-checkout.md#8-keputusan--pertanyaan-terbuka) | F-20 |
+| O-5 | Mayar | Keputusan Q-1 – Q-6 & D-1 – D-7 di [plan Fase 6 §8](../plan/2026-12-10/fase-6-mayar-native-checkout.md#8-keputusan--pertanyaan-terbuka) | F-20 |
 | O-6 | Register mandiri | Aktifkan `/register` atau tetap lewat form pendataan? | F-04 |
 
 ---

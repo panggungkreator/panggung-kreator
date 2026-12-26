@@ -160,7 +160,7 @@ Semua tabel di schema `public`, RLS aktif. Kolom `id uuid` dan `created_at` tida
 | `gallery`, `partners`, `venues`, `resources` | Aset admin | Admin |
 | `payout-proofs` | Bukti transfer payout | Admin |
 
-Semua bucket di atas public-read. Gambar dikompresi di browser sebelum upload (`lib/file-compress.ts`); file lama dihapus lewat `lib/supabase/storage-cleanup.ts`. Detail: [plan/2026-09-10-image-compression-pipeline.md](../plan/2026-09-10-image-compression-pipeline.md).
+Semua bucket di atas public-read. Gambar dikompresi di browser sebelum upload (`lib/file-compress.ts`); file lama dihapus lewat `lib/supabase/storage-cleanup.ts`. Detail: [plan/2026-09-10/image-compression-pipeline.md](../plan/2026-09-10/image-compression-pipeline.md).
 
 ---
 
@@ -254,7 +254,7 @@ Action registrasi form (`auth-actions.ts`) dan onboarding (`onboarding-actions.t
 
 ### 5.6 Sinkronisasi dev ↔ prod
 
-Mutasi data master dari admin memakai `syncDualOperation` (`lib/supabase/dual-sync.ts`) untuk menulis ke dev dan prod. Migrasi skema dijalankan di kedua project. Detail: [plan/2026-07-24-dev-prod-sync.md](../plan/2026-07-24-dev-prod-sync.md).
+Mutasi data master dari admin memakai `syncDualOperation` (`lib/supabase/dual-sync.ts`) untuk menulis ke dev dan prod. Migrasi skema dijalankan di kedua project. Detail: [plan/2026-07-24/dev-prod-sync.md](../plan/2026-07-24/dev-prod-sync.md).
 
 ---
 

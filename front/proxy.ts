@@ -64,7 +64,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Fast-path: skip Supabase Auth round-trip on public marketing routes when no auth cookie is present.
-  const PUBLIC_ROOT_PREFIXES = ["/tentang", "/galeri", "/kolaborasi", "/media-kit", "/privacy", "/terms"];
+  const PUBLIC_ROOT_PREFIXES = ["/tentang", "/acara", "/galeri", "/kolaborasi", "/media-kit", "/privacy", "/terms"];
   const isPublicRootRoute =
     isRootDomain &&
     (pathname === "/" ||

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workflow workshop dan kelas online · Panggung Kreator</title>
+<style>
+body{margin:0;color:var(--foreground,#24251f);font:14px/1.5 var(--font-sans,system-ui)}
+*{box-sizing:border-box}
+main{max-width:850px;margin:auto}
+header,footer{padding:12px 0;color:var(--muted-foreground,#68675f);font-size:12px}
+h2{font-size:16px;line-height:1.35;margin:0 0 5px}
+p{margin:4px 0 8px}
+section{display:grid;grid-template-columns:32px 1fr;gap:10px;position:relative;padding-bottom:18px}
+section:not(:last-of-type):before{content:"";width:1px;position:absolute;top:33px;bottom:3px;left:15px;background:var(--border,#d2d2cc)}
+section>span{border:1px solid var(--border,#d2d2cc);border-radius:50%;height:31px;text-align:center;line-height:29px;font-weight:650;color:var(--chart-2,#08755c)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select,button{font:inherit;color:inherit;border:1px solid var(--border,#c7c7c1);border-radius:7px;background:var(--card,#fafafa);padding:7px 9px}
+select{width:100%;min-width:0;display:block;margin:3px 0}
+label{display:block;min-width:0;font-size:13px;font-weight:550}
+input{accent-color:var(--chart-2,#08755c);width:17px;height:17px;margin:0}
+.check{display:flex;gap:9px;align-items:center;padding:8px 0}
+input{flex-shrink:0}
+aside{background:var(--card,#f5f5f2);border:1px solid var(--border,#ddd);padding:16px;border-radius:var(--radius,10px)}
+aside b{font-size:15px}
+footer{border-top:1px solid var(--border,#ddd)}
+button{cursor:pointer;margin-right:7px}
+small{color:var(--muted-foreground,#65655d);font-size:12px}
+@media(max-width:510px){.grid{grid-template-columns:1fr}section{gap:7px}h2{font-size:15px}}
+</style>
+<main>
+<header>SIMULASI INTERAKTIF · 1 KELAS / 1 PESERTA · TANPA TRANSAKSI NYATA</header>
+<section><span>1</span><div>
+<h2>Admin · Komunitas → Event → Buat Event</h2>
+<p>Aktifkan pendaftaran kelas. Isi poster, pembicara, deskripsi, jadwal WIB, kuota dan syarat.</p>
+<div class="grid">
+<label>Moda<select id="mode"><option value="onsite">Workshop offline</option><option value="online">Kelas online</option></select></label>
+<label>Harga tiket contoh<select id="price"><option value="75000">Rp75.000</option><option value="0">Gratis</option><option value="150000">Rp150.000</option></select></label>
+</div>
+<label class="check"><input type="checkbox" id="bundle">Otomatis aktifkan membership untuk nonmember</label>
+<small id="setup"></small>
+</div></section>
+<section><span>2</span><div>
+<h2>Peserta · Acara → Detail → Pilih tiket</h2>
+<div class="grid">
+<label>Daftar sebagai<select id="person"><option value="guest">Nonmember</option><option value="member">Member aktif</option></select></label>
+<label>Ketersediaan<select id="stock"><option value="open">Kursi tersedia</option><option value="full">Habis</option><option value="closed">Pendaftaran ditutup</option></select></label>
+</div>
+<p id="form"></p>
+</div></section>
+<section id="payStep"><span>3</span><div>
+<h2 id="payTitle"></h2>
+<label id="payLabel">Status dari server<select id="payment"><option value="paid">Lunas terverifikasi</option><option value="pending">Menunggu pembayaran</option><option value="expired">Kedaluwarsa</option><option value="late">Lunas setelah batas waktu</option></select></label>
+<p id="payInfo"></p>
+</div></section>
+<section><span id="last">4</span><div aria-live="polite">
+<h2>Hasil untuk peserta dan admin</h2>
+<aside>
+<b id="outcome"></b>
+<p id="access"></p>
+<p id="account"></p>
+<small id="ops"></small>
+</aside>
+</div></section>
+<footer><button id="reset">Ulangi</button> Contoh untuk satu tiket Umum. Kategori tambahan opsional. Pengaturan membership hanya diubah admin.</footer>
+</main>
+<script>
+const field = id => document.getElementById(id)
+function simulate({online,price,member,bundle,stock,payment}){
+  const enroll = bundle && !member
+  const setup = (online ? "Nama platform publik, tautan rapat privat." : "Isi venue dan alamat.") + " Satu tiket Umum → pratinjau → terbit."
+  const form = stock !== "open" ? "Tombol daftar dinonaktifkan." : member ? "Login → cek data profil otomatis → jawab pertanyaan kelas." : enroll ? "Isi form membership lengkap sesuai aturan yang berlaku → setujui syarat akun → jawab pertanyaan kelas." : "Isi nama, WhatsApp, email dan pertanyaan kelas. Tidak perlu akun."
+  const payTitle = price ? "Sistem · Tahan satu kursi → QRIS Mayar" : "Sistem · Konfirmasi gratis"
+  const payInfo = price ? "Total Rp" + price.toLocaleString("id-ID") + ". Verifikasi referensi, status dan nominal. Tidak ada biaya membership tambahan." : "Periksa dan konfirmasi kursi dalam satu transaksi. Tanpa invoice Mayar."
+  const state = stock !== "open" ? stock : price ? payment : "free"
+  const failures = {
+    full:["Kuota habis","Jika daftar tunggu aktif, peserta bisa ikut antrean.","Tidak ada kursi baru yang dipesan."],
+    closed:["Pendaftaran ditutup","Peserta hanya dapat membaca detail.","Admin memeriksa jadwal dan status acara."],
+    pending:["Menunggu pembayaran","Buka kembali pesanan untuk melanjutkan QRIS. Akses belum diberikan.","Satu kursi tertahan sampai batas bayar."],
+    expired:["Pesanan kedaluwarsa","Cek ketersediaan lagi sebelum mencoba kembali.","Lepaskan reservasi satu kali."],
+    late:["Pembayaran perlu diperiksa","Jangan bayar ulang. Tunggu tindak lanjut admin.","Rekonsiliasi invoice dan stok. Jangan otomatis menerbitkan tiket."]
+  }
+  const stop = failures[state]
+  const outcome = stop ? stop[0] : "1 tiket terkonfirmasi · " + (price ? "Lunas" : "Gratis")
+  const access = stop ? stop[1] : online ? "Kirim konfirmasi dan akses kelas lewat halaman terlindungi. URL rapat tidak tampil di katalog." : "Kirim tiket dan alamat. Petugas memeriksa tiket saat kedatangan, manual atau QR jika aktif."
+  const account = stop ? "Tidak ada aktivasi membership baru." : member ? "Akun aktif tetap sama. Tidak ada akun atau biaya membership kedua." : enroll ? "Aktifkan membership satu kali. Jika gagal, tiket tetap sah dan admin dapat mengulang aktivasi." : "Tiket saja. Tidak dibuatkan akun atau undangan grup member."
+  const ops = stop ? stop[2] : "Admin → Event → Peserta: cek status tiket, kirim ulang bila perlu, verifikasi kehadiran dan cocokkan laporan."
+  return {setup,form,payTitle,payInfo,outcome,access,account,ops}
+}
+function draw(){
+  const price = Number(field("price").value)
+  const stock = field("stock").value
+  const result = simulate({online:field("mode").value==="online",price,member:field("person").value==="member",bundle:field("bundle").checked,stock,payment:field("payment").value})
+  for(const [id,value] of Object.entries(result))field(id).textContent=value
+  field("payStep").style.display=stock==="open"?"grid":"none"
+  field("payLabel").hidden=!price
+  field("payLabel").style.display=price?"block":"none"
+  field("last").textContent=stock==="open"?"4":"3"
+}
+document.querySelectorAll("select,input").forEach(control=>control.onchange=draw)
+field("reset").onclick=()=>{
+  document.querySelectorAll("select").forEach(control=>control.selectedIndex=0)
+  field("bundle").checked=false
+  draw()
+}
+draw()
+</script>
+</html>

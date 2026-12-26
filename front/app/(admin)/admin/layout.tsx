@@ -79,28 +79,29 @@ export const getIconComponent = (name: string, size = 14) => {
     case "key": return <Key size={size} />;
     case "clipboard-list": return <ClipboardList size={size} />;
     case "message-square": return <MessageSquare size={size} />;
+    case "ticket": return <Tag size={size} />;
+    case "settings": return <Settings size={size} />;
+    case "panel-left": return <PanelLeft size={size} />;
     default: return <FileText size={size} />;
   }
 };
 
 const staticNavGroups: NavGroup[] = [
   {
-    title: "DATA CENTER",
+    title: "MEMBERSHIP & KEUANGAN",
     items: [
-      { label: "Membership", href: "/admin/members", icon: getIconComponent("users"), module: "members" },
-      { label: "Payment", href: "/admin/payment", icon: getIconComponent("credit-card"), module: "confirmation" },
+      { label: "Member", href: "/admin/members", icon: getIconComponent("users"), module: "members" },
+      { label: "Pembayaran", href: "/admin/payment", icon: getIconComponent("credit-card"), module: "confirmation" },
+      { label: "Paket Membership", href: "/admin/packages", icon: getIconComponent("package"), module: "packages" },
+      { label: "Voucher", href: "/admin/voucher", icon: getIconComponent("tag"), module: "voucher" },
+      { label: "Kode Referral", href: "/admin/referral", icon: getIconComponent("gift"), module: "referral" },
       { label: "Affiliate Payout", href: "/admin/affiliate-payout", icon: getIconComponent("dollar-sign"), module: "affiliate_payout" },
-      { label: "Transactions", href: "/admin/transactions", icon: getIconComponent("credit-card"), module: "transactions" },
-      { label: "Attendance", href: "/admin/attendance", icon: getIconComponent("check-square"), module: "attendance" },
     ]
   },
   {
-    title: "AKADEMI",
+    title: "AKADEMI & KELAS",
     items: [
-      { label: "Packages", href: "/admin/packages", icon: getIconComponent("package"), module: "packages" },
-      { label: "Voucher", href: "/admin/voucher", icon: getIconComponent("tag"), module: "voucher" },
-      { label: "Referral Code", href: "/admin/referral", icon: getIconComponent("gift"), module: "referral" },
-      { label: "Payment", href: "/admin/payment", icon: getIconComponent("dollar-sign"), module: "payment" },
+      { label: "Workshop & Kelas", href: "/admin/workshop", icon: getIconComponent("ticket"), module: "acara" },
       { label: "Mentoring", href: "/admin/mentoring", icon: getIconComponent("calendar"), module: "mentoring" },
       { label: "Resources", href: "/admin/resources", icon: getIconComponent("file-text"), module: "resources" },
     ]
@@ -108,27 +109,25 @@ const staticNavGroups: NavGroup[] = [
   {
     title: "KOMUNITAS",
     items: [
-      { label: "Acara & Event", href: "/admin/acara", icon: getIconComponent("calendar"), module: "acara" },
+      { label: "Kegiatan Mingguan", href: "/admin/acara", icon: getIconComponent("calendar"), module: "acara" },
       { label: "Venue", href: "/admin/venue", icon: getIconComponent("map-pin"), module: "venue" },
       { label: "Partner", href: "/admin/partner", icon: getIconComponent("briefcase"), module: "partner" },
       { label: "Feedback", href: "/admin/feedback", icon: getIconComponent("message-square"), module: "feedback" },
     ]
   },
   {
-    title: "CMS",
+    title: "KONTEN (CMS)",
     items: [
+      { label: "Kelola Galeri", href: "/admin/galeri", icon: getIconComponent("image"), module: "cms_galeri" },
       { label: "Landing Komunitas", href: "/admin/cms-komunitas", icon: getIconComponent("file-text"), module: "cms_komunitas" },
       { label: "Landing Akademi", href: "/admin/cms-akademi", icon: getIconComponent("file-text"), module: "cms_akademi" },
-      { label: "Kelola Galeri", href: "/admin/galeri", icon: getIconComponent("image"), module: "cms_galeri" },
       { label: "Media Library", href: "/admin/media", icon: getIconComponent("folder-open"), module: "media_library" },
     ]
   },
   {
     title: "ANALYTICS",
     items: [
-      { label: "Funnel", href: "/admin/funnel", icon: getIconComponent("trending-up"), module: "analytics" },
       { label: "Revenue", href: "/admin/revenue", icon: getIconComponent("dollar-sign"), module: "analytics" },
-      { label: "Aktivitas", href: "/admin/aktivitas", icon: getIconComponent("activity"), module: "analytics" },
     ]
   },
   {
@@ -137,6 +136,8 @@ const staticNavGroups: NavGroup[] = [
       { label: "Admin Users", href: "/admin/admins", icon: getIconComponent("shield-alert"), module: "system" },
       { label: "Roles & Permissions", href: "/admin/roles", icon: getIconComponent("key"), module: "system" },
       { label: "Activity Logs", href: "/admin/logs", icon: getIconComponent("clipboard-list"), module: "system" },
+      { label: "Settings", href: "/admin/settings", icon: getIconComponent("settings"), module: "system" },
+      { label: "Atur Sidebar", href: "/admin/sidebar-layout", icon: getIconComponent("panel-left"), module: "system" },
     ]
   }
 ];
@@ -152,6 +153,7 @@ export default function AdminLayout({
   const [pendingCount, setPendingCount] = useState(0);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -211,6 +213,27 @@ export default function AdminLayout({
             };
           });
 
+          // Fallback aman jika database belum memuat item /admin/workshop
+          const hasWorkshopItem = groups.some((g) =>
+            g.items.some((it) => it.href === "/admin/workshop")
+          );
+          if (!hasWorkshopItem) {
+            const akademiGroup =
+              groups.find((g) => g.title.toUpperCase().includes("AKADEMI")) ||
+              groups.find((g) => g.title.toUpperCase() === "KOMUNITAS");
+            if (akademiGroup) {
+              akademiGroup.items = [
+                {
+                  label: "Workshop & Kelas",
+                  href: "/admin/workshop",
+                  icon: getIconComponent("ticket"),
+                  module: "acara",
+                },
+                ...akademiGroup.items,
+              ];
+            }
+          }
+
           setNavGroups(groups);
         }
       } catch (err) {
@@ -228,6 +251,10 @@ export default function AdminLayout({
 
   useEffect(() => {
     setMounted(true);
+    const savedCollapsed = localStorage.getItem("admin_sidebar_collapsed");
+    if (savedCollapsed === "1") {
+      setIsSidebarCollapsed(true);
+    }
     const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
     if (savedTheme) {
       setTheme(savedTheme);
@@ -516,13 +543,29 @@ export default function AdminLayout({
         <div className="flex items-center gap-6">
           {/* Hamburger Menu Button (Mobile only, hidden if page doesn't have sidebar) */}
           {!isNoSidebarPage && (
-            <button
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="lg:hidden p-1.5 rounded-md hover:bg-bg-well border border-border-default text-text-primary cursor-pointer shrink-0"
-              aria-label="Toggle Navigation"
-            >
-              {isSidebarOpen ? <X size={16} /> : <Menu size={16} />}
-            </button>
+            <>
+              <button
+                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                className="lg:hidden p-1.5 rounded-md hover:bg-bg-well border border-border-default text-text-primary cursor-pointer shrink-0"
+                aria-label="Toggle Navigation"
+              >
+                {isSidebarOpen ? <X size={16} /> : <Menu size={16} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !isSidebarCollapsed;
+                  setIsSidebarCollapsed(next);
+                  localStorage.setItem("admin_sidebar_collapsed", next ? "1" : "0");
+                }}
+                className="hidden lg:inline-flex p-1.5 rounded-md hover:bg-bg-well border border-border-default text-text-secondary hover:text-text-primary cursor-pointer shrink-0 transition-colors"
+                aria-label={isSidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+                aria-expanded={!isSidebarCollapsed}
+                title={isSidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
+              >
+                <PanelLeft size={16} />
+              </button>
+            </>
           )}
 
           <Link href={getCleanHref("/admin")} className="flex items-center gap-2 font-black text-sm tracking-widest text-text-primary hover:opacity-85 transition-opacity shrink-0">
@@ -664,11 +707,11 @@ export default function AdminLayout({
           />
         )}
 
-        {/* Sidebar Navigation - Starts below header, w-56, scrollable */}
+        {/* Sidebar Navigation - Collapsible on Desktop (w-56 <-> w-16) */}
         {!isNoSidebarPage && (
           <aside
             data-lenis-prevent
-            className={`w-56 flex-shrink-0 flex flex-col bg-bg-sidebar border-r border-border-default overflow-y-auto no-scrollbar transition-all duration-300 z-[45] lg:z-auto
+            className={`${isSidebarCollapsed ? "lg:w-16" : "lg:w-56"} w-56 flex-shrink-0 flex flex-col bg-bg-sidebar border-r border-border-default overflow-y-auto no-scrollbar transition-all duration-300 z-[45] lg:z-auto
               ${isSidebarOpen
                 ? "translate-x-0 fixed left-0 top-18 bottom-0 bg-bg-sidebar shadow-2xl"
                 : "-translate-x-full fixed left-0 top-18 bottom-0 lg:translate-x-0 lg:static lg:h-full"
@@ -715,13 +758,14 @@ export default function AdminLayout({
                 <div className="px-2">
                   <Link
                     href={getCleanHref("/admin")}
-                    className={`flex items-center gap-3 rounded-md px-2 py-2 text-xs font-semibold tracking-wider transition-all duration-150 ${pathname === getCleanHref("/admin") || pathname === getCleanHref("/admin/")
+                    title="Dashboard"
+                    className={`flex items-center ${isSidebarCollapsed ? "lg:justify-center lg:px-0" : "gap-3 px-2"} rounded-md py-2 text-xs font-semibold tracking-wider transition-all duration-150 ${pathname === getCleanHref("/admin") || pathname === getCleanHref("/admin/")
                       ? "text-text-primary border-l-[3px] border-text-primary pl-[13px] rounded-l-none font-bold"
                       : "text-text-secondary hover:text-text-primary hover:bg-bg-page"
                       }`}
                   >
-                    <LayoutDashboard size={14} />
-                    <span className={pathname === getCleanHref("/admin") || pathname === getCleanHref("/admin/") ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}>
+                    <LayoutDashboard size={15} className="shrink-0" />
+                    <span className={`${isSidebarCollapsed ? "lg:hidden" : ""} ${pathname === getCleanHref("/admin") || pathname === getCleanHref("/admin/") ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}`}>
                       Dashboard
                     </span>
                   </Link>
@@ -734,9 +778,12 @@ export default function AdminLayout({
 
                   return (
                     <div key={group.title} className="space-y-1">
-                      <div className="px-4 text-[9px] uppercase tracking-[0.2em] font-bold text-text-muted">
+                      <div className={`px-4 text-[9px] uppercase tracking-[0.2em] font-bold text-text-muted ${isSidebarCollapsed ? "lg:hidden" : ""}`}>
                         {group.title}
                       </div>
+                      {isSidebarCollapsed && (
+                        <div className="hidden lg:block mx-3 border-t border-border-default/60 my-2" />
+                      )}
                       <div className="space-y-0.5">
                         {visibleItems.map((item) => {
                           const cleanHref = getCleanHref(item.href);
@@ -747,13 +794,14 @@ export default function AdminLayout({
                             <Link
                               key={item.href}
                               href={cleanHref}
-                              className={`flex items-center gap-2.5 px-4 py-3 text-xs font-semibold tracking-wider transition-all duration-150 ${isActive
+                              title={item.label}
+                              className={`flex items-center ${isSidebarCollapsed ? "lg:justify-center lg:px-0" : "gap-2.5 px-4"} py-3 text-xs font-semibold tracking-wider transition-all duration-150 ${isActive
                                 ? "text-text-primary border-l-[3px] border-text-primary pl-[13px] rounded-l-none font-bold"
                                 : "text-text-secondary hover:text-text-primary hover:bg-bg-page"
                                 }`}
                             >
-                              {item.icon}
-                              <span className={`truncate ${isActive ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}`}>
+                              <span className="shrink-0">{item.icon}</span>
+                              <span className={`truncate ${isSidebarCollapsed ? "lg:hidden" : ""} ${isActive ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}`}>
                                 {item.label}
                               </span>
                             </Link>

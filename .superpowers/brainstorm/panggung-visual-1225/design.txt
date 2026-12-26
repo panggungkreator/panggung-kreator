@@ -1,0 +1,128 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Panggung Kreator • Dua arah beranda</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#ebeae7;font:14px Arial,sans-serif;color:#171717}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;padding:0}
+.controls{display:flex;gap:16px;background:#191919;color:white;padding:12px 2vw;align-items:center;justify-content:space-between}
+.controls strong{letter-spacing:-.03em;font-size:16px}.controls button{padding:11px 15px;font-weight:600;font-size:13px}
+.controls [aria-pressed=true]{background:#e3be32;color:#121212}
+main{display:flex;height:calc(100dvh - 62px);gap:16px;padding:0 16px 16px}
+article{flex:1;min-width:0;display:flex;flex-direction:column}
+article>button{display:flex;justify-content:space-between;font-weight:bold;padding:15px 0;text-align:left}
+article small{font-weight:400;font-size:13px;color:#494949}
+iframe{width:100%;flex:1;border:0;background:white}
+body:not([data-mode=both]) main{padding:0}
+body[data-mode=a] #b,body[data-mode=b] #a,body:not([data-mode=both]) article>button{display:none}
+@media(max-width:850px){.controls strong{display:none}.controls{gap:2px}.controls button{padding:10px 7px;font-size:12px}main{height:calc(100dvh - 58px);gap:7px;padding:0 6px 6px}article small{display:none}article>button{font-size:11px}}
+</style>
+<body data-mode="both">
+<div class="controls"><strong>Beranda Panggung Kreator</strong><div><button data-mode="both">Bandingkan</button><button data-mode="a">A · Editorial</button><button data-mode="b">B · Sinematik</button></div><button id="restart">↻ Ulangi animasi</button></div>
+<main><article id="a"><button data-mode="a">A &nbsp; Editorial dinamis <small>Layar penuh ↗</small></button><iframe title="Editorial dinamis"></iframe></article>
+<article id="b"><button data-mode="b">B &nbsp; Sinematik <small>Layar penuh ↗</small></button><iframe title="Sinematik"></iframe></article></main>
+<template id="scene">
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scrollbar-width:thin;--gold:#e1ba28;--pad:5.4vw}body{margin:0;color:#141414;font:16px Arial,sans-serif}button,a{color:inherit;font:inherit;cursor:pointer;text-decoration:none}button{background:none;border:0}
+header,nav,.actions,.arrows,.strip{display:flex;align-items:center}header{height:82px;padding:0 var(--pad);justify-content:space-between;border-bottom:1px solid #9995}header img{width:145px;margin-left:-20px}nav{gap:3vw;font-size:15px;font-weight:bold}nav a:hover{text-decoration:underline;text-underline-offset:6px}
+nav a:last-child{border:1px solid;padding:13px 21px}
+.hero{position:relative;display:grid;grid-template-columns:49% 51%;align-items:center;padding:3vw var(--pad) 4vw;min-height:48vw}
+.intro{position:relative;z-index:2;animation:show .55s both}
+.label{font:600 12px monospace;letter-spacing:.13em;text-transform:uppercase;display:flex;align-items:center;gap:11px}
+.label:before{content:'';background:var(--gold);width:26px;height:3px}
+h1,h2,p{margin:0}h1{font-size:7vw;letter-spacing:-.078em;line-height:.94;margin:2vw 0 2.5vw}
+em{font-family:Georgia,serif;font-weight:400;position:relative;letter-spacing:-.07em}
+em:after{content:'';position:absolute;height:.085em;background:var(--gold);bottom:.04em;left:0;right:-.05em;z-index:-1;transform-origin:left;animation:draw .55s .35s both}
+p{font-size:clamp(17px,1.53vw,26px);line-height:1.46;letter-spacing:-.02em;max-width:35vw}
+.actions{margin-top:2.5vw;gap:2vw;font-size:clamp(15px,1.2vw,22px);font-weight:bold}
+.primary{background:var(--gold);color:#111;padding:1.2em 1.5em;display:inline-flex;gap:1.5em;justify-content:space-between;align-items:center;font-weight:bold}.primary:hover{background:#f2d564}.second{border-bottom:1px solid;padding:6px 0}
+.visual{position:relative;height:40vw}.picture,.extra,.backdrop,.journey img{object-fit:cover;width:100%;height:100%}
+.picture{position:absolute;right:0;top:2%;width:88%;height:85%;object-position:50% 32%;animation:show .65s both}
+.extra{position:absolute;bottom:4%;width:36%;height:35%;border:7px solid white;transform:rotate(-5deg);animation:slide .65s both}
+.arrows{position:absolute;bottom:0;right:0;gap:12px;font:14px monospace}
+.arrows button{font:26px Arial;width:44px;height:44px;border:1px solid #aaa}.arrows button:hover{background:var(--gold);color:#111}
+.strip{margin:0 var(--pad);padding:2vw 0;border-top:1px solid #bbb;justify-content:space-between;font-weight:bold;font-size:1.6vw;letter-spacing:-.03em}.strip i{font:italic 1.5vw Georgia;color:#777}
+.b .hero{display:flex;align-items:end;min-height:50vw;background:#111;color:white;padding-bottom:5vw}
+.b header{background:#141414;color:white;border-color:#444}
+.backdrop{position:absolute;inset:0;object-position:50% 32%;animation:pan 5s ease-out both}
+.b .hero:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#000d, #0008 37%,transparent 77%),linear-gradient(0deg,#0006,transparent 45%)}
+.b .visual{position:static;height:0}.b .extra,.a .backdrop,.b .picture{display:none}
+.b .arrows{z-index:3;bottom:5vw;right:5vw}.b .arrows button{background:#1119;border-color:white}.b .arrows button:hover{background:white}
+.b em:after{height:.045em;bottom:-.01em}.b .intro{max-width:50vw}
+.journey{display:grid;grid-template-columns:1fr 1fr;position:relative;background:#f6f5f1;padding:0 var(--pad);gap:6vw}
+.still{position:sticky;top:10vh;height:80vh;align-self:start;padding:4vh 0}
+.journey img{object-position:center;animation:show .55s}
+.step{min-height:90vh;display:flex;flex-direction:column;justify-content:center;position:relative}
+h2{font-size:5vw;line-height:1.01;letter-spacing:-.065em;margin:1.6vw 0 2vw;text-wrap:balance}
+.b .journey{display:block;background:#141414;color:white;padding:0}
+.b .still{height:100vh;top:0;padding:0;margin-bottom:-100vh}
+.b .still:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#000e,transparent 90%)}
+.b .step{min-height:100vh;padding:0 var(--pad);max-width:57vw}
+.b .journey img{animation:pan 3s both}
+footer{padding:8vw var(--pad);background:#171717;color:white}footer h2{max-width:13em}footer .primary{margin-top:2em}
+@keyframes draw{from{scale:0 1}}@keyframes show{from{opacity:.25;translate:0 22px}}@keyframes slide{from{opacity:0;translate:24px 0}}@keyframes pan{from{scale:1.055;opacity:.6}}
+.b .hero,.still{overflow:hidden}
+@media(max-width:740px){
+header{height:64px}header img{width:110px;margin-left:-14px}nav a:not(:last-child){display:none}nav a:last-child{padding:10px;font-size:13px}
+.hero{display:block;padding:9vw var(--pad) 5vw}h1{font-size:13.4vw;margin:5vw 0 7vw}p{max-width:100%;font-size:16px}.label{font-size:10px}.actions{gap:16px;font-size:13px;margin-top:6vw}.primary{padding:15px 13px;gap:10px}
+.visual{height:88vw;margin-top:5vw}.arrows{font-size:11px;gap:6px}.arrows button{width:38px;height:38px;font-size:21px}.extra{border-width:4px}.strip{font-size:3vw;padding:6vw 0}.strip i{display:none}
+.b .hero{min-height:83svh;padding:42vw var(--pad) 23vw}.b .intro,.b .step{max-width:none}.b .hero:after,.b .still:after{background:linear-gradient(0deg,#000e 8%,#0007 65%,transparent)}.backdrop{object-position:57% top}
+.journey{display:block}.a .still{top:0;height:45svh;padding:5vw 0;background:#f6f5f1;z-index:1}.step{min-height:55svh}h2{font-size:10vw;margin:4vw 0}.b .step{justify-content:end;padding-bottom:14vh}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+<header><img alt="Panggung Kreator" class="brand"><nav><a href="#cerita">Komunitas</a><a href="#gabung">Membership</a><a href="http://localhost:3000/acara" target="_blank">Acara ↗</a><a href="#gabung">Gabung ↗</a></nav></header>
+<section class="hero"><img class="backdrop" alt="">
+<div class="intro"><div class="label">Panggung Kreator Bandung</div><h1>Pertama kali<br>pegang <em>mic?</em></h1><p>Boleh kok, duduk dulu dan dengarkan. Di sini kita bergantian jadi pembicara dan pendengar.</p>
+<div class="actions"><a class="primary" href="#cerita">Ikuti ceritanya <span>↓</span></a><a href="http://localhost:3000/acara" target="_blank" class="second">Lihat jadwal ↗</a></div></div>
+<div class="visual"><img class="picture" alt=""><img class="extra" alt=""><div class="arrows"><span aria-live="polite">01 / 03</span><button aria-label="Foto sebelumnya">←</button><button aria-label="Foto berikutnya">→</button></div></div></section>
+<div class="strip"><i>Latihan bersama</i>Open Mic <i>✳</i> Public Speaking <i>✳</i> MC <i>✳</i> Content Creation</div>
+<section class="journey" id="cerita"><div class="still"><img alt="Kegiatan komunitas"></div><div class="steps"></div></section>
+<footer id="gabung"><div class="label">Membership</div><h2>Minggu depan, giliran kamu?</h2><p>Gabung ke grup member, pilih jadwal latihan, lalu bawa satu cerita yang ingin kamu bagikan.</p><a href="http://localhost:3000/registration" target="_blank" class="primary">Jadi member ↗</a></footer>
+</template><script>
+const assets=__IMAGES__;
+const chapters=[
+["Datang","Mulai dari kursi penonton.","Kamu masuk, cari tempat duduk, lalu berkenalan dengan orang di sebelahmu. Ternyata dia juga baru pertama kali datang."],
+["Mendengarkan","Kok, aku ikut deg-degan?","Di depan, seseorang mulai bercerita. Ia sempat lupa kalimat berikutnya. Teman-teman menunggu. Kamu ikut lega waktu ia lanjut lagi."],
+["Berani tampil","Sekarang giliranmu.","Kamu maju dengan satu kalimat pembuka di kepala. Baru setengah jalan cerita tentang angkot tadi pagi, sudah ada yang tertawa."],
+["Bertumbuh","Cerita itu bisa ke mana lagi?","Seusai tampil, tanya bagian mana yang paling mereka ingat. Coba mulai dari situ saat merekam video pertamamu."]];
+const panels=[...document.querySelectorAll('article')];
+function fit(){
+for(const panel of panels){
+const f=panel.querySelector('iframe');
+if(!panel.clientWidth)continue;
+const z=document.body.dataset.mode==='both'?Math.min(1,panel.clientWidth/(innerWidth<850?390:1120)):1;
+f.style.zoom=z;f.style.width='100%';
+}}
+function render(panel){
+const f=panel.querySelector('iframe'),v=panel.id;
+f.onload=()=>{
+const doc=f.contentDocument,win=f.contentWindow,q=s=>doc.querySelector(s);
+q('.brand').src=assets[v==='a'?0:1];
+let now=0;
+function swap(i){
+now=(i+3)%3;
+const photo=q(v==='a'?'.picture':'.backdrop');
+photo.src=assets[2+now];q('.extra').src=assets[2+(now+1)%3];
+q('.arrows span').textContent='0'+(now+1)+' / 03';
+photo.getAnimations().forEach(a=>{a.cancel();a.play()});
+}
+swap(0);q('.arrows button').onclick=()=>swap(now-1);q('.arrows button:last-child').onclick=()=>swap(now+1);
+q('.steps').innerHTML=chapters.map(([label,h,p],i)=>'<div class="step"><div class="label">0'+(i+1)+' / '+label+'</div><h2>'+h+'</h2><p>'+p+'</p></div>').join('');
+const steps=[...doc.querySelectorAll('.step')];let last=-1;
+function sync(){
+const aim=win.innerHeight*(v==='a'&&win.innerWidth<741?.72:.52);
+let idx=0;steps.forEach((s,i)=>{if(s.getBoundingClientRect().top<aim)idx=i});
+if(idx===last)return;last=idx;const img=q('.still img');img.src=assets[5+idx];img.alt=chapters[idx][0];img.getAnimations().forEach(a=>{a.cancel();a.play()});
+}
+win.addEventListener('scroll',sync,{passive:true});win.addEventListener('resize',sync);sync();
+doc.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();q(a.getAttribute('href')).scrollIntoView()});
+};
+f.srcdoc='<!doctype html><html lang="id"><body class="'+v+'">'+document.getElementById('scene').innerHTML+'</bo'+'dy></html>';
+}
+function mode(m){
+document.body.dataset.mode=m;
+document.querySelectorAll('.controls [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+fit();panels.filter(p=>p.clientWidth).forEach(render);
+}
+document.querySelectorAll('button[data-mode]').forEach(b=>b.onclick=()=>mode(b.dataset.mode));
+document.getElementById('restart').onclick=()=>mode(document.body.dataset.mode);
+window.addEventListener('resize',fit);mode(innerWidth<700?'a':'both');
+</script></body></html>
