@@ -7,16 +7,41 @@ import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 
-const NAV_LINKS = [
-  { label: "Komunitas", href: "/tentang" },
-  { label: "Acara", href: "/acara" },
-  { label: "Performer", href: "/talent" },
-  { label: "Kerja Sama", href: "/kolaborasi" },
-] as const;
+type NavVisibilityKey =
+  | "page_tentang_enabled"
+  | "page_acara_enabled"
+  | "page_talent_enabled"
+  | "page_kolaborasi_enabled";
 
-export default function Header() {
+export interface HeaderPageVisibility {
+  page_tentang_enabled: boolean;
+  page_acara_enabled: boolean;
+  page_talent_enabled: boolean;
+  page_kolaborasi_enabled: boolean;
+}
+
+const NAV_LINKS: ReadonlyArray<{
+  label: string;
+  href: string;
+  visibilityKey: NavVisibilityKey;
+}> = [
+  { label: "Komunitas", href: "/tentang", visibilityKey: "page_tentang_enabled" },
+  { label: "Acara", href: "/acara", visibilityKey: "page_acara_enabled" },
+  { label: "Performer", href: "/talent", visibilityKey: "page_talent_enabled" },
+  { label: "Kerja Sama", href: "/kolaborasi", visibilityKey: "page_kolaborasi_enabled" },
+];
+
+interface HeaderProps {
+  pageVisibility?: HeaderPageVisibility;
+}
+
+export default function Header({ pageVisibility }: HeaderProps = {}) {
   const pathname = usePathname();
   const isHome = pathname === "/";
+
+  const visibleNavLinks = NAV_LINKS.filter((link) =>
+    pageVisibility ? pageVisibility[link.visibilityKey] !== false : true
+  );
 
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [isVisible, setIsVisible] = useState(!isHome);
@@ -149,7 +174,7 @@ export default function Header() {
             : "-translate-y-full opacity-0 pointer-events-none"
         }`}
       >
-        <div className="max-w-[var(--pk-max-width)] mx-auto px-[var(--pk-gutter)] h-16 grid grid-cols-[auto_1fr] min-[1025px]:grid-cols-[auto_1fr_auto] items-center gap-5">
+        <div className="max-w-[var(--pk-max-width)] mx-auto px-[var(--pk-gutter)] h-[72px] grid grid-cols-[auto_1fr] min-[1025px]:grid-cols-[auto_1fr_auto] items-center gap-5">
           {/* Logo kiri */}
           <Link
             href="/"
@@ -160,17 +185,17 @@ export default function Header() {
               unoptimized
               src="/assets/panggung-kreator-logo-dark.webp"
               alt="Panggung Kreator"
-              width={132}
-              height={56}
-              className="hidden dark:block h-[46px] sm:h-[48px] w-auto scale-[1.34] sm:scale-[1.32] origin-left object-contain"
+              width={180}
+              height={72}
+              className="hidden dark:block h-[54px] sm:h-[60px] w-auto scale-[1.55] sm:scale-[1.6] origin-left object-contain"
             />
             <Image
               unoptimized
               src="/assets/panggung-kreator-logo-light.webp"
               alt="Panggung Kreator"
-              width={132}
-              height={56}
-              className="block dark:hidden h-[46px] sm:h-[48px] w-auto scale-[1.34] sm:scale-[1.32] origin-left object-contain"
+              width={180}
+              height={72}
+              className="block dark:hidden h-[54px] sm:h-[60px] w-auto scale-[1.55] sm:scale-[1.6] origin-left object-contain"
             />
           </Link>
 
@@ -179,7 +204,7 @@ export default function Header() {
             aria-label="Navigasi utama"
             className="hidden min-[1025px]:flex items-center justify-self-center gap-1"
           >
-            {NAV_LINKS.map((link) => {
+            {visibleNavLinks.map((link) => {
               const isActive =
                 pathname === link.href || pathname.startsWith(`${link.href}/`);
               return (
@@ -276,7 +301,7 @@ export default function Header() {
           aria-label="Navigasi seluler"
           className="flex flex-col border-t border-[var(--pk-border)]"
         >
-          {NAV_LINKS.map((link, idx) => {
+          {visibleNavLinks.map((link, idx) => {
             const isActive =
               pathname === link.href || pathname.startsWith(`${link.href}/`);
             return (

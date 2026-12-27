@@ -9,7 +9,11 @@ import ValuesSection from "@/components/community/ValuesSection";
 import TentangTimelineSection from "@/components/tentang/TentangTimelineSection";
 import TentangTeamSection from "@/components/tentang/TentangTeamSection";
 import TentangCTASection from "@/components/tentang/TentangCTASection";
+import { PageUnavailableNotice } from "@/components/community/PageUnavailableNotice";
+import { getPublicPagesVisibilitySettingsAction } from "@/lib/actions/settings-actions";
 import { publicPageMetadata } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = publicPageMetadata(
   "/tentang",
@@ -17,7 +21,17 @@ export const metadata = publicPageMetadata(
   "Kenali cerita, visi, dan tim Panggung Kreator, komunitas pengembangan diri berbasis praktik di Bandung.",
 );
 
-export default function Page() {
+export default async function Page() {
+  const pageSettings = await getPublicPagesVisibilitySettingsAction();
+  if (!pageSettings.page_tentang_enabled) {
+    return (
+      <PageUnavailableNotice
+        pageTitle="Komunitas"
+        message={pageSettings.unavailable_message}
+      />
+    );
+  }
+
   return (
     <div className={`${home.homeRoot} ${styles.page}`}>
       <TentangHeroSection />

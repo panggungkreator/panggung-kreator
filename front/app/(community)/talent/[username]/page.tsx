@@ -7,6 +7,8 @@ import { publicPageMetadata } from "@/lib/seo";
 import { getPerformer } from "@/lib/performers/queries";
 import { normalizeUsername } from "@/lib/performers/public-profile";
 import { buildDirectoryHref, readDirectoryQuery } from "@/lib/performers/filter";
+import { getPublicPagesVisibilitySettingsAction } from "@/lib/actions/settings-actions";
+import { PageUnavailableNotice } from "@/components/community/PageUnavailableNotice";
 import { ProfileHeader } from "./ProfileHeader";
 import { ExperienceList } from "./ExperienceList";
 import { PortfolioClient } from "./PortfolioClient";
@@ -80,6 +82,16 @@ export default async function TalentDetailPage({
   params,
   searchParams,
 }: TalentDetailPageProps) {
+  const pageSettings = await getPublicPagesVisibilitySettingsAction();
+  if (!pageSettings.page_talent_enabled) {
+    return (
+      <PageUnavailableNotice
+        pageTitle="Performer"
+        message={pageSettings.unavailable_message}
+      />
+    );
+  }
+
   const [{ username: rawUsername }, resolvedSearchParams] = await Promise.all([
     params,
     searchParams ? searchParams : Promise.resolve(undefined),

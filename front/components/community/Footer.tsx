@@ -3,16 +3,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUp, Mail, MessageCircle } from "lucide-react";
 import { FooterCopyEmail } from "./FooterCopyEmail";
+import type { HeaderPageVisibility } from "./Header";
 
-const PAGE_LINKS = [
+const PAGE_LINKS: ReadonlyArray<{
+  label: string;
+  href: string;
+  visibilityKey?: keyof HeaderPageVisibility;
+}> = [
   { label: "Beranda", href: "/" },
-  { label: "Tentang", href: "/tentang" },
-  { label: "Acara", href: "/acara" },
+  { label: "Tentang", href: "/tentang", visibilityKey: "page_tentang_enabled" },
+  { label: "Acara", href: "/acara", visibilityKey: "page_acara_enabled" },
   { label: "Galeri", href: "/galeri" },
-  { label: "Kolaborasi", href: "/kolaborasi" },
-  { label: "Performer", href: "/talent" },
+  { label: "Kolaborasi", href: "/kolaborasi", visibilityKey: "page_kolaborasi_enabled" },
+  { label: "Performer", href: "/talent", visibilityKey: "page_talent_enabled" },
   { label: "Registrasi", href: "/registration" },
-] as const;
+];
 
 const ECOSYSTEM_LINKS = [
   { label: "Media Kit", href: "/media-kit", external: false },
@@ -44,7 +49,17 @@ function InstagramIcon() {
   );
 }
 
-export default function Footer() {
+export default function Footer({
+  pageVisibility,
+}: {
+  pageVisibility?: HeaderPageVisibility;
+} = {}) {
+  const visiblePageLinks = PAGE_LINKS.filter((link) =>
+    link.visibilityKey && pageVisibility
+      ? pageVisibility[link.visibilityKey] !== false
+      : true
+  );
+
   return (
     <footer className="bg-[#0B0B0C] text-[#F4F4F5] border-t border-white/12 min-h-[100svh] flex flex-col justify-between overflow-hidden">
       <div className="max-w-[var(--pk-max-width)] w-full mx-auto px-[var(--pk-gutter)] pt-12 sm:pt-16 pb-8 flex-1 flex flex-col justify-between gap-8">
@@ -102,7 +117,7 @@ export default function Footer() {
                 Navigasi
               </h3>
               <ul className="grid grid-cols-2 gap-x-6 gap-y-3 list-none p-0 m-0 text-[12.5px] font-semibold uppercase tracking-[0.08em]">
-                {PAGE_LINKS.map((link) => (
+                {visiblePageLinks.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}

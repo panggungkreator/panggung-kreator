@@ -2,6 +2,8 @@ import React from "react";
 import { publicPageMetadata } from "@/lib/seo";
 import { listPerformers } from "@/lib/performers/queries";
 import { readDirectoryQuery } from "@/lib/performers/filter";
+import { getPublicPagesVisibilitySettingsAction } from "@/lib/actions/settings-actions";
+import { PageUnavailableNotice } from "@/components/community/PageUnavailableNotice";
 import { DirectoryClient } from "./DirectoryClient";
 import styles from "./performer.module.css";
 
@@ -20,6 +22,16 @@ interface TalentDirectoryPageProps {
 export default async function TalentDirectoryPage({
   searchParams,
 }: TalentDirectoryPageProps) {
+  const pageSettings = await getPublicPagesVisibilitySettingsAction();
+  if (!pageSettings.page_talent_enabled) {
+    return (
+      <PageUnavailableNotice
+        pageTitle="Performer"
+        message={pageSettings.unavailable_message}
+      />
+    );
+  }
+
   const [resolvedParams, result] = await Promise.all([
     searchParams ? searchParams : Promise.resolve(undefined),
     listPerformers(),

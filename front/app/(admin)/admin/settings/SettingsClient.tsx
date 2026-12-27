@@ -24,8 +24,11 @@ import {
   savePaymentFeeSettingsAction,
   getWhatsAppGroupSettingsAction,
   saveWhatsAppGroupSettingsAction,
+  getPublicPagesVisibilitySettingsAction,
+  savePublicPagesVisibilitySettingsAction,
   ReferralCommissionSettings,
   TabVisibilitySettings,
+  PublicPagesVisibilitySettings,
 } from "@/lib/actions/settings-actions";
 import {
   DEFAULT_PAYMENT_FEE_SETTINGS,
@@ -38,6 +41,7 @@ import {
 import SettingsSidebar, { TabId } from "./SettingsSidebar";
 import UnsavedChangesBar from "./UnsavedChangesBar";
 import GeneralPanel from "./panels/GeneralPanel";
+import PublicPagesPanel from "./panels/PublicPagesPanel";
 import PaymentFeePanel from "./panels/PaymentFeePanel";
 import WhatsAppGroupPanel from "./panels/WhatsAppGroupPanel";
 import AbsensiPanel from "./panels/AbsensiPanel";
@@ -58,6 +62,14 @@ export default function SettingsClient() {
   const [savedPaymentFee, setSavedPaymentFee] = useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
   const [savedWaInviteUrl, setSavedWaInviteUrl] = useState("");
   const [waEnvFallbackUrl, setWaEnvFallbackUrl] = useState<string | null>(null);
+  const [savedPublicPages, setSavedPublicPages] = useState<PublicPagesVisibilitySettings>({
+    page_tentang_enabled: true,
+    page_acara_enabled: true,
+    page_talent_enabled: true,
+    page_kolaborasi_enabled: true,
+    unavailable_message:
+      "Mohon maaf, halaman ini sedang dalam tahap pembaruan atau sementara tidak tersedia. Silakan kembali lagi nanti.",
+  });
   const [savedAttendanceEmail, setSavedAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [savedReferral, setSavedReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
@@ -75,6 +87,14 @@ export default function SettingsClient() {
   const [currentCheckoutEnabled, setCurrentCheckoutEnabled] = useState(true);
   const [currentPaymentFee, setCurrentPaymentFee] = useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
   const [currentWaInviteUrl, setCurrentWaInviteUrl] = useState("");
+  const [currentPublicPages, setCurrentPublicPages] = useState<PublicPagesVisibilitySettings>({
+    page_tentang_enabled: true,
+    page_acara_enabled: true,
+    page_talent_enabled: true,
+    page_kolaborasi_enabled: true,
+    unavailable_message:
+      "Mohon maaf, halaman ini sedang dalam tahap pembaruan atau sementara tidak tersedia. Silakan kembali lagi nanti.",
+  });
   const [currentAttendanceEmail, setCurrentAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [currentReferral, setCurrentReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
@@ -92,7 +112,7 @@ export default function SettingsClient() {
     async function loadAllSettings() {
       setIsLoading(true);
       try {
-        const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal, paymentFeeVal, waGroupVal] = await Promise.all([
+        const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal, paymentFeeVal, waGroupVal, publicPagesVal] = await Promise.all([
           getPaginationLimitSettingAction(),
           getAttendanceEmailSettingsAction(),
           getReferralCommissionSettingsAction(),
@@ -100,6 +120,7 @@ export default function SettingsClient() {
           getCheckoutEnabledSettingAction(),
           getPaymentFeeSettingsAction(),
           getWhatsAppGroupSettingsAction(),
+          getPublicPagesVisibilitySettingsAction(),
         ]);
 
         setSavedPaginationLimit(paginationVal);
@@ -114,6 +135,9 @@ export default function SettingsClient() {
         setSavedWaInviteUrl(waGroupVal.inviteUrl);
         setCurrentWaInviteUrl(waGroupVal.inviteUrl);
         setWaEnvFallbackUrl(waGroupVal.envFallbackUrl);
+
+        setSavedPublicPages(publicPagesVal);
+        setCurrentPublicPages(publicPagesVal);
 
         setSavedAttendanceEmail(emailVal);
         setCurrentAttendanceEmail(emailVal);
@@ -144,6 +168,12 @@ export default function SettingsClient() {
       currentPaymentFee.percentage !== savedPaymentFee.percentage;
     const isWhatsAppGroupUnsaved =
       currentWaInviteUrl.trim() !== savedWaInviteUrl.trim();
+    const isPublicPagesUnsaved =
+      currentPublicPages.page_tentang_enabled !== savedPublicPages.page_tentang_enabled ||
+      currentPublicPages.page_acara_enabled !== savedPublicPages.page_acara_enabled ||
+      currentPublicPages.page_talent_enabled !== savedPublicPages.page_talent_enabled ||
+      currentPublicPages.page_kolaborasi_enabled !== savedPublicPages.page_kolaborasi_enabled ||
+      currentPublicPages.unavailable_message.trim() !== savedPublicPages.unavailable_message.trim();
     const isAbsensiUnsaved =
       currentAttendanceEmail.enabled !== savedAttendanceEmail.enabled ||
       currentAttendanceEmail.copy.subject !== savedAttendanceEmail.copy.subject ||
@@ -159,6 +189,7 @@ export default function SettingsClient() {
 
     return {
       general: isGeneralUnsaved,
+      public_pages: isPublicPagesUnsaved,
       payment_fee: isPaymentFeeUnsaved,
       whatsapp_group: isWhatsAppGroupUnsaved,
       absensi: isAbsensiUnsaved,
@@ -174,6 +205,8 @@ export default function SettingsClient() {
     savedPaymentFee,
     currentWaInviteUrl,
     savedWaInviteUrl,
+    currentPublicPages,
+    savedPublicPages,
     currentAttendanceEmail,
     savedAttendanceEmail,
     currentReferral,
@@ -201,6 +234,8 @@ export default function SettingsClient() {
     if (activeTab === "general") {
       setCurrentPaginationLimit(savedPaginationLimit);
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
+    } else if (activeTab === "public_pages") {
+      setCurrentPublicPages(savedPublicPages);
     } else if (activeTab === "payment_fee") {
       setCurrentPaymentFee(savedPaymentFee);
     } else if (activeTab === "whatsapp_group") {
@@ -225,6 +260,9 @@ export default function SettingsClient() {
       setCurrentPaginationLimit(savedPaginationLimit);
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
       toast.info("Perubahan pengaturan umum dibuang.");
+    } else if (activeTab === "public_pages") {
+      setCurrentPublicPages(savedPublicPages);
+      toast.info("Perubahan pengaturan halaman publik dibuang.");
     } else if (activeTab === "payment_fee") {
       setCurrentPaymentFee(savedPaymentFee);
       toast.info("Perubahan pengaturan biaya admin dibuang.");
@@ -258,6 +296,15 @@ export default function SettingsClient() {
           toast.success("Pengaturan umum berhasil disimpan!");
         } else {
           toast.error(pagRes.error || checkRes.error || "Gagal menyimpan pengaturan umum.");
+        }
+      } else if (activeTab === "public_pages") {
+        const res = await savePublicPagesVisibilitySettingsAction(currentPublicPages);
+        if (res.success && res.settings) {
+          setSavedPublicPages(res.settings);
+          setCurrentPublicPages(res.settings);
+          toast.success("Pengaturan visibilitas halaman publik berhasil disimpan!");
+        } else {
+          toast.error(res.error || "Gagal menyimpan pengaturan halaman publik.");
         }
       } else if (activeTab === "payment_fee") {
         const res = await savePaymentFeeSettingsAction(currentPaymentFee);
@@ -381,6 +428,13 @@ export default function SettingsClient() {
                 onChangePaginationLimit={setCurrentPaginationLimit}
                 checkoutEnabled={currentCheckoutEnabled}
                 onChangeCheckoutEnabled={setCurrentCheckoutEnabled}
+              />
+            )}
+
+            {activeTab === "public_pages" && (
+              <PublicPagesPanel
+                value={currentPublicPages}
+                onChange={setCurrentPublicPages}
               />
             )}
 

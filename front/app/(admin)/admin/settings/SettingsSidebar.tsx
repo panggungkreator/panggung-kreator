@@ -8,11 +8,13 @@ import {
   LayoutDashboard,
   Receipt,
   MessageCircle,
+  Globe,
   LucideIcon,
 } from "lucide-react";
 
 export type TabId =
   | "general"
+  | "public_pages"
   | "myprofile"
   | "payment_fee"
   | "referral"
@@ -40,6 +42,12 @@ export const SETTINGS_TAB_GROUPS: TabGroup[] = [
         label: "General Settings",
         description: "Pagination, checkout & info sistem",
         icon: Settings2,
+      },
+      {
+        id: "public_pages",
+        label: "Halaman Publik",
+        description: "Toggle aktif/nonaktif page website",
+        icon: Globe,
       },
       {
         id: "myprofile",

@@ -5,6 +5,8 @@ import KolaborasiPartnerTypeSection from "@/components/kolaborasi/KolaborasiPart
 import { KolaborasiPartners } from "@/components/kolaborasi/KolaborasiPartners";
 import styles from "@/components/kolaborasi/kolaborasi.module.css";
 import { listPublicPartners } from "@/lib/partners/public-partners";
+import { getPublicPagesVisibilitySettingsAction } from "@/lib/actions/settings-actions";
+import { PageUnavailableNotice } from "@/components/community/PageUnavailableNotice";
 import { publicPageMetadata } from "@/lib/seo";
 
 export const metadata = publicPageMetadata(
@@ -16,6 +18,16 @@ export const metadata = publicPageMetadata(
 export const dynamic = "force-dynamic";
 
 export default async function KolaborasiPage() {
+  const pageSettings = await getPublicPagesVisibilitySettingsAction();
+  if (!pageSettings.page_kolaborasi_enabled) {
+    return (
+      <PageUnavailableNotice
+        pageTitle="Kerja Sama"
+        message={pageSettings.unavailable_message}
+      />
+    );
+  }
+
   const partnersResult = await listPublicPartners();
 
   return (

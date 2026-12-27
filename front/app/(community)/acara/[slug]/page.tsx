@@ -21,6 +21,8 @@ import {
   resolvePublicRegistrationState,
 } from "@/lib/events/public-catalog";
 import { createClient } from "@/lib/supabase/server";
+import { getPublicPagesVisibilitySettingsAction } from "@/lib/actions/settings-actions";
+import { PageUnavailableNotice } from "@/components/community/PageUnavailableNotice";
 import { RegistrationForm } from "./RegistrationForm";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +61,16 @@ export default async function AcaraDetailPublicPage({
   params: Promise<{ slug: string }> | { slug: string };
   searchParams?: Promise<{ ticket?: string }> | { ticket?: string };
 }) {
+  const pageSettings = await getPublicPagesVisibilitySettingsAction();
+  if (!pageSettings.page_acara_enabled) {
+    return (
+      <PageUnavailableNotice
+        pageTitle="Acara"
+        message={pageSettings.unavailable_message}
+      />
+    );
+  }
+
   const { slug } = await params;
   const sp = searchParams ? await searchParams : {};
   const initialSelectedTicketId = typeof sp?.ticket === "string" ? sp.ticket : undefined;

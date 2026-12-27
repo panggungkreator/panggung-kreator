@@ -608,4 +608,141 @@ export async function saveWhatsAppGroupSettingsAction(rawInviteUrl: string) {
   }
 }
 
+// ═══ PUBLIC PAGES VISIBILITY SETTINGS ═══
+
+export interface PublicPagesVisibilitySettings {
+  page_tentang_enabled: boolean;
+  page_acara_enabled: boolean;
+  page_talent_enabled: boolean;
+  page_kolaborasi_enabled: boolean;
+  unavailable_message: string;
+}
+
+const DEFAULT_PAGE_UNAVAILABLE_MESSAGE =
+  "Mohon maaf, halaman ini sedang dalam tahap pembaruan atau sementara tidak tersedia. Silakan kembali lagi nanti.";
+
+export async function getPublicPagesVisibilitySettingsAction(): Promise<PublicPagesVisibilitySettings> {
+  const defaults: PublicPagesVisibilitySettings = {
+    page_tentang_enabled: true,
+    page_acara_enabled: true,
+    page_talent_enabled: true,
+    page_kolaborasi_enabled: true,
+    unavailable_message: DEFAULT_PAGE_UNAVAILABLE_MESSAGE,
+  };
+
+  try {
+    const supabase = createServiceRoleClient();
+    const { data, error } = await supabase
+      .from("system_settings")
+      .select("key, value")
+      .in("key", [
+        "page_tentang_enabled",
+        "page_acara_enabled",
+        "page_talent_enabled",
+        "page_kolaborasi_enabled",
+        "page_unavailable_message",
+      ]);
+
+    if (error) {
+      console.warn("getPublicPagesVisibilitySettingsAction query error:", error.message);
+    }
+
+    if (data && data.length > 0) {
+      const map = Object.fromEntries(data.map((item) => [item.key, item.value]));
+      const customMsg =
+        typeof map["page_unavailable_message"] === "string" &&
+        map["page_unavailable_message"].trim().length > 0
+          ? map["page_unavailable_message"].trim()
+          : DEFAULT_PAGE_UNAVAILABLE_MESSAGE;
+
+      return {
+        page_tentang_enabled: map["page_tentang_enabled"] !== "false",
+        page_acara_enabled: map["page_acara_enabled"] !== "false",
+        page_talent_enabled: map["page_talent_enabled"] !== "false",
+        page_kolaborasi_enabled: map["page_kolaborasi_enabled"] !== "false",
+        unavailable_message: customMsg,
+      };
+    }
+  } catch (err) {
+    console.warn("getPublicPagesVisibilitySettingsAction error, fallback to defaults:", err);
+  }
+
+  return defaults;
+}
+
+export async function savePublicPagesVisibilitySettingsAction(
+  settings: PublicPagesVisibilitySettings
+) {
+  try {
+    const client = await createClient();
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) return { success: false, error: "Silakan masuk sebagai admin." };
+
+    const { data: member } = await client
+      .from("members")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (member?.role !== "admin") {
+      return { success: false, error: "Pengaturan halaman publik hanya dapat diubah oleh admin." };
+    }
+
+    const cleanMessage =
+      (settings.unavailable_message || "").trim().slice(0, 400) ||
+      DEFAULT_PAGE_UNAVAILABLE_MESSAGE;
+
+    const normalized: PublicPagesVisibilitySettings = {
+      page_tentang_enabled: Boolean(settings.page_tentang_enabled),
+      page_acara_enabled: Boolean(settings.page_acara_enabled),
+      page_talent_enabled: Boolean(settings.page_talent_enabled),
+      page_kolaborasi_enabled: Boolean(settings.page_kolaborasi_enabled),
+      unavailable_message: cleanMessage,
+    };
+
+    const now = new Date().toISOString();
+    const rows = [
+      { key: "page_tentang_enabled", value: normalized.page_tentang_enabled ? "true" : "false", updated_at: now },
+      { key: "page_acara_enabled", value: normalized.page_acara_enabled ? "true" : "false", updated_at: now },
+      { key: "page_talent_enabled", value: normalized.page_talent_enabled ? "true" : "false", updated_at: now },
+      { key: "page_kolaborasi_enabled", value: normalized.page_kolaborasi_enabled ? "true" : "false", updated_at: now },
+      { key: "page_unavailable_message", value: normalized.unavailable_message, updated_at: now },
+    ];
+
+    await syncDualOperation(async (db) => {
+      const { error } = await db
+        .from("system_settings")
+        .upsert(rows, { onConflict: "key" });
+      if (error) throw error;
+      return true;
+    });
+
+    try {
+      const { logAdminActivity } = await import("@/lib/actions/log-actions");
+      await logAdminActivity({
+        adminId: user.id,
+        action: "UPDATE",
+        module: "Settings",
+        targetId: "public_pages_visibility",
+        description: `Mengubah visibilitas halaman publik: Tentang=${normalized.page_tentang_enabled}, Acara=${normalized.page_acara_enabled}, Performer=${normalized.page_talent_enabled}, Kolaborasi=${normalized.page_kolaborasi_enabled}`,
+        oldData: null,
+        newData: normalized,
+      });
+    } catch (logErr) {
+      console.warn("Notice: Gagal mencatat log setting public pages:", logErr);
+    }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/tentang");
+    revalidatePath("/acara");
+    revalidatePath("/talent");
+    revalidatePath("/kolaborasi");
+    revalidatePath("/admin/settings");
+
+    return { success: true, settings: normalized };
+  } catch (err: any) {
+    console.error("savePublicPagesVisibilitySettingsAction error:", err);
+    return { success: false, error: err.message || "Gagal menyimpan pengaturan halaman publik." };
+  }
+}
+
 
