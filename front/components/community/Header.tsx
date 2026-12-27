@@ -10,9 +10,8 @@ import { usePathname } from "next/navigation";
 const NAV_LINKS = [
   { label: "Komunitas", href: "/tentang" },
   { label: "Acara", href: "/acara" },
-  { label: "Talent", href: "/talent" },
+  { label: "Performer", href: "/talent" },
   { label: "Kerja Sama", href: "/kolaborasi" },
-  { label: "Membership", href: "/registration" },
 ] as const;
 
 export default function Header() {
@@ -98,11 +97,27 @@ export default function Header() {
   useEffect(() => {
     if (!isMobileMenuOpen) return;
 
-    const focusRaf = window.requestAnimationFrame(() => {
-      firstMenuLinkRef.current?.focus();
-    });
+    const desktop = window.matchMedia("(min-width: 1025px)");
+    const onResize = () => {
+      if (desktop.matches) closeMobileMenu(false);
+    };
+    desktop.addEventListener("change", onResize);
+    const focusTimer = window.setTimeout(() => {
+      firstMenuLinkRef.current?.focus({ preventScroll: true });
+    }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 80);
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        const links = document.querySelectorAll<HTMLAnchorElement>("#mobile-navigation-drawer a[href]");
+        const last = links.item(links.length - 1);
+        if (e.shiftKey && document.activeElement === menuButtonRef.current) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          menuButtonRef.current?.focus();
+        }
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         closeMobileMenu(true);
@@ -111,7 +126,8 @@ export default function Header() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.cancelAnimationFrame(focusRaf);
+      desktop.removeEventListener("change", onResize);
+      window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isMobileMenuOpen, closeMobileMenu]);
@@ -133,7 +149,7 @@ export default function Header() {
             : "-translate-y-full opacity-0 pointer-events-none"
         }`}
       >
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 h-16 grid grid-cols-[auto_1fr] lg:grid-cols-[auto_1fr_auto] items-center gap-5">
+        <div className="max-w-[var(--pk-max-width)] mx-auto px-[var(--pk-gutter)] h-16 grid grid-cols-[auto_1fr] min-[1025px]:grid-cols-[auto_1fr_auto] items-center gap-5">
           {/* Logo kiri */}
           <Link
             href="/"
@@ -161,7 +177,7 @@ export default function Header() {
           {/* Tautan utama tengah (Desktop) */}
           <nav
             aria-label="Navigasi utama"
-            className="hidden lg:flex items-center justify-self-center gap-1"
+            className="hidden min-[1025px]:flex items-center justify-self-center gap-1"
           >
             {NAV_LINKS.map((link) => {
               const isActive =
@@ -184,7 +200,7 @@ export default function Header() {
           </nav>
 
           {/* Akses akun kanan (Desktop) */}
-          <div className="hidden lg:flex items-center justify-self-end gap-2.5 shrink-0">
+          <div className="hidden min-[1025px]:flex items-center justify-self-end gap-2.5 shrink-0">
             {isSignedIn ? (
               <Link
                 href="/myprofile"
@@ -217,7 +233,7 @@ export default function Header() {
           </div>
 
           {/* Mobile: tombol Menu */}
-          <div className="flex items-center justify-self-end lg:hidden">
+          <div className="flex items-center justify-self-end min-[1025px]:hidden">
             <button
               ref={menuButtonRef}
               type="button"
@@ -225,7 +241,7 @@ export default function Header() {
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-navigation-drawer"
               onClick={toggleMobileMenu}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-full border border-[var(--pk-border-strong)] bg-[var(--pk-canvas)] text-[var(--pk-ink)] text-[13px] font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C025]"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-[var(--pk-border-strong)] bg-[var(--pk-canvas)] text-[var(--pk-ink)] text-[13px] font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C025]"
             >
               {isMobileMenuOpen ? (
                 <>
@@ -250,7 +266,7 @@ export default function Header() {
         aria-modal="true"
         aria-label="Menu navigasi"
         aria-hidden={!isMobileMenuOpen}
-        className={`fixed inset-0 z-40 bg-[var(--pk-canvas)] lg:hidden flex flex-col justify-between pt-24 pb-8 px-5 overflow-y-auto transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed inset-0 z-40 bg-[var(--pk-canvas)] min-[1025px]:hidden flex flex-col justify-between pt-24 pb-8 px-[var(--pk-gutter)] overflow-y-auto transition-[opacity,transform,visibility] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isMobileMenuOpen
             ? "opacity-100 translate-y-0 visible pointer-events-auto"
             : "opacity-0 -translate-y-4 invisible pointer-events-none"

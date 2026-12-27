@@ -1,59 +1,22 @@
-"use client";
-
-import React, { useEffect, useRef } from "react";
 import Link from "next/link";
-import { useScrollAnimations } from "../community/useScrollAnimations";
+import home from "../community/home/home.module.css";
+import s from "./tentang.module.css";
 
 export default function TentangCTASection() {
-  const { fadeUp } = useScrollAnimations();
-
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (containerRef.current) {
-      fadeUp(containerRef.current, 0.1, 40);
-    }
-  }, [fadeUp]);
-
   return (
-    <section id="gabung" className="relative bg-[#2c2c2c] text-white py-20 md:py-28 z-10">
-      <div className="max-w-7xl mx-auto px-6">
-        <div ref={containerRef} className="flex flex-col items-center text-center max-w-2xl mx-auto">
-          {/* Section Label */}
-          <span className="text-xs uppercase tracking-[0.3em] font-black text-white/50  mb-6 block">
-            [ BERGABUNG SEKARANG ]
-          </span>
-
-          {/* Headline */}
-          <h2 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none mb-6">
-            SIAP BERGABUNG?
-          </h2>
-
-          {/* Description */}
-          <p className="font-sans text-xs md:text-sm text-white/70 max-w-lg mb-10 leading-relaxed uppercase tracking-wider">
-            Bergabunglah bersama 300+ anggota yang sudah membuktikan bahwa bertumbuh lebih menyenangkan jika dilakukan bersama.
-          </p>
-
-          {/* Primary CTA */}
-          <a
-            href="https://wa.me/6287823239575"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-white text-[#2c2c2c] text-xs font-bold uppercase tracking-[0.25em] px-10 py-5 border border-white hover:bg-transparent hover:text-white transition-all duration-350 rounded-none inline-block mb-8"
-          >
-            DAFTAR GRATIS SEBAGAI MEMBER — MULAI GRATIS
+    <section id="gabung" className={home.partnerSec} aria-labelledby="gabung-heading">
+      <div className={`${home.wrap} ${s.split}`}>
+        <h2 id="gabung-heading" className={`${home.h2Ed} ${home.collabH2}`}>
+          Siap mencoba <span className={home.collabH2Muted}>panggung pertamamu?</span>
+        </h2>
+        <div>
+          <div className={s.actions}>
+            <Link className={`${home.btn} ${home.btnGold}`} href="/registration">Gabung Membership</Link>
+            <Link className={`${home.btn} ${home.btnGlass}`} href="/kolaborasi">Ajukan Kolaborasi</Link>
+          </div>
+          <a className={s.contact} href="https://wa.me/6287823239575" target="_blank" rel="noopener noreferrer">
+            Tanya tim lewat WhatsApp
           </a>
-
-          {/* Secondary CTA */}
-          <p className="text-[10px] text-white/50 uppercase tracking-widest">
-            Tertarik bermitra?{" "}
-            <Link
-              href="/kolaborasi"
-              className="underline hover:text-white transition-colors"
-            >
-              → /kolaborasi
-            </Link>
-          </p>
         </div>
       </div>
     </section>

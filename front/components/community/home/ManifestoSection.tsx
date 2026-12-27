@@ -74,7 +74,7 @@ export function ManifestoSection() {
             className={styles.inlinePill}
             style={{ "--rot": "-2.2deg" } as React.CSSProperties}
           >
-            Open Mic
+            Belajar Teori
           </span>
           ,
         </div>
@@ -121,7 +121,7 @@ export function ManifestoSection() {
           >
             9 format praktik
           </span>{" "}
-          yang aman bagi pemula hingga siap jadi talent.
+          yang aman bagi pemula hingga siap jadi performer.
         </div>
       </div>
     </section>

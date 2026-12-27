@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import type Lenis from "lenis";
 
-const HEADER_OFFSET = 84;
+const HEADER_OFFSET = 64;
 
 function isSimpleHashSelector(hash: string): boolean {
   return /^#[a-zA-Z][a-zA-Z0-9_-]*$/.test(hash);
@@ -15,19 +15,21 @@ function scrollToTarget(
   lenis: Lenis | null,
   prefersReduced: boolean
 ) {
-  if (lenis && !prefersReduced) {
-    if (typeof target === "number") {
-      lenis.scrollTo(target, { duration: 1.15 });
-    } else {
-      lenis.scrollTo(target, { offset: -HEADER_OFFSET, duration: 1.05 });
-    }
-    return;
-  }
-
+  const offset = typeof target === "number"
+    ? 0
+    : Number.parseFloat(getComputedStyle(target).getPropertyValue("--anchor-scroll-offset")) || HEADER_OFFSET;
   const top =
     typeof target === "number"
       ? target
-      : Math.max(0, target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET);
+      : Math.max(
+          0,
+          target.getBoundingClientRect().top + window.scrollY - offset
+        );
+
+  if (lenis && !prefersReduced) {
+    lenis.scrollTo(top, { duration: typeof target === "number" ? 1.15 : 1.05 });
+    return;
+  }
 
   window.scrollTo({
     top,
@@ -44,9 +46,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
   const pathname = usePathname();
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const isAdminRoute = pathname?.startsWith("/admin");
     const isFinePointer = window.matchMedia("(pointer: fine)").matches;
 
@@ -55,7 +55,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
     let active = true;
 
     async function initLenis() {
-      if (prefersReduced || isAdminRoute || !isFinePointer) return;
+      if (reduced.matches || isAdminRoute || !isFinePointer) return;
       try {
         const [{ default: LenisCtor }, gsapModule, scrollTriggerModule] =
           await Promise.all([
@@ -63,7 +63,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
             import("gsap"),
             import("gsap/ScrollTrigger"),
           ]);
-        if (!active) return;
+        if (!active || reduced.matches || lenisInstance) return;
 
         const gsap = gsapModule.default;
         const ScrollTrigger = scrollTriggerModule.ScrollTrigger;
@@ -95,7 +95,17 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
       }
     }
 
-    void initLenis();
+    function syncMotion() {
+      if (reduced.matches) {
+        destroyLenis?.();
+        destroyLenis = undefined;
+      } else {
+        void initLenis();
+      }
+    }
+    if (isAdminRoute) return;
+    syncMotion();
+    reduced.addEventListener("change", syncMotion);
 
     function handleAnchorClick(e: MouseEvent) {
       if (
@@ -119,7 +129,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
 
       if (hash === "#" || hash === "#top") {
         e.preventDefault();
-        scrollToTarget(0, lenisInstance, prefersReduced);
+        scrollToTarget(0, lenisInstance, reduced.matches);
         if (window.location.hash) {
           window.history.pushState(null, "", window.location.pathname + window.location.search);
         }
@@ -130,7 +140,7 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
         const el = document.querySelector<HTMLElement>(hash);
         if (el) {
           e.preventDefault();
-          scrollToTarget(el, lenisInstance, prefersReduced);
+          scrollToTarget(el, lenisInstance, reduced.matches);
           window.history.pushState(null, "", hash);
         }
       }
@@ -143,13 +153,14 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
       timer = setTimeout(() => {
         const el = document.querySelector<HTMLElement>(window.location.hash);
         if (el) {
-          scrollToTarget(el, lenisInstance, prefersReduced);
+          scrollToTarget(el, lenisInstance, reduced.matches);
         }
       }, 200);
     }
 
     return () => {
       active = false;
+      reduced.removeEventListener("change", syncMotion);
       destroyLenis?.();
       document.removeEventListener("click", handleAnchorClick);
       if (timer) clearTimeout(timer);

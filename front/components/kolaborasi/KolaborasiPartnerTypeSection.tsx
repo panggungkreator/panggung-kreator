@@ -1,143 +1,155 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { useScrollAnimations } from "../community/useScrollAnimations";
+import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { Check } from "lucide-react";
+import { KOLABORASI_ANCHORS, partnerPaths } from "./content";
+import styles from "./kolaborasi.module.css";
+
+function ChapterPhoto({ photo }: { photo: (typeof partnerPaths)[number]["photo"] }) {
+  return (
+    <Image
+      src={photo.src}
+      alt={photo.alt}
+      width={photo.width}
+      height={photo.height}
+      sizes="(max-width: 760px) calc(100vw - 44px), (max-width: 1280px) 49vw, 620px"
+      className={styles.chapterPhoto}
+    />
+  );
+}
 
 export default function KolaborasiPartnerTypeSection() {
-  const { fadeUp, parallax, staggerIn } = useScrollAnimations();
-
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const headlineRef = useRef<HTMLHeadingElement>(null);
-  const cardsRef = useRef<(HTMLDivElement | null)[]>([]);
-  const imgRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const chapterLinksRef = useRef<HTMLUListElement>(null);
+  const chaptersRef = useRef<HTMLDivElement>(null);
+  const [activeChapter, setActiveChapter] = useState<string>(partnerPaths[0].id);
 
   useEffect(() => {
-    if (labelRef.current) fadeUp(labelRef.current, 0.1, 20);
-    if (headlineRef.current) fadeUp(headlineRef.current, 0.2, 30);
+    const chapters = chaptersRef.current?.querySelectorAll("article");
+    if (!chapters?.length) return;
 
-    const validCards = cardsRef.current.filter((c) => c !== null) as HTMLElement[];
-    if (validCards.length > 0) {
-      staggerIn(validCards, 0.08, 40);
-    }
-  }, [fadeUp, staggerIn]);
+    let frame = 0;
+    const scheduleUpdate = () => {
+      if (frame) return;
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const readingLine = Math.max(100, window.innerHeight * 0.38);
+        let current = chapters[0];
+
+        for (const chapter of chapters) {
+          if (chapter.getBoundingClientRect().top > readingLine) break;
+          current = chapter;
+        }
+
+        setActiveChapter(current.id);
+      });
+    };
+
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, []);
+
+  const activeIndex = partnerPaths.findIndex(({ id }) => id === activeChapter);
 
   useEffect(() => {
-    imgRefs.current.forEach((img) => {
-      if (img) parallax(img, 0.08);
+    const rail = chapterLinksRef.current;
+    const link = rail?.querySelector('[aria-current="location"]');
+    if (!rail || !link || rail.scrollWidth <= rail.clientWidth) return;
+
+    const railBox = rail.getBoundingClientRect();
+    const linkBox = link.getBoundingClientRect();
+    if (linkBox.left >= railBox.left && linkBox.right <= railBox.right) return;
+
+    rail.scrollTo({
+      left: rail.scrollLeft + linkBox.left - railBox.left - (rail.clientWidth - linkBox.width) / 2,
     });
-  }, [parallax]);
-
-  const partners = [
-    {
-      no: "01",
-      title: "Kafe & Coffee Shop",
-      desc: "Menjadi venue tetap kegiatan mingguan — exposure langsung ke 300+ member aktif",
-      examples: ["Diskon member", "Branding di venue", "Co-host event mingguan"],
-      placeholder: "[ Foto suasana kegiatan Panggung Kreator di Kafe Bandung — interaksi akrab, kopi, panggung mini ]"
-    },
-    {
-      no: "02",
-      title: "Kampus & Institusi",
-      desc: "Kolaborasi program workshop, seminar, dan pelatihan di lingkungan kampus",
-      examples: ["Guest lecture", "Joint workshop", "Magang MC & Host acara"],
-      placeholder: "[ Foto seminar/workshop Panggung Kreator di aula kampus — audiens mahasiswa, pembicara berbagi ]"
-    },
-    {
-      no: "03",
-      title: "Brand & UMKM",
-      desc: "Sponsorship program atau endorsement melalui jaringan kreator komunitas",
-      examples: ["Product placement", "Content collaboration", "Brand ambassador program"],
-      placeholder: "[ Visual sponsorship Panggung Kreator — merchandise brand, banner penempatan logo produk ]"
-    },
-    {
-      no: "04",
-      title: "Media Partner & EO",
-      desc: "Kolaborasi liputan event, cross-promotion, dan co-organizing acara",
-      examples: ["Media coverage", "Cross-promotion sosmed", "Joint-event production"],
-      placeholder: "[ Visual publikasi & flyer acara kolaborasi — logo media partner, liputan dokumentasi ]"
-    }
-  ];
+  }, [activeChapter]);
 
   return (
-    <section className="relative bg-white dark:bg-[#2c2c2c] border-b border-[#2c2c2c] dark:border-white z-10">
-      {/* Section Header */}
-      <div className="p-8 md:p-16 lg:px-24">
-        <span
-          ref={labelRef}
-          className="text-xs uppercase tracking-[0.3em] font-black text-[#2c2c2c]/40 dark:text-white/40 mb-6 block"
-        >
-          [ BENTUK KOLABORASI ]
-        </span>
-        <h2
-          ref={headlineRef}
-          className="text-[clamp(2rem,4vw,3.5rem)] font-black uppercase tracking-tighter leading-[0.9] max-w-2xl text-[#2c2c2c] dark:text-white"
-        >
-          EMPAT JALUR{" "}
-          <span className="font-serif italic font-normal text-neutral-500 dark:text-neutral-400 lowercase">
-            kemitraan.
-          </span>
-        </h2>
-      </div>
-
-      {/* Grid 2x2 - Perfect 1px borders */}
-      <div className="grid grid-cols-1 md:grid-cols-2 bg-[#2c2c2c] dark:bg-white gap-[1px] border-t border-[#2c2c2c] dark:border-white">
-        {partners.map((item, idx) => (
-          <div
-            key={item.no}
-            ref={(el) => {
-              cardsRef.current[idx] = el;
-            }}
-            className="bg-white dark:bg-[#2c2c2c] p-8 flex flex-col justify-between group"
-          >
-            {/* Aspect 3/2 Image Placeholder with Parallax */}
-            {/* <div className="relative aspect-[3/2] overflow-hidden bg-neutral-100 dark:bg-neutral-900 border border-[#2c2c2c]/10 dark:border-white/10 mb-8 rounded-none">
-              <div
-                ref={(el) => {
-                  imgRefs.current[idx] = el;
-                }}
-                className="absolute inset-0 w-full h-[120%] -top-[10%] p-6 flex flex-col justify-center items-center text-center transition-transform duration-700 ease-out group-hover:scale-105 select-none"
-              >
-                <div className="absolute inset-0 opacity-[0.03] dark:opacity-[0.01] bg-[linear-gradient(to_right,#000_1px,transparent_1px),linear-gradient(to_bottom,#000_1px,transparent_1px)] bg-[size:20px_20px]"></div>
-
-                <span className="text-[10px] font-black tracking-[0.25em] text-[#2c2c2c]/30 dark:text-white/30 block mb-2">
-                  [ VISUAL KEMITRAAN ]
-                </span>
-                <p className="font-sans text-[10px] text-[#2c2c2c]/40 dark:text-white/30 uppercase tracking-wider leading-relaxed max-w-sm">
-                  {item.placeholder}
-                </p>
-              </div>
-
-              <div className="absolute top-4 left-4 text-5xl font-black text-[#2c2c2c]/10 dark:text-white/10 select-none">
-                {item.no}
-              </div>
-            </div> */}
-
-            {/* Content info */}
-            <div>
-              <h3 className="text-lg font-black uppercase tracking-wider mb-2 text-[#2c2c2c] dark:text-white">
-                {item.title}
-              </h3>
-              <p className="font-sans text-xs text-[#2c2c2c]/60 dark:text-white/65 leading-relaxed uppercase tracking-wider mb-6">
-                {item.desc}
-              </p>
-
-              {/* Examples checklist */}
-              <div className="border-t border-[#2c2c2c]/10 dark:border-white/10 pt-4">
-                <span className="text-[9px] font-black uppercase tracking-widest text-[#2c2c2c]/40 dark:text-white/40 block mb-2">
-                  CONTOH KOLABORASI:
-                </span>
-                <ul className="space-y-1.5">
-                  {item.examples.map((ex, i) => (
-                    <li key={i} className="flex items-center gap-2 text-[10px] font-bold text-[#2c2c2c]/70 dark:text-white/70 uppercase tracking-wider">
-                      <span className="w-1.5 h-1.5 bg-[#2c2c2c] dark:bg-white rounded-none" />
-                      <span>{ex}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+    <section
+      id={KOLABORASI_ANCHORS.partnerPaths}
+      aria-labelledby="kolaborasi-paths-heading"
+      className={styles.section}
+    >
+      <div className={`${styles.wrap} ${styles.pathsLayout}`}>
+        <div className={styles.chapterIndex}>
+          <h2 id="kolaborasi-paths-heading" className={styles.h2}>Empat jalur kemitraan</h2>
+          <div className={styles.stickyStage}>
+            {partnerPaths.map(({ id, photo }) => (
+              <figure key={id} data-active={id === activeChapter} aria-hidden={id !== activeChapter}>
+                <ChapterPhoto photo={photo} />
+                <figcaption>{photo.caption}</figcaption>
+              </figure>
+            ))}
           </div>
-        ))}
+          <nav className={styles.chapterNav} aria-label="Jalur kerja sama">
+            <ul ref={chapterLinksRef}>
+              {partnerPaths.map((path) => (
+                <li key={path.id}>
+                  <a
+                    href={`#${path.id}`}
+                    aria-current={activeChapter === path.id ? "location" : undefined}
+                    onClick={(event) => {
+                      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                      document.getElementById(path.id)?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <span>{path.title}</span>
+                    <Check size={16} strokeWidth={2.6} aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <div className={styles.chapterProgress} aria-hidden="true">
+              {partnerPaths.map(({ id }, index) => (
+                <span key={id} data-reached={index <= activeIndex} />
+              ))}
+            </div>
+          </nav>
+        </div>
+
+        <div ref={chaptersRef}>
+          {partnerPaths.map((path) => (
+            <article
+              key={path.id}
+              id={path.id}
+              tabIndex={-1}
+              className={styles.chapter}
+              aria-labelledby={`${path.id}-heading`}
+            >
+              <header>
+                <p className={styles.chapterType}>{path.title}</p>
+                <h3 id={`${path.id}-heading`} className={styles.h3}>{path.headline}</h3>
+                <p className={styles.chapterIntro}>{path.intro}</p>
+              </header>
+
+              <figure className={styles.chapterFigure}>
+                <div className={styles.chapterPhotoWrap}>
+                  <ChapterPhoto photo={path.photo} />
+                </div>
+                <figcaption>{path.photo.caption}</figcaption>
+              </figure>
+
+              <dl className={styles.chapterDetails}>
+                <div>
+                  <dt>Bentuk kolaborasi</dt>
+                  <dd>{path.format}</dd>
+                </div>
+                <div>
+                  <dt>Untuk memulai</dt>
+                  <dd>{path.brief}</dd>
+                </div>
+              </dl>
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -19,53 +19,50 @@ export interface HeroFeaturedEvent {
   scheduleLabel: string;
 }
 
+type PhotoTrio = readonly [HeroCardItem, HeroCardItem, HeroCardItem];
+
 interface HeroPhotoDeckProps {
-  featuredEvent: HeroFeaturedEvent | null;
+  featuredEvent?: HeroFeaturedEvent | null;
+  cards?: PhotoTrio;
 }
 
 interface HeroCardItem {
-  id: "content" | "networking" | "speaking";
-  desktopClass: string;
+  id: string;
   imageSrc: string;
   imageAlt: string;
-  sizes: string;
   title: string;
   subtitle: string;
   hasLiveDock?: boolean;
 }
 
-const HERO_CARDS: readonly HeroCardItem[] = [
+const positions = [styles.hcFigLeft, styles.hcFigMid, styles.hcFigRight];
+
+const HERO_CARDS: PhotoTrio = [
   {
     id: "content",
-    desktopClass: styles.hcFigLeft,
     imageSrc: "/assets/landing-page/content-creator.JPG",
     imageAlt: "Praktik berbicara di depan kamera ponsel untuk Content Creation",
-    sizes: "(max-width: 720px) 88vw, 28vw",
     title: "Content Creation",
     subtitle: "Kamera & narasi",
   },
   {
     id: "networking",
-    desktopClass: styles.hcFigMid,
     imageSrc: "/assets/landing-page/networking.jpg",
     imageAlt: "Pertemuan hangat anggota komunitas Panggung Kreator Bandung",
-    sizes: "(max-width: 720px) 88vw, 44vw",
     title: "Komunitas & Networking",
     subtitle: "Bandung, rutin mingguan",
     hasLiveDock: true,
   },
   {
     id: "speaking",
-    desktopClass: styles.hcFigRight,
     imageSrc: "/assets/landing-page/public-speaking.jpg",
     imageAlt: "Anggota melatih presentasi public speaking bersama rekan",
-    sizes: "(max-width: 720px) 88vw, 28vw",
     title: "Public Speaking",
     subtitle: "Presentasi & MC",
   },
 ];
 
-// Mobile stack order: Komunitas & Networking first, then Content Creation, then Public Speaking.
+// Lead with the central photograph on small screens.
 const MOBILE_STACK_ORDER = [1, 0, 2] as const;
 const CARD_COUNT = MOBILE_STACK_ORDER.length;
 const SWIPE_DISTANCE_PX = 52;
@@ -73,7 +70,7 @@ const SWIPE_VELOCITY_PX_MS = 0.35;
 const EXIT_DURATION_MS = 230;
 const AUTO_SLIDE_INTERVAL_MS = 3600;
 
-export function HeroPhotoDeck({ featuredEvent }: HeroPhotoDeckProps) {
+export function HeroPhotoDeck({ featuredEvent, cards = HERO_CARDS }: HeroPhotoDeckProps) {
   const [activeStep, setActiveStep] = useState(0);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -123,10 +120,10 @@ export function HeroPhotoDeck({ featuredEvent }: HeroPhotoDeckProps) {
   useEffect(() => {
     if (isDragging) return;
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const timer = window.setInterval(() => {
-      if (document.hidden || window.innerWidth > 720) return;
+      if (reduced.matches || document.hidden || window.innerWidth > 720) return;
       advanceDeck(1, "left");
     }, AUTO_SLIDE_INTERVAL_MS);
 
@@ -253,7 +250,7 @@ export function HeroPhotoDeck({ featuredEvent }: HeroPhotoDeckProps) {
           }
         }}
       >
-        {HERO_CARDS.map((card, cardIdx) => {
+        {cards.map((card, cardIdx) => {
           const stackIdx = MOBILE_STACK_ORDER.indexOf(
             cardIdx as (typeof MOBILE_STACK_ORDER)[number]
           );
@@ -263,7 +260,7 @@ export function HeroPhotoDeck({ featuredEvent }: HeroPhotoDeckProps) {
           return (
             <figure
               key={card.id}
-              className={`${styles.hcFig} ${card.desktopClass}`}
+              className={`${styles.hcFig} ${positions[cardIdx]}`}
               data-stack-pos={stackPos}
               data-exiting={isExiting ? exiting.dir : undefined}
               onClick={() => {
@@ -279,7 +276,7 @@ export function HeroPhotoDeck({ featuredEvent }: HeroPhotoDeckProps) {
                   fill
                   priority
                   draggable={false}
-                  sizes={card.sizes}
+                  sizes={cardIdx === 1 ? "(max-width: 720px) 88vw, 44vw" : "(max-width: 720px) 88vw, 28vw"}
                 />
 
                 {card.hasLiveDock && featuredEvent && (
@@ -317,16 +314,15 @@ export function HeroPhotoDeck({ featuredEvent }: HeroPhotoDeckProps) {
       </div>
 
       <div className={styles.hcDeckControls} aria-label="Navigasi kartu hero">
-        <div className={styles.hcDeckDots} role="tablist">
+        <div className={styles.hcDeckDots} role="group" aria-label="Pilih foto">
           {MOBILE_STACK_ORDER.map((cardIdx, stepIdx) => {
-            const card = HERO_CARDS[cardIdx];
+            const card = cards[cardIdx];
             const isActive = stepIdx === activeStep;
             return (
               <button
                 key={card.id}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-pressed={isActive}
                 aria-label={`Tampilkan kartu ${card.title}`}
                 className={`${styles.hcDeckDot} ${isActive ? styles.hcDeckDotActive : ""}`}
                 onClick={() => jumpToStep(stepIdx)}

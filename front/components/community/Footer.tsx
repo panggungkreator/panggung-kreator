@@ -10,7 +10,7 @@ const PAGE_LINKS = [
   { label: "Acara", href: "/acara" },
   { label: "Galeri", href: "/galeri" },
   { label: "Kolaborasi", href: "/kolaborasi" },
-  { label: "Talent", href: "/talent" },
+  { label: "Performer", href: "/talent" },
   { label: "Registrasi", href: "/registration" },
 ] as const;
 
@@ -47,7 +47,7 @@ function InstagramIcon() {
 export default function Footer() {
   return (
     <footer className="bg-[#0B0B0C] text-[#F4F4F5] border-t border-white/12 min-h-[100svh] flex flex-col justify-between overflow-hidden">
-      <div className="max-w-[1280px] w-full mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-8 flex-1 flex flex-col justify-between gap-8">
+      <div className="max-w-[var(--pk-max-width)] w-full mx-auto px-[var(--pk-gutter)] pt-12 sm:pt-16 pb-8 flex-1 flex flex-col justify-between gap-8">
         {/* Internal Divider Grid (no outer box, uniform background) */}
         <div>
           {/* Row 1: Brand + Primary CTA */}
@@ -78,14 +78,14 @@ export default function Footer() {
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   href="/kolaborasi"
-                  className="group inline-flex items-center gap-2"
+                  className="group inline-flex items-center gap-2 max-[720px]:w-full"
                 >
-                  <span className="inline-flex items-center justify-center min-h-[42px] px-6 rounded-full bg-[#E8C025] text-[#0E0E10] text-[13px] font-bold tracking-[0.02em] group-hover:bg-[#F2CE46] transition-colors">
+                  <span className="inline-flex items-center justify-center min-h-[46px] max-[720px]:flex-1 px-6 rounded-full bg-[#E8C025] text-[#0E0E10] text-[13px] font-bold tracking-[0.02em] group-hover:bg-[#F2CE46] transition-colors">
                     Hubungi kami
                   </span>
                   <span
                     aria-hidden="true"
-                    className="size-[42px] rounded-full bg-[#E8C025] text-[#0E0E10] inline-flex items-center justify-center group-hover:bg-[#F2CE46] transition-all duration-200 group-hover:translate-x-0.5"
+                    className="size-[46px] rounded-full bg-[#E8C025] text-[#0E0E10] inline-flex items-center justify-center group-hover:bg-[#F2CE46] transition-all duration-200 group-hover:translate-x-0.5"
                   >
                     <ArrowRight size={16} strokeWidth={2.3} />
                   </span>

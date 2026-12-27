@@ -15,9 +15,9 @@ const FAQ_ITEMS: FaqItem[] = [
       "Pilih topik yang paling dekat dengan kebutuhanmu, mulai dari webinar public speaking atau workshop praktik. Di sesi rutin komunitas, banyak anggota memulai dengan menyimak dulu di pertemuan pertama.",
   },
   {
-    question: "Apakah kegiatannya cuma Open Mic saja?",
+    question: "Apa saja format kegiatan rutin yang ada di sini?",
     answer:
-      "Tidak. Open Mic hanya salah satu format praktik. Kami juga menjalankan Public Speaking Practice, MC Practice, Content Creator Class, Personal Branding Class, Voice Over Challenge, News Presenter Challenge, Sharing Session, Networking, serta webinar dan workshop.",
+      "Ada sembilan format praktik rutin yang kami jalankan, mulai dari Public Speaking Practice, MC Practice, Content Creator Class, Personal Branding Class, Voice Over Challenge, News Presenter Challenge, Sharing Session, Networking, hingga Open Mic, ditambah webinar dan workshop.",
   },
   {
     question: "Di mana jadwal pertemuan mingguan diumumkan?",
@@ -27,7 +27,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Bagaimana kalau kampus, kafe, atau brand ingin berkolaborasi?",
     answer:
-      "Kami terbuka untuk aktivasi kafe, workshop kampus, media partner, hingga kebutuhan talent MC dan pembicara lewat halaman Kolaborasi atau kontak resmi di bagian bawah halaman.",
+      "Kami terbuka untuk aktivasi kafe, workshop kampus, media partner, hingga kebutuhan performer, MC, dan pembicara lewat halaman Kolaborasi atau kontak resmi di bagian bawah halaman.",
   },
 ];
 

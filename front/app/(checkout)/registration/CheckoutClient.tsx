@@ -1,108 +1,67 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock, ExternalLink, RefreshCw, AlertTriangle } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import {
-  registerMemberAction,
-  getCheckoutPricingAction,
   createMayarInvoiceAction,
-  checkPaymentStatusAction,
   getCheckoutOrderStateAction,
-  expireAndCleanupOrderAction,
+  getCheckoutPricingAction,
+  registerMemberAction,
 } from "@/lib/actions/checkout-actions";
 import { validateReferralCodeAction } from "@/lib/actions/referral-actions";
 import { Modal } from "@/components/ui/Modal";
-import { InputLine } from "@/components/ui/style-line/InputLine";
-import { PhoneNumberLine } from "@/components/ui/style-line/PhoneNumberLine";
+import {
+  formatRupiah,
+  resolveScreen,
+  type CheckoutPackage,
+  type QuoteState,
+} from "./checkout-state";
+import {
+  EMPTY_IDENTITY,
+  EMPTY_IDENTITY_ERRORS,
+  getFirstIdentityErrorField,
+  hasIdentityErrors,
+  toCheckoutPayload,
+  validateIdentity,
+  type IdentityFieldErrors,
+  type IdentityFormValues,
+} from "./checkout-form";
+import { OrderSummary } from "./OrderSummary";
+import { IdentityStep } from "./IdentityStep";
+import {
+  createLatestRequestGuard,
+  createSingleSubmitGuard,
+  extractReferralCodeInput,
+  mapRegistrationResultToOrder,
+  PackageStep,
+} from "./PackageStep";
+import { PaymentStep } from "./PaymentStep";
+import { CompletionStep } from "./CompletionStep";
+import { useCheckoutOrder } from "./useCheckoutOrder";
+import styles from "./checkout.module.css";
 
-interface PricingState {
-  basePrice: number;
-  discountAmount: number;
-  subtotal: number;
-  paymentFee: number;
-  finalAmount: number;
-  feeRate: number;
-  provider: "mayar" | "manual";
-  packageName?: string;
-}
-
-interface ActiveOrderState {
-  orderId: string;
-  status: "pending" | "paid" | "expired";
-  basePrice: number;
-  discountAmount: number;
-  paymentFee: number;
-  finalAmount: number;
-  qrString: string | null;
-  link: string | null;
-  expiredAt: string | null;
-  packageName: string;
-  createdAtMs: number;
-}
-
-const ORDER_STORAGE_KEY = "pangkreas_checkout_order_id";
-
-function formatCountdown(msRemaining: number): string {
-  if (msRemaining <= 0) return "00:00";
-  const totalSeconds = Math.floor(msRemaining / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-interface CheckoutPackage {
-  id?: string;
-  name?: string;
-  price?: string | number | null;
-  benefits?: Array<{ text: string; isIncluded?: boolean }>;
+interface CheckoutClientProps {
+  selectedPackage: CheckoutPackage;
+  initialQuote: QuoteState;
+  initialReferralParam?: string | null;
 }
 
 export default function CheckoutClient({
   selectedPackage,
-  initialPricing,
-}: {
-  selectedPackage: CheckoutPackage;
-  initialPricing?: PricingState;
-}) {
+  initialQuote,
+  initialReferralParam = null,
+}: CheckoutClientProps) {
   const router = useRouter();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loadingSession, setLoadingSession] = useState(true);
-  const [error, setError] = useState("");
+  const [quote, setQuote] = useState<QuoteState>(initialQuote);
   const [isBenefitsModalOpen, setIsBenefitsModalOpen] = useState(false);
-  const [showVoucherInput, setShowVoucherInput] = useState(false);
-  const [showReferralInput, setShowReferralInput] = useState(false);
 
-  // Server-calculated pricing state (anti-tamper)
-  const fallbackBase = selectedPackage?.price
-    ? Number.parseInt(String(selectedPackage.price).replace(/\D/g, ""), 10) || 49000
-    : 49000;
-  const fallbackFee = fallbackBase > 0 ? 1000 : 0;
+  // Identity state
+  const [formData, setFormData] = useState<IdentityFormValues>(EMPTY_IDENTITY);
+  const [formErrors, setFormErrors] = useState<IdentityFieldErrors>(EMPTY_IDENTITY_ERRORS);
 
-  const [pricing, setPricing] = useState<PricingState>(
-    initialPricing ?? {
-      basePrice: fallbackBase,
-      discountAmount: 0,
-      subtotal: fallbackBase,
-      paymentFee: fallbackFee,
-      finalAmount: fallbackBase + fallbackFee,
-      feeRate: 0,
-      provider: "mayar",
-      packageName: selectedPackage?.name || "Paket Advanced",
-    },
-  );
-
-  // Active Order / QRIS State
-  const [activeOrder, setActiveOrder] = useState<ActiveOrderState | null>(null);
-  const [invoiceError, setInvoiceError] = useState<string | null>(null);
-  const [isRetryingInvoice, setIsRetryingInvoice] = useState(false);
-  const [remainingMs, setRemainingMs] = useState<number>(0);
-  const [statusMessage, setStatusMessage] = useState<string>("");
-
-  // Voucher State
-  const [voucherCodeInput, setVoucherCodeInput] = useState("");
+  // Voucher state
+  const [voucherInput, setVoucherInput] = useState("");
   const [isValidatingVoucher, setIsValidatingVoucher] = useState(false);
   const [appliedVoucher, setAppliedVoucher] = useState<{
     code: string;
@@ -113,9 +72,9 @@ export default function CheckoutClient({
     text: string;
   } | null>(null);
 
-  // Referral Code State
-  const [referralCodeInput, setReferralCodeInput] = useState("");
-  const [isValidatingReferral, setIsValidatingReferral] = useState(false);
+  // Referral state
+  const [referralInput, setReferralInput] = useState(initialReferralParam ?? "");
+  const [isValidatingReferral, setIsValidatingReferral] = useState(Boolean(initialReferralParam));
   const [appliedReferral, setAppliedReferral] = useState<{
     code: string;
     ownerName: string;
@@ -124,427 +83,318 @@ export default function CheckoutClient({
     type: "error" | "success";
     text: string;
   } | null>(null);
-  const [isReferralFromUrl, setIsReferralFromUrl] = useState(false);
+  const [isReferralFromUrl, setIsReferralFromUrl] = useState(Boolean(initialReferralParam));
 
-  // Form State
-  const [formData, setFormData] = useState({
-    fullName: "",
-    stageName: "",
-    instagram: "",
-    tiktok: "",
-    whatsapp: "",
-    email: "",
-    profession: "",
-  });
+  // Submission & invoice retry state (strictly separated)
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const [isRetryingInvoice, setIsRetryingInvoice] = useState(false);
 
-  const [errors, setErrors] = useState({
-    fullName: "",
-    whatsapp: "",
-    email: "",
-  });
+  // Concurrency guards
+  const voucherGuardRef = useRef(createLatestRequestGuard());
+  const referralGuardRef = useRef(createLatestRequestGuard());
+  const submitGuardRef = useRef(createSingleSubmitGuard());
 
-  // Restore order from server using ONLY orderId stored in localStorage
+  const paymentHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const completionHeadingRef = useRef<HTMLHeadingElement | null>(null);
+
+  const {
+    restoring,
+    restoreError,
+    activeOrder,
+    setActiveOrder,
+    remainingMs,
+    liveStatusMessage,
+    statusNote,
+    isCheckingStatus,
+    runRestore,
+    checkStatusNow,
+    setNewOrder,
+    clearOrderAndRestart,
+  } = useCheckoutOrder();
+
+  const screen = resolveScreen(restoring, activeOrder);
+
+  // Validate referral from URL parameter on mount
   useEffect(() => {
-    const restoreOrder = async () => {
+    if (!initialReferralParam) return;
+    const token = referralGuardRef.current.next();
+
+    void (async () => {
       try {
-        if (typeof window === "undefined") return;
-
-        // Clean up legacy localStorage key if present
-        localStorage.removeItem("pangkreas_checkout_state");
-
-        // Auto-detect referral code from URL parameter (?ref=... or ?referral=...)
-        const urlParams = new URLSearchParams(window.location.search);
-        const refParam = urlParams.get("ref") || urlParams.get("referral");
-        if (refParam) {
-          const cleanRef = refParam.trim().toUpperCase();
-          setReferralCodeInput(cleanRef);
-          setShowReferralInput(true);
-          setIsReferralFromUrl(true);
-
-          validateReferralCodeAction(cleanRef).then((res) => {
-            if (res.success) {
-              setAppliedReferral({ code: res.code!, ownerName: res.ownerName! });
-              setReferralMessage({ type: "success", text: "Kode referral terpasang" });
-            } else {
-              setReferralMessage({
-                type: "error",
-                text: res.error || "Kode referral dari link tidak valid.",
-              });
-            }
-          });
-        }
-
-        const savedOrderId = localStorage.getItem(ORDER_STORAGE_KEY);
-        if (!savedOrderId) {
-          setLoadingSession(false);
-          return;
-        }
-
-        const res = await getCheckoutOrderStateAction(savedOrderId);
-        if (res.success && res.data) {
-          if (res.data.status === "paid") {
-            localStorage.removeItem(ORDER_STORAGE_KEY);
-          }
-          setActiveOrder({
-            orderId: res.data.orderId,
-            status: res.data.status,
-            basePrice: res.data.basePrice,
-            discountAmount: res.data.discountAmount,
-            paymentFee: res.data.paymentFee,
-            finalAmount: res.data.finalAmount,
-            qrString: res.data.qrString,
-            link: res.data.link,
-            expiredAt: res.data.expiredAt,
-            packageName: res.data.packageName,
-            createdAtMs: Date.now(),
-          });
+        const res = await validateReferralCodeAction(initialReferralParam);
+        if (!referralGuardRef.current.isLatest(token)) return;
+        if (res.success && res.code) {
+          setAppliedReferral({ code: res.code, ownerName: res.ownerName || "" });
+          setReferralMessage({ type: "success", text: "Kode referral terpasang." });
         } else {
-          localStorage.removeItem(ORDER_STORAGE_KEY);
+          setAppliedReferral(null);
+          setIsReferralFromUrl(false);
+          setReferralMessage({
+            type: "error",
+            text: res.error || "Kode referral dari tautan tidak valid.",
+          });
         }
-      } catch (err) {
-        console.warn("Gagal memulihkan sesi checkout:", err);
+      } catch {
+        if (!referralGuardRef.current.isLatest(token)) return;
+        setAppliedReferral(null);
+        setIsReferralFromUrl(false);
+        setReferralMessage({
+          type: "error",
+          text: "Gagal memeriksa kode referral dari tautan.",
+        });
       } finally {
-        setLoadingSession(false);
+        if (referralGuardRef.current.isLatest(token)) {
+          setIsValidatingReferral(false);
+        }
       }
-    };
+    })();
+  }, [initialReferralParam]);
 
-    restoreOrder();
-  }, []);
-
-  // Countdown timer toward QRIS expiry
-  const activeOrderStatus = activeOrder?.status;
-  const activeOrderExpiredAt = activeOrder?.expiredAt;
-  const activeOrderId = activeOrder?.orderId;
-  const activeOrderCreatedAtMs = activeOrder?.createdAtMs ?? 0;
-
-  useEffect(() => {
-    if (activeOrderStatus !== "pending" || !activeOrderExpiredAt || !activeOrderId) {
-      return;
-    }
-
-    const expiryMs = new Date(activeOrderExpiredAt).getTime();
-    let expiredTriggered = false;
-
-    const tick = () => {
-      const diff = Math.max(0, expiryMs - Date.now());
-      setRemainingMs(diff);
-      if (diff === 0 && !expiredTriggered) {
-        expiredTriggered = true;
-        void (async () => {
-          const res = await expireAndCleanupOrderAction(activeOrderId);
-          if (res.success && res.status === "paid") {
-            localStorage.removeItem(ORDER_STORAGE_KEY);
-            setActiveOrder((prev) => (prev ? { ...prev, status: "paid" } : prev));
-            setStatusMessage("Pembayaran berhasil! Kredensial login telah dikirim ke email Anda.");
-          } else {
-            localStorage.removeItem(ORDER_STORAGE_KEY);
-            setActiveOrder((prev) =>
-              prev && prev.status === "pending" ? { ...prev, status: "expired" } : prev,
-            );
-            setStatusMessage(
-              "Waktu pembayaran 60 menit telah habis. Data pendaftaran telah dibersihkan agar Anda dapat mendaftar ulang.",
-            );
-          }
-        })();
-      }
-    };
-
-    const initTimer = window.setTimeout(tick, 0);
-    const interval = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(initTimer);
-      window.clearInterval(interval);
-    };
-  }, [activeOrderId, activeOrderStatus, activeOrderExpiredAt]);
-
-  // Automatic status polling (5s for first 2 minutes, 15s after; pauses when tab hidden)
-  const pollTimerRef = useRef<number | null>(null);
-
-  const pollStatusOnce = useCallback(async (orderId: string) => {
-    if (typeof document !== "undefined" && document.hidden) return;
-
-    const res = await checkPaymentStatusAction(orderId);
-    if (!res.success || !res.status) return;
-
-    if (res.status === "paid") {
-      localStorage.removeItem(ORDER_STORAGE_KEY);
-      setActiveOrder((prev) => (prev ? { ...prev, status: "paid" } : prev));
-      setStatusMessage("Pembayaran berhasil! Kredensial login telah dikirim ke email Anda.");
-    } else if (res.status === "expired") {
-      localStorage.removeItem(ORDER_STORAGE_KEY);
-      setActiveOrder((prev) => (prev ? { ...prev, status: "expired" } : prev));
-      setStatusMessage("Waktu pembayaran 60 menit telah habis. Silakan daftar ulang.");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!activeOrderId || activeOrderStatus !== "pending") {
-      if (pollTimerRef.current) {
-        window.clearTimeout(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
-      return;
-    }
-
-    let cancelled = false;
-    const scheduleNext = () => {
-      if (cancelled) return;
-      const elapsed = Date.now() - activeOrderCreatedAtMs;
-      const delay = elapsed <= 2 * 60 * 1000 ? 5000 : 15000;
-      pollTimerRef.current = window.setTimeout(async () => {
-        await pollStatusOnce(activeOrderId);
-        if (!cancelled) scheduleNext();
-      }, delay);
-    };
-
-    scheduleNext();
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden && activeOrderStatus === "pending") {
-        pollStatusOnce(activeOrderId);
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      cancelled = true;
-      if (pollTimerRef.current) {
-        window.clearTimeout(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [activeOrderId, activeOrderStatus, activeOrderCreatedAtMs, pollStatusOnce]);
-
-  const validateForm = () => {
-    const newErrors = { fullName: "", whatsapp: "", email: "" };
-    let isValid = true;
-
-    if (!formData.fullName.trim()) {
-      newErrors.fullName = "Nama Lengkap wajib diisi";
-      isValid = false;
-    }
-
-    if (!formData.whatsapp.trim()) {
-      newErrors.whatsapp = "Nomor WhatsApp wajib diisi";
-      isValid = false;
-    } else {
-      const cleanWa = formData.whatsapp.replace(/\D/g, "");
-      if (cleanWa.length < 10 || cleanWa.length > 13) {
-        newErrors.whatsapp = "Nomor WhatsApp harus terdiri dari 10-13 digit angka";
-        isValid = false;
-      }
-    }
-
-    if (!formData.email.trim()) {
-      newErrors.email = "Alamat Email wajib diisi";
-      isValid = false;
-    } else {
-      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(formData.email.trim())) {
-        newErrors.email = "Format email tidak valid (contoh: nama@email.com)";
-        isValid = false;
-      }
-    }
-
-    setErrors(newErrors);
-    return isValid;
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name as keyof typeof errors]) {
-      setErrors((prev) => ({ ...prev, [name]: "" }));
+  const handleFieldChange = (field: keyof IdentityFormValues, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (field === "fullName" || field === "whatsapp" || field === "email") {
+      setFormErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
     }
   };
 
-  const handleSocialChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    const cleanValue = value.startsWith("@") ? value.slice(1) : value;
-    setFormData((prev) => ({ ...prev, [name]: cleanValue }));
-  };
+  const refreshQuote = useCallback(
+    async (voucherCode?: string) => {
+      const token = voucherGuardRef.current.next();
+      setQuote({ kind: "loading" });
+      try {
+        const res = await getCheckoutPricingAction(selectedPackage.id, voucherCode);
+        if (!voucherGuardRef.current.isLatest(token)) return;
+        if (res.success && res.data) {
+          setQuote({ kind: "ready", pricing: res.data });
+        } else {
+          setQuote({
+            kind: "error",
+            message: res.error || "Harga belum dapat dimuat.",
+          });
+        }
+      } catch {
+        if (!voucherGuardRef.current.isLatest(token)) return;
+        setQuote({ kind: "error", message: "Gagal memuat harga dari server." });
+      }
+    },
+    [selectedPackage.id]
+  );
 
   const handleApplyVoucher = async () => {
-    if (!voucherCodeInput.trim()) return;
+    const cleanCode = voucherInput.trim().toUpperCase();
+    if (!cleanCode) return;
+
+    const token = voucherGuardRef.current.next();
     setIsValidatingVoucher(true);
     setVoucherMessage(null);
 
     try {
-      const code = voucherCodeInput.trim().toUpperCase();
-      const result = await getCheckoutPricingAction(selectedPackage?.id, code);
-      if (result.success && result.data) {
-        setPricing(result.data);
+      const res = await getCheckoutPricingAction(selectedPackage.id, cleanCode);
+      if (!voucherGuardRef.current.isLatest(token)) return;
+      if (res.success && res.data) {
+        setQuote({ kind: "ready", pricing: res.data });
         setAppliedVoucher({
-          code: result.data.voucherCode || code,
-          discountNominal: result.data.discountAmount,
+          code: res.data.voucherCode || cleanCode,
+          discountNominal: res.data.discountAmount,
         });
         setVoucherMessage({
           type: "success",
-          text: `Voucher berhasil digunakan! Diskon Rp ${result.data.discountAmount.toLocaleString("id-ID")}`,
+          text: `Voucher diterapkan. Potongan ${formatRupiah(res.data.discountAmount)}.`,
         });
       } else {
-        setVoucherMessage({ type: "error", text: result.error || "Voucher tidak valid." });
         setAppliedVoucher(null);
+        setVoucherMessage({
+          type: "error",
+          text: res.error || "Kode voucher tidak valid.",
+        });
       }
     } catch {
-      setVoucherMessage({ type: "error", text: "Gagal memvalidasi voucher." });
+      if (!voucherGuardRef.current.isLatest(token)) return;
+      setVoucherMessage({ type: "error", text: "Gagal memeriksa kode voucher." });
     } finally {
-      setIsValidatingVoucher(false);
+      if (voucherGuardRef.current.isLatest(token)) {
+        setIsValidatingVoucher(false);
+      }
     }
   };
 
   const handleRemoveVoucher = async () => {
+    const token = voucherGuardRef.current.next();
+    setIsValidatingVoucher(true);
+    setVoucherInput("");
     setAppliedVoucher(null);
-    setVoucherCodeInput("");
     setVoucherMessage(null);
-    const result = await getCheckoutPricingAction(selectedPackage?.id);
-    if (result.success && result.data) {
-      setPricing(result.data);
-    }
-  };
 
-  const extractReferralCode = (val: string): string => {
-    const text = val.trim();
-    if (text.includes("?ref=") || text.includes("&ref=")) {
-      try {
-        const urlObj = new URL(text.startsWith("http") ? text : `https://${text}`);
-        const refParam = urlObj.searchParams.get("ref");
-        if (refParam) return refParam.trim().toUpperCase();
-      } catch {
-        const match = text.match(/[?&]ref=([^&#\s]+)/i);
-        if (match?.[1]) return match[1].trim().toUpperCase();
+    try {
+      const res = await getCheckoutPricingAction(selectedPackage.id);
+      if (!voucherGuardRef.current.isLatest(token)) return;
+      if (res.success && res.data) {
+        setQuote({ kind: "ready", pricing: res.data });
+      } else {
+        setQuote({
+          kind: "error",
+          message: res.error || "Harga belum dapat dimuat ulang setelah menghapus voucher.",
+        });
+      }
+    } catch {
+      if (!voucherGuardRef.current.isLatest(token)) return;
+      setQuote({ kind: "error", message: "Gagal memuat ulang harga paket." });
+    } finally {
+      if (voucherGuardRef.current.isLatest(token)) {
+        setIsValidatingVoucher(false);
       }
     }
-    return text.toUpperCase();
   };
 
   const handleApplyReferral = async () => {
-    const cleanCode = extractReferralCode(referralCodeInput);
+    const cleanCode = extractReferralCodeInput(referralInput);
     if (!cleanCode) return;
-    if (cleanCode !== referralCodeInput) {
-      setReferralCodeInput(cleanCode);
-    }
+    setReferralInput(cleanCode);
+
+    const token = referralGuardRef.current.next();
     setIsValidatingReferral(true);
     setReferralMessage(null);
 
     try {
-      const result = await validateReferralCodeAction(cleanCode);
-      if (result.success) {
-        setAppliedReferral({
-          code: result.code!,
-          ownerName: result.ownerName!,
-        });
-        setReferralMessage({ type: "success", text: "Kode referral terpasang" });
+      const res = await validateReferralCodeAction(cleanCode);
+      if (!referralGuardRef.current.isLatest(token)) return;
+      if (res.success && res.code) {
+        setAppliedReferral({ code: res.code, ownerName: res.ownerName || "" });
+        setReferralMessage({ type: "success", text: "Kode referral terpasang." });
       } else {
+        setAppliedReferral(null);
         setReferralMessage({
           type: "error",
-          text: result.error || "Kode referral tidak valid.",
+          text: res.error || "Kode referral tidak valid.",
         });
-        setAppliedReferral(null);
       }
     } catch {
-      setReferralMessage({ type: "error", text: "Gagal memvalidasi kode referral." });
+      if (!referralGuardRef.current.isLatest(token)) return;
+      setAppliedReferral(null);
+      setReferralMessage({ type: "error", text: "Gagal memeriksa kode referral." });
     } finally {
-      setIsValidatingReferral(false);
+      if (referralGuardRef.current.isLatest(token)) {
+        setIsValidatingReferral(false);
+      }
     }
   };
 
   const handleRemoveReferral = () => {
+    referralGuardRef.current.next();
     setAppliedReferral(null);
-    setReferralCodeInput("");
+    setReferralInput("");
     setReferralMessage(null);
     setIsReferralFromUrl(false);
   };
 
-  const handleGenerateQris = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
+  const handleSubmitRegistration = async (
+    focusFirstError: (field: keyof IdentityFieldErrors) => void
+  ) => {
+    const nextErrors = validateIdentity(formData);
+    setFormErrors(nextErrors);
+    if (hasIdentityErrors(nextErrors)) {
+      const firstError = getFirstIdentityErrorField(nextErrors);
+      if (firstError) focusFirstError(firstError);
+      return;
+    }
 
+    if (quote.kind !== "ready" || isValidatingVoucher || isValidatingReferral) {
+      return;
+    }
+
+    if (!submitGuardRef.current.tryAcquire()) return;
     setIsSubmitting(true);
-    setError("");
+    setSubmitError("");
     setInvoiceError(null);
 
     try {
-      const payloadData = {
-        ...formData,
-        fullName: formData.fullName.trim(),
-        stageName: formData.stageName.trim() || formData.fullName.trim(),
-        instagram: formData.instagram.replace(/^@+/, "").trim(),
-        tiktok: formData.tiktok.replace(/^@+/, "").trim(),
-        email: formData.email.trim(),
-        whatsapp: formData.whatsapp.trim(),
-        profession: formData.profession.trim(),
-        packageId: selectedPackage?.id,
+      const payload = toCheckoutPayload(formData, {
+        packageId: selectedPackage.id,
         usedVoucherCode: appliedVoucher?.code,
         referralCode: appliedReferral?.code,
-      };
+      });
 
-      const result = await registerMemberAction(payloadData);
+      const res = await registerMemberAction(payload);
+      if (res.success && res.orderId) {
+        let mappedOrder = mapRegistrationResultToOrder(res, selectedPackage, quote.pricing);
 
-      if (result.success && result.orderId) {
-        const orderState: ActiveOrderState = {
-          orderId: result.orderId,
-          status: result.finalPrice === 0 ? "paid" : "pending",
-          basePrice: result.basePrice ?? pricing.basePrice,
-          discountAmount: result.discountAmount ?? pricing.discountAmount,
-          paymentFee: result.paymentFee ?? pricing.paymentFee,
-          finalAmount: result.finalPrice ?? pricing.finalAmount,
-          qrString: result.invoice?.qrString ?? null,
-          link: result.invoice?.link ?? null,
-          expiredAt:
-            result.invoice?.expiredAt ??
-            result.expiredAt ??
-            new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-          packageName: selectedPackage?.name || pricing.packageName || "Paket Advanced",
-          createdAtMs: Date.now(),
-        };
-
-        setActiveOrder(orderState);
-        if (result.invoiceError) {
-          setInvoiceError(result.invoiceError);
+        if (!mappedOrder) {
+          const recovered = await getCheckoutOrderStateAction(res.orderId);
+          if (recovered.success && recovered.data) {
+            mappedOrder = {
+              orderId: recovered.data.orderId,
+              status: recovered.data.status,
+              basePrice: recovered.data.basePrice,
+              discountAmount: recovered.data.discountAmount,
+              paymentFee: recovered.data.paymentFee,
+              finalAmount: recovered.data.finalAmount,
+              uniqueCode: recovered.data.uniqueCode,
+              paymentMethod: recovered.data.paymentMethod,
+              qrString: recovered.data.qrString,
+              link: recovered.data.link,
+              expiredAt: recovered.data.expiredAt,
+              packageName: recovered.data.packageName,
+              createdAtMs: Date.now(),
+            };
+          }
         }
 
-        if (orderState.status === "pending") {
-          localStorage.setItem(ORDER_STORAGE_KEY, result.orderId);
-          setStatusMessage("QRIS siap dipindai. Sistem akan mendeteksi pembayaran Anda secara otomatis.");
+        if (mappedOrder) {
+          setNewOrder(mappedOrder);
+          if (res.invoiceError) {
+            setInvoiceError(res.invoiceError);
+          }
+          window.requestAnimationFrame(() => {
+            if (mappedOrder!.status === "paid") {
+              completionHeadingRef.current?.focus();
+            } else {
+              paymentHeadingRef.current?.focus();
+            }
+          });
+        } else {
+          setSubmitError(
+            `Pendaftaran tercatat dengan nomor ${res.orderId}, namun rincian pesanan belum termuat. Muat ulang halaman untuk memulihkan pesanan.`
+          );
         }
       } else {
-        setError(result.error || "Gagal memproses pendaftaran.");
+        setSubmitError(res.error || "Gagal memproses pendaftaran. Silakan coba lagi.");
       }
-    } catch (err) {
-      console.error("Error submitting registration:", err);
-      setError("Terjadi kesalahan sistem, silakan coba lagi.");
+    } catch {
+      setSubmitError(
+        "Koneksi terganggu saat mengirim pendaftaran. Periksa koneksi atau muat ulang sebelum mencoba lagi agar tidak terjadi pendaftaran ganda."
+      );
     } finally {
+      submitGuardRef.current.release();
       setIsSubmitting(false);
     }
   };
 
-  const handleRetryOrRenewInvoice = async () => {
+  const handleRetryInvoice = async () => {
     if (!activeOrder || isRetryingInvoice) return;
+    const targetOrderId = activeOrder.orderId;
     setIsRetryingInvoice(true);
     setInvoiceError(null);
 
     try {
-      const res = await createMayarInvoiceAction(activeOrder.orderId);
+      const res = await createMayarInvoiceAction(targetOrderId);
       if (res.success && res.data) {
-        setActiveOrder((prev) =>
-          prev
-            ? {
-                ...prev,
-                status: "pending",
-                qrString: res.data!.qrString,
-                link: res.data!.link,
-                expiredAt: res.data!.expiredAt,
-                finalAmount: res.data!.amount,
-                paymentFee: res.data!.paymentFee,
-                createdAtMs: Date.now(),
-              }
-            : prev,
-        );
-        setStatusMessage("QRIS baru berhasil dibuat. Silakan pindai untuk menyelesaikan pembayaran.");
+        setActiveOrder((prev) => {
+          if (!prev || prev.orderId !== targetOrderId || prev.status === "paid") return prev;
+          return {
+            ...prev,
+            status: "pending",
+            qrString: res.data!.qrString,
+            link: res.data!.link,
+            expiredAt: res.data!.expiredAt,
+            finalAmount: res.data!.amount,
+            paymentFee: res.data!.paymentFee,
+            createdAtMs: Date.now(),
+          };
+        });
       } else {
-        setInvoiceError(res.error || "Gagal membuat QRIS baru. Silakan coba lagi.");
+        setInvoiceError(res.error || "Gagal membuat QRIS pembayaran. Silakan coba lagi.");
       }
     } catch {
       setInvoiceError("Gagal menghubungi server pembayaran. Silakan coba lagi.");
@@ -553,584 +403,187 @@ export default function CheckoutClient({
     }
   };
 
-  if (loadingSession) {
-    return (
-      <div className="min-h-screen bg-white text-[#2c2c2c] dark:bg-[#2c2c2c] dark:text-white flex items-center justify-center font-sans">
-        <div className="text-center">
-          <svg className="animate-spin h-8 w-8 text-black dark:text-white mx-auto mb-4" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-          </svg>
-          <p className="text-zinc-500 dark:text-zinc-400 text-xs font-mono uppercase tracking-widest animate-pulse">
-            Memuat sesi pendaftaran...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const renderQrisPanel = () => {
-    if (!activeOrder) return null;
-
-    if (activeOrder.status === "expired") {
-      return (
-        <div className="w-full border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 p-6 text-center space-y-4 rounded-none">
-          <AlertTriangle className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" />
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white">
-              Waktu Pembayaran Habis (60 Menit)
-            </p>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
-              Batas waktu pembayaran telah berakhir. Data pembayaran dan email pendaftaran sebelumnya sudah dibersihkan otomatis sehingga Anda dapat mendaftar ulang dengan email yang sama.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              localStorage.removeItem(ORDER_STORAGE_KEY);
-              setActiveOrder(null);
-              setInvoiceError(null);
-              setError("");
-            }}
-            className="w-full py-3 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all cursor-pointer flex items-center justify-center gap-2"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Daftar Ulang
-          </button>
-        </div>
-      );
-    }
-
-    if (invoiceError && !activeOrder.qrString && !activeOrder.link) {
-      return (
-        <div className="w-full border border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/20 p-6 text-center space-y-4 rounded-none">
-          <AlertTriangle className="w-8 h-8 text-[#bc151b] mx-auto" />
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white">
-              QRIS Belum Terbentuk
-            </p>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">{invoiceError}</p>
-          </div>
-          <button
-            type="button"
-            onClick={handleRetryOrRenewInvoice}
-            disabled={isRetryingInvoice}
-            className="w-full py-3 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRetryingInvoice ? "animate-spin" : ""}`} />
-            {isRetryingInvoice ? "Mencoba Lagi..." : "Coba Lagi"}
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div className="w-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#1a1a1a] p-5 text-center space-y-4 rounded-none">
-        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2.5 text-[10px] font-mono uppercase tracking-widest">
-          <span className="font-bold text-zinc-900 dark:text-white">QRIS Dinamis</span>
-          {activeOrder.expiredAt && (
-            <span className="flex items-center gap-1 text-[#bc151b] font-bold tabular-nums">
-              <Clock className="w-3 h-3" />
-              {formatCountdown(remainingMs)}
-            </span>
-          )}
-        </div>
-
-        {activeOrder.qrString ? (
-          <div className="bg-white p-4 inline-block border border-zinc-200">
-            <QRCodeSVG
-              value={activeOrder.qrString}
-              size={220}
-              level="M"
-              aria-label={`Kode QRIS pembayaran pesanan ${activeOrder.orderId} sebesar Rp ${activeOrder.finalAmount.toLocaleString("id-ID")}`}
-            />
-          </div>
-        ) : (
-          <div className="py-4 space-y-3">
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Pindai QRIS langsung di halaman pembayaran Mayar.
-            </p>
-            {activeOrder.link && (
-              <a
-                href={activeOrder.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-3 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all flex items-center justify-center gap-2"
-              >
-                Bayar di Halaman Mayar
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
-          </div>
-        )}
-
-        <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 space-y-1">
-          <p className="font-bold text-zinc-900 dark:text-white text-sm">
-            Rp {activeOrder.finalAmount.toLocaleString("id-ID")}
-          </p>
-          <p className="text-[10px]">Mendukung semua e-wallet & m-banking berlogo QRIS</p>
-        </div>
-
-        {activeOrder.qrString && activeOrder.link && (
-          <a
-            href={activeOrder.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-500 hover:text-[#bc151b] underline"
-          >
-            Buka di Halaman Mayar
-            <ExternalLink className="w-3 h-3" />
-          </a>
-        )}
-      </div>
-    );
+  const handleRestartAfterExpiry = () => {
+    clearOrderAndRestart();
+    setInvoiceError(null);
+    setSubmitError("");
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#2c2c2c] dark:bg-[#2c2c2c] dark:text-white font-sans transition-colors duration-300 selection:bg-[#2c2c2c] selection:text-white dark:selection:bg-white dark:selection:text-[#2c2c2c]">
-      <main className="max-w-5xl mx-auto px-4 py-6 md:py-8">
-        <div className="flex items-center gap-3.5 mb-6 md:mb-8 pb-4 border-b border-[#2c2c2c]/10 dark:border-white/10">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="w-9 h-9 rounded-full border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer shrink-0"
-            title="Kembali"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <h1 className="font-sans text-2xl md:text-3xl font-black uppercase tracking-tighter text-[#2c2c2c] dark:text-white leading-[0.95]">
-              PENDAFTARAN PANGGUNG KREATOR MEMBERSHIP
-            </h1>
-            <p className="font-sans text-[11px] md:text-xs uppercase tracking-wider text-[#2c2c2c]/60 dark:text-white/60 mt-1.5 leading-relaxed font-medium">
-              {activeOrder?.status === "paid"
-                ? "Pembayaran berhasil diverifikasi otomatis."
-                : activeOrder
-                  ? "Pindai QRIS untuk menyelesaikan pembayaran secara otomatis."
-                  : "Lengkapi data diri lo dan selesaikan pembayaran QRIS untuk bergabung."}
-            </p>
-          </div>
-        </div>
-
-        {/* Live status announcer for screen readers (NFR-09) */}
-        <div className="sr-only" aria-live="polite" aria-atomic="true">
-          {statusMessage}
-        </div>
-
-        {activeOrder?.status === "paid" ? (
-          /* TAHAP 4: PEMBAYARAN BERHASIL (OTOMATIS) */
-          <div className="max-w-xl mx-auto border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#1a1a1a] p-6 md:p-8 rounded-none space-y-6 text-center">
-            <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
-            <div className="space-y-2">
-              <h2 className="font-title font-bold text-sm uppercase tracking-[0.2em] text-zinc-900 dark:text-white">
-                Pembayaran Berhasil
-              </h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                Akun Panggung Kreator Akademi Anda telah aktif secara otomatis. Kredensial login (email, username, dan password) sudah kami kirimkan ke email yang Anda daftarkan.
+    <div className={styles.page}>
+      <div className={styles.wrap}>
+        <header className={styles.topBar}>
+          <div className={styles.topLeft}>
+            {screen === "registration" && (
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className={styles.backBtn}
+                aria-label="Kembali ke halaman sebelumnya"
+              >
+                <ArrowLeft size={18} aria-hidden="true" />
+                <span className={styles.mobileHeaderText}>Kembali</span>
+              </button>
+            )}
+            <div>
+              <h1 className={styles.h1}>
+                <span className={styles.desktopTitle}>Pendaftaran Panggung Kreator Membership</span>
+                <span className={styles.mobileHeaderText}>Daftar Membership</span>
+              </h1>
+              <p className={styles.subtitle}>
+                {screen === "paid"
+                  ? "Pembayaran terkonfirmasi."
+                  : screen === "pending"
+                    ? "Selesaikan pembayaran sesuai rincian resmi pesanan."
+                    : "Isi data diri, lalu lanjut ke pembayaran."}
               </p>
             </div>
-            <div className="bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 p-4 text-xs font-mono text-left space-y-1.5">
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Order ID</span>
-                <span className="font-bold">{activeOrder.orderId}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Paket</span>
-                <span className="font-bold">{activeOrder.packageName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Total Dibayar</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  Rp {activeOrder.finalAmount.toLocaleString("id-ID")}
-                </span>
-              </div>
-            </div>
-            <Link
-              href="/myprofile"
-              className="w-full py-3.5 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all inline-flex items-center justify-center"
-            >
-              Buka Akun Membership &rarr;
-            </Link>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
-              Tautan untuk gabung ke grup WhatsApp tersedia di akun membership dan email konfirmasi.
-            </p>
           </div>
-        ) : activeOrder ? (
-          /* TAHAP 3: LAYAR PEMBAYARAN QRIS DINAMIS — LANGSUNG COUNTDOWN 60 MENIT, QRIS & TOTAL PEMBAYARAN */
-          <div className="w-full max-w-md mx-auto space-y-4">
-            {/* Banner Countdown 60 Menit */}
-            {activeOrder.status === "pending" && activeOrder.expiredAt && (
-              <div className="flex items-center justify-between gap-3 px-4 py-3 border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 rounded-none">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
-                  <Clock className="w-4 h-4 text-[#bc151b] shrink-0" />
-                  <span>Batas Waktu Pembayaran</span>
-                </div>
-                <span className="font-mono font-black text-base text-[#bc151b] tabular-nums">
-                  {formatCountdown(remainingMs)}
-                </span>
-              </div>
-            )}
+        </header>
 
-            {/* QRIS Langsung di Depan */}
-            {renderQrisPanel()}
+        {/* Live region khusus perubahan status penting (bukan countdown per detik) */}
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {liveStatusMessage}
+        </div>
 
-            {/* Ringkasan Total Pembayaran Ringkas */}
-            <div className="bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-300 dark:border-zinc-700 p-4 rounded-none text-xs space-y-2">
-              <div className="flex justify-between items-center font-bold text-zinc-900 dark:text-white text-sm">
-                <span className="uppercase tracking-wider text-xs">Total Pembayaran</span>
-                <span className="text-[#bc151b] text-lg font-mono">
-                  Rp {activeOrder.finalAmount.toLocaleString("id-ID")}
-                </span>
-              </div>
-
-              <div className="border-t border-zinc-200 dark:border-zinc-800 pt-2 space-y-1 text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-                <div className="flex justify-between">
-                  <span>Paket ({activeOrder.packageName})</span>
-                  <span>Rp {activeOrder.basePrice.toLocaleString("id-ID")}</span>
-                </div>
-                {activeOrder.discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                    <span>Diskon Voucher</span>
-                    <span>- Rp {activeOrder.discountAmount.toLocaleString("id-ID")}</span>
-                  </div>
-                )}
-                {activeOrder.paymentFee > 0 && (
-                  <div className="flex justify-between">
-                    <span>Biaya Layanan</span>
-                    <span>+ Rp {activeOrder.paymentFee.toLocaleString("id-ID")}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-1 text-[10px] text-zinc-400">
-                  <span>Order ID</span>
-                  <span>{activeOrder.orderId}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 justify-center text-[10px] text-zinc-400 uppercase tracking-widest font-mono pt-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Menunggu konfirmasi otomatis · Kredensial dikirim ke email</span>
+        {screen === "restoring" ? (
+          <div className={styles.singleCol}>
+            <div className={styles.panel} role="status" aria-busy="true">
+              <h2 className={styles.sectionHeading}>Memeriksa sesi pesanan</h2>
+              <p className={styles.sectionDesc}>
+                Sedang memeriksa apakah ada pesanan pendaftaran sebelumnya yang belum selesai...
+              </p>
             </div>
           </div>
-        ) : (
-          /* TAHAP 1-2: FORM DATA DIRI & RINGKASAN PEMBAYARAN */
-          <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
-            <div className="w-full lg:w-3/5">
-              <div className="bg-white dark:bg-[#1a1a1a] border border-zinc-300 dark:border-zinc-700 rounded-none p-6 md:p-8 transition-colors duration-300">
-                <h2 className="font-title font-bold text-xs uppercase tracking-[0.2em] text-zinc-900 dark:text-white mb-6 flex items-center gap-3 border-b border-zinc-300 dark:border-zinc-700 pb-4">
-                  <span className="w-5 h-5 rounded-none bg-black dark:bg-white text-white dark:text-black flex items-center justify-center text-[10px] font-bold font-mono">1</span>
-                  Informasi Personal
-                </h2>
-
-                {error && (
-                  <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 rounded-none text-xs text-[#bc151b] flex items-center gap-2 font-medium">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    {error}
-                  </div>
-                )}
-
-                <form id="checkout-form" onSubmit={handleGenerateQris} className="space-y-6" noValidate>
-                  <InputLine
-                    label="NAMA LENGKAP *"
-                    type="text"
-                    name="fullName"
-                    value={formData.fullName}
-                    onChange={handleChange}
-                    placeholder="Sesuai KTP/Identitas"
-                    error={errors.fullName}
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                    required
-                  />
-
-                  <InputLine
-                    label="NAMA PANGGUNG"
-                    type="text"
-                    name="stageName"
-                    value={formData.stageName}
-                    onChange={handleChange}
-                    placeholder="Nama panggilan/panggung"
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                  />
-
-                  <PhoneNumberLine
-                    label="NOMOR WHATSAPP *"
-                    name="whatsapp"
-                    value={formData.whatsapp}
-                    onChange={(formattedVal) => {
-                      setFormData((prev) => ({ ...prev, whatsapp: formattedVal }));
-                      if (errors.whatsapp) {
-                        setErrors((prev) => ({ ...prev, whatsapp: "" }));
-                      }
-                    }}
-                    error={errors.whatsapp}
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                  />
-
-                  <InputLine
-                    label="ALAMAT EMAIL *"
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="email@contoh.com"
-                    error={errors.email}
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                    required
-                  />
-
-                  <InputLine
-                    label="AKUN INSTAGRAM"
-                    type="text"
-                    name="instagram"
-                    value={formData.instagram}
-                    onChange={handleSocialChange}
-                    placeholder="username"
-                    prefixText="@"
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                  />
-
-                  <InputLine
-                    label="AKUN TIKTOK"
-                    type="text"
-                    name="tiktok"
-                    value={formData.tiktok}
-                    onChange={handleSocialChange}
-                    placeholder="username"
-                    prefixText="@"
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                  />
-
-                  <InputLine
-                    label="PROFESI SAAT INI"
-                    type="text"
-                    name="profession"
-                    value={formData.profession}
-                    onChange={handleChange}
-                    placeholder="Contoh: Content Creator, Mahasiswa, Karyawan, dsb."
-                    focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                  />
-                </form>
+        ) : restoreError && !activeOrder ? (
+          <div className={styles.singleCol}>
+            <div className={styles.panel} role="alert">
+              <div className={styles.alertError}>
+                <AlertTriangle size={18} aria-hidden="true" style={{ flex: "none", marginTop: 2 }} />
+                <div>
+                  <strong>Pesanan {restoreError.orderId} belum dapat dipulihkan</strong>
+                  <p style={{ margin: "4px 0 0" }}>{restoreError.message}</p>
+                </div>
               </div>
-            </div>
-
-            {/* Kolom Kanan: Ringkasan Pembayaran (dihitung di backend) */}
-            <div className="w-full lg:w-2/5">
-              <div className="bg-white dark:bg-[#1a1a1a] border border-zinc-300 dark:border-zinc-700 rounded-none p-5 md:p-6 sticky top-28 transition-colors duration-300">
-                <h2 className="font-title font-bold text-xs uppercase tracking-[0.2em] text-zinc-900 dark:text-white mb-6 flex items-center gap-3 border-b border-zinc-300 dark:border-zinc-700 pb-4">
-                  <span className="w-5 h-5 rounded-none bg-black dark:bg-white text-white dark:text-black flex items-center justify-center text-[10px] font-bold font-mono">2</span>
-                  Pembayaran (QRIS)
-                </h2>
-
-                <div className="mb-4">
-                  <div className="flex justify-between items-center mb-3">
-                    <div>
-                      <h3 className="font-bold text-sm text-zinc-800 dark:text-zinc-100">Panggung Kreator Akademi</h3>
-                      <button
-                        type="button"
-                        onClick={() => setIsBenefitsModalOpen(true)}
-                        className="text-xs text-zinc-500 dark:text-zinc-400 hover:text-[#bc151b] transition-colors cursor-pointer flex items-center gap-1 font-semibold underline decoration-dotted text-left uppercase tracking-wider"
-                      >
-                        {selectedPackage?.name || pricing.packageName || "Paket Advanced"}
-                      </button>
-                    </div>
-                    <span className="font-bold text-sm text-zinc-800 dark:text-zinc-100 font-mono">
-                      Rp {pricing.basePrice.toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="border-t border-b border-zinc-300 dark:border-zinc-700 py-3.5 mb-4 space-y-3">
-                  <div className="space-y-1.5 font-mono text-xs">
-                    <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400">
-                      <span className="font-sans uppercase tracking-wider text-[11px]">Harga Paket</span>
-                      <span>Rp {pricing.basePrice.toLocaleString("id-ID")}</span>
-                    </div>
-                    {appliedVoucher && pricing.discountAmount > 0 && (
-                      <div className="flex justify-between items-center text-emerald-600 dark:text-emerald-400 font-semibold">
-                        <span className="font-sans uppercase tracking-wider text-[11px]">
-                          Diskon ({appliedVoucher.code})
-                        </span>
-                        <span>- Rp {pricing.discountAmount.toLocaleString("id-ID")}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between items-center text-zinc-600 dark:text-zinc-400 pb-1">
-                      <span className="font-sans uppercase tracking-wider text-[11px]">
-                        Biaya Layanan
-                      </span>
-                      <span>+ Rp {pricing.paymentFee.toLocaleString("id-ID")}</span>
-                    </div>
-                    <div className="flex justify-between items-center font-bold text-sm mt-2 text-zinc-900 dark:text-white border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
-                      <span className="uppercase tracking-wider">Total Pembayaran</span>
-                      <span className="text-[#bc151b] text-base font-mono">
-                        Rp {pricing.finalAmount.toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-zinc-200 dark:border-zinc-800 my-3" />
-
-                  {/* Input Voucher */}
-                  <div className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
-                    {appliedVoucher ? (
-                      <div className="flex items-center justify-between bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-300 dark:border-zinc-700 rounded-none px-3 py-2">
-                        <span className="text-zinc-900 dark:text-white text-xs font-bold font-mono uppercase tracking-wider">
-                          ✓ {appliedVoucher.code} Terpasang
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleRemoveVoucher}
-                          className="text-zinc-500 hover:text-[#bc151b] text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    ) : !showVoucherInput ? (
-                      <button
-                        type="button"
-                        onClick={() => setShowVoucherInput(true)}
-                        className="text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-                      >
-                        + Punya Kode Voucher?
-                      </button>
-                    ) : (
-                      <div className="flex items-end gap-2 w-full">
-                        <div className="flex-1">
-                          <InputLine
-                            label="KODE VOUCHER"
-                            type="text"
-                            value={voucherCodeInput}
-                            onChange={(e) => setVoucherCodeInput(e.target.value.toUpperCase())}
-                            placeholder="MASUKKAN KODE"
-                            focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleApplyVoucher}
-                          disabled={isValidatingVoucher || !voucherCodeInput.trim()}
-                          className="bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white px-4 py-2 rounded-none text-[10px] uppercase tracking-widest font-bold transition-all disabled:opacity-50 cursor-pointer h-[34px] flex items-center justify-center shrink-0 mb-0.5"
-                        >
-                          {isValidatingVoucher ? "Cek..." : "Terapkan"}
-                        </button>
-                      </div>
-                    )}
-                    {voucherMessage && (
-                      <p className={`mt-1.5 text-[10px] font-mono ${voucherMessage.type === "error" ? "text-red-500" : "text-emerald-500"}`}>
-                        {voucherMessage.text}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Input Kode Referral */}
-                  <div className="pb-1">
-                    {appliedReferral && !isReferralFromUrl ? (
-                      <div className="flex items-center justify-between bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-300 dark:border-zinc-700 rounded-none px-3 py-2">
-                        <span className="text-zinc-900 dark:text-white text-xs font-bold font-mono uppercase tracking-wider">
-                          {appliedReferral.code} ({appliedReferral.ownerName})
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleRemoveReferral}
-                          className="text-zinc-500 hover:text-[#bc151b] text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    ) : !showReferralInput ? (
-                      <button
-                        type="button"
-                        onClick={() => setShowReferralInput(true)}
-                        className="text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white transition-colors cursor-pointer flex items-center gap-1"
-                      >
-                        + Punya Kode Referral?
-                      </button>
-                    ) : (
-                      <div className="flex items-end gap-2 w-full">
-                        <div className="flex-1">
-                          <InputLine
-                            label={isReferralFromUrl ? "KODE REFERRAL (DARI LINK)" : "KODE REFERRAL (OPSIONAL)"}
-                            type="text"
-                            value={referralCodeInput}
-                            disabled={isReferralFromUrl}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              if (raw.includes("?ref=") || raw.includes("&ref=")) {
-                                setReferralCodeInput(extractReferralCode(raw));
-                              } else {
-                                setReferralCodeInput(raw.toUpperCase());
-                              }
-                            }}
-                            placeholder="Contoh: RIZAL2026"
-                            focusClassName="focus-within:border-[#bc151b] dark:focus-within:border-[#bc151b]"
-                            className={isReferralFromUrl ? "opacity-75 cursor-not-allowed font-semibold text-blue-600 dark:text-blue-400 select-none" : ""}
-                          />
-                        </div>
-                        {isReferralFromUrl ? (
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/50 rounded-none px-3 py-1.5 flex items-center shrink-0 mb-0.5 h-[34px] font-mono">
-                            Terpasang
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={handleApplyReferral}
-                            disabled={isValidatingReferral || !referralCodeInput.trim()}
-                            className="bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] hover:text-white px-4 py-2 rounded-none text-[10px] uppercase tracking-widest font-bold transition-all disabled:opacity-50 cursor-pointer h-[34px] flex items-center justify-center shrink-0 mb-0.5"
-                          >
-                            {isValidatingReferral ? "Cek..." : "Gunakan"}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    {referralMessage && (
-                      <p className={`mt-1.5 text-[10px] font-mono ${referralMessage.type === "error" ? "text-red-500" : "text-blue-500"}`}>
-                        {referralMessage.text}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  form="checkout-form"
-                  disabled={isSubmitting}
-                  className="w-full py-3.5 bg-black dark:bg-white text-white dark:text-black hover:bg-[#bc151b] dark:hover:bg-[#bc151b] hover:text-white dark:hover:text-white font-bold text-[11px] uppercase tracking-widest rounded-none transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer border border-transparent"
-                >
-                  {isSubmitting ? "Membuat QRIS..." : "Daftar & Bayar dengan QRIS"}
+              <div className={styles.actionsRow}>
+                <button type="button" onClick={runRestore} className={styles.btnGold}>
+                  <RotateCcw size={16} aria-hidden="true" />
+                  <span>Cek ulang pesanan</span>
                 </button>
-
-                <div className="mt-3.5 text-[10px] text-zinc-500 font-mono leading-normal">
-                  Pembayaran QRIS diproses melalui Mayar dan diverifikasi otomatis. Kredensial login langsung dikirim ke email setelah pembayaran berhasil.
-                </div>
+                <button
+                  type="button"
+                  onClick={clearOrderAndRestart}
+                  className={styles.btnOutline}
+                >
+                  <span>Mulai pendaftaran baru</span>
+                </button>
               </div>
+            </div>
+          </div>
+        ) : screen === "paid" && activeOrder ? (
+          <div className={styles.singleCol}>
+            <CompletionStep order={activeOrder} headingRef={completionHeadingRef} />
+          </div>
+        ) : screen === "registration" ? (
+          <div className={styles.grid}>
+            <IdentityStep
+              values={formData}
+              errors={formErrors}
+              onChange={handleFieldChange}
+              onSubmit={handleSubmitRegistration}
+            />
+            <PackageStep
+              selectedPackage={selectedPackage}
+              quote={quote}
+              voucherInput={voucherInput}
+              appliedVoucher={appliedVoucher}
+              voucherMessage={voucherMessage}
+              isValidatingVoucher={isValidatingVoucher}
+              referralInput={referralInput}
+              appliedReferral={appliedReferral}
+              referralMessage={referralMessage}
+              isValidatingReferral={isValidatingReferral}
+              isReferralFromUrl={isReferralFromUrl}
+              isSubmitting={isSubmitting}
+              submitError={submitError}
+              onVoucherInputChange={setVoucherInput}
+              onApplyVoucher={handleApplyVoucher}
+              onRemoveVoucher={handleRemoveVoucher}
+              onReferralInputChange={setReferralInput}
+              onApplyReferral={handleApplyReferral}
+              onRemoveReferral={handleRemoveReferral}
+              onOpenBenefits={() => setIsBenefitsModalOpen(true)}
+              onRetryQuote={() => refreshQuote(appliedVoucher?.code)}
+            />
+          </div>
+        ) : activeOrder && (
+          <div className={styles.grid}>
+            <PaymentStep
+              order={activeOrder}
+              remainingMs={remainingMs}
+              invoiceError={invoiceError}
+              isRetryingInvoice={isRetryingInvoice}
+              isCheckingStatus={isCheckingStatus}
+              statusNote={statusNote}
+              headingRef={paymentHeadingRef}
+              onRetryInvoice={handleRetryInvoice}
+              onCheckStatus={checkStatusNow}
+              onRestart={handleRestartAfterExpiry}
+            />
+            <div className={styles.summaryCol}>
+              <OrderSummary
+                selectedPackage={selectedPackage}
+                quote={quote}
+                activeOrder={activeOrder}
+              />
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       <Modal
         isOpen={isBenefitsModalOpen}
         onClose={() => setIsBenefitsModalOpen(false)}
-        title="Fasilitas Termasuk"
-        subtitle={selectedPackage?.name || "Paket Advanced"}
+        title="Fasilitas paket"
+        subtitle={selectedPackage.name || "Membership Panggung Kreator"}
       >
-        <div className="space-y-3">
-          {selectedPackage?.benefits ? (
-            selectedPackage.benefits.map(
-              (benefit, idx: number) =>
-                benefit.isIncluded && (
-                  <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-700 dark:text-zinc-300 font-medium">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{benefit.text}</span>
-                  </div>
-                ),
-            )
+        <ul className={styles.benefitsList}>
+          {selectedPackage.benefits && selectedPackage.benefits.length > 0 ? (
+            selectedPackage.benefits.map((benefit, idx) => {
+              const included = benefit.isIncluded !== false;
+              return (
+                <li
+                  key={idx}
+                  className={`${styles.benefitItem} ${included ? "" : styles.benefitExcluded}`}
+                >
+                  {included ? (
+                    <CheckCircle2
+                      size={18}
+                      aria-hidden="true"
+                      style={{ flex: "none", marginTop: 2, color: "#15803d" }}
+                    />
+                  ) : (
+                    <XCircle
+                      size={18}
+                      aria-hidden="true"
+                      style={{ flex: "none", marginTop: 2, color: "var(--pk-ink-muted)" }}
+                    />
+                  )}
+                  <span>{benefit.text}</span>
+                </li>
+              );
+            })
           ) : (
-            <div className="flex items-start gap-2.5 text-xs text-zinc-700 dark:text-zinc-300 font-medium">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-              <span>Akses Penuh Keanggotaan Panggung Kreator</span>
-            </div>
+            <li className={styles.benefitItem}>
+              <CheckCircle2
+                size={18}
+                aria-hidden="true"
+                style={{ flex: "none", marginTop: 2, color: "#15803d" }}
+              />
+              <span>Akses penuh keanggotaan Panggung Kreator.</span>
+            </li>
           )}
-        </div>
+        </ul>
       </Modal>
     </div>
   );

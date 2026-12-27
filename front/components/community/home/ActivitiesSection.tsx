@@ -93,8 +93,8 @@ export function ActivitiesSection() {
             </h2>
           </div>
           <p className={styles.pLead} style={{ marginTop: 0 }}>
-            Open Mic hanyalah satu dari sembilan format praktik rutin yang kami
-            jalankan untuk melatih tiga pilar keterampilan secara seimbang.
+            Sembilan format praktik rutin yang kami jalankan untuk melatih tiga
+            pilar keterampilan secara seimbang.
           </p>
         </div>
 

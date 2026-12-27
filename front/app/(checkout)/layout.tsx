@@ -6,11 +6,10 @@ export default function CheckoutLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-white text-[#2c2c2c] dark:bg-[#2c2c2c] dark:text-white transition-colors duration-300 min-h-screen flex flex-col font-sans selection:bg-[#2c2c2c] selection:text-white dark:selection:bg-white dark:selection:text-[#2c2c2c]">
-      <main className="flex-grow">
+    <div className="pk-shell bg-[var(--pk-canvas)] text-[var(--pk-ink)] transition-colors duration-300 min-h-screen flex flex-col font-sans selection:bg-[var(--community-gold)] selection:text-[#0E0E10]">
+      <main id="main-content" className="flex-grow">
         {children}
       </main>
     </div>
   );
 }
-

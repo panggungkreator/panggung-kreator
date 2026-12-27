@@ -567,3 +567,59 @@ html {
     animation: modal-desktop-out 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 }
+
+/* Public and member design tokens. Opt in through .pk-shell. */
+.pk-shell {
+  --community-gold: #E8C025;
+  --community-gold-hover: #D4AE1B;
+  --pk-gold-line: rgba(232,192,37,0.38);
+  --pk-canvas: #FFFFFF;
+  --pk-surface: #F5F5F7;
+  --pk-well: #ECECEF;
+  --pk-ink: #0E0E10;
+  --pk-ink-2: #52525B;
+  --pk-ink-muted: #767680;
+  --pk-border: #E4E4E7;
+  --pk-border-strong: #18181B;
+  --pk-obsidian: #0B0B0C;
+  --pk-obsidian-card: #151518;
+  --pk-obsidian-ink: #F4F4F5;
+  --pk-obsidian-muted: #A1A1AA;
+  --pk-gold-ink: #7a5c00;
+  --pk-stabilo: #ffe78a;
+  --pk-max-width: 80rem;
+  --pk-gutter: clamp(22px, 3.2vw, 40px);
+}
+
+.dark .pk-shell {
+  --pk-canvas: #0B0B0C;
+  --pk-surface: #131316;
+  --pk-well: #1F1F23;
+  --pk-ink: #F4F4F5;
+  --pk-ink-2: #A1A1AA;
+  --pk-ink-muted: #8B8B96;
+  --pk-border: rgba(255,255,255,0.12);
+  --pk-border-strong: #F4F4F5;
+  --pk-obsidian: #060607;
+  --pk-obsidian-card: #151518;
+  --community-gold-hover: #F2CE46;
+  --pk-gold-ink: #f2ce46;
+  --pk-stabilo: rgb(232 192 37 / 34%);
+}
+
+.pk-shell :focus-visible {
+  outline: 2px solid var(--community-gold);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .pk-shell { --pk-gutter: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-shell, .pk-shell *, .pk-shell *::before, .pk-shell *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

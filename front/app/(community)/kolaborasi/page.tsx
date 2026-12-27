@@ -1,29 +1,33 @@
 import React from "react";
 import KolaborasiHeroSection from "@/components/kolaborasi/KolaborasiHeroSection";
-import KolaborasiOverviewSection from "@/components/kolaborasi/KolaborasiOverviewSection";
-import KolaborasiAudiensSection from "@/components/kolaborasi/KolaborasiAudiensSection";
-import KolaborasiProgramSection from "@/components/kolaborasi/KolaborasiProgramSection";
+import { KolaborasiBenefits, KolaborasiEcosystem } from "@/components/kolaborasi/KolaborasiEcosystem";
 import KolaborasiPartnerTypeSection from "@/components/kolaborasi/KolaborasiPartnerTypeSection";
-import KolaborasiWhySection from "@/components/kolaborasi/KolaborasiWhySection";
-import KolaborasiCTASection from "@/components/kolaborasi/KolaborasiCTASection";
+import { KolaborasiPartners } from "@/components/kolaborasi/KolaborasiPartners";
+import styles from "@/components/kolaborasi/kolaborasi.module.css";
+import { listPublicPartners } from "@/lib/partners/public-partners";
 import { publicPageMetadata } from "@/lib/seo";
 
 export const metadata = publicPageMetadata(
   "/kolaborasi",
-  "Kolaborasi Komunitas di Bandung",
-  "Kenali program dan peluang kerja sama Panggung Kreator untuk brand, venue, dan komunitas yang ingin berkegiatan bersama di Bandung.",
+  "Kerja Sama & Kolaborasi",
+  "Bentuk kerja sama Panggung Kreator untuk kafe dan venue, kampus, brand, UMKM, media, serta penyelenggara acara di Bandung."
 );
 
-export default function Page() {
+export const dynamic = "force-dynamic";
+
+export default async function KolaborasiPage() {
+  const partnersResult = await listPublicPartners();
+
   return (
-    <div className="overflow-x-hidden">
+    <div className={styles.page}>
       <KolaborasiHeroSection />
-      <KolaborasiOverviewSection />
-      <KolaborasiAudiensSection />
-      <KolaborasiProgramSection />
+      <KolaborasiEcosystem />
       <KolaborasiPartnerTypeSection />
-      <KolaborasiWhySection />
-      <KolaborasiCTASection />
+      <KolaborasiBenefits />
+      <KolaborasiPartners
+        status={partnersResult.status}
+        partners={partnersResult.partners}
+      />
     </div>
   );
 }

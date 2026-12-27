@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useStoryTabs } from "./useStoryTabs";
 import Image from "next/image";
 import styles from "./home.module.css";
 
@@ -69,10 +69,10 @@ const PILLAR_SLIDES: PillarSlide[] = [
     title: "Personal Branding",
     eyebrow: "PILAR 03 · TIGA PILAR SETARA",
     story:
-      "Dari sekadar ikut kegiatan, menjadi individu yang jelas karakter dan karyanya hingga siap dikenal lewat direktori Talent dan kolaborasi.",
+      "Dari sekadar ikut kegiatan, menjadi individu yang jelas karakter dan karyanya hingga siap dikenal lewat direktori Performer dan kolaborasi.",
     practices: [
       "Personal Branding Class",
-      "Portofolio Talent",
+      "Portofolio Performer",
       "Networking",
       "Kolaborasi",
     ],
@@ -89,74 +89,12 @@ const PILLAR_SLIDES: PillarSlide[] = [
 ];
 
 export function PillarsSection() {
-  const runwayRef = useRef<HTMLElement | null>(null);
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [meterPct, setMeterPct] = useState(14);
-
-  useEffect(() => {
-    let ticking = false;
-
-    const updateFromScroll = () => {
-      ticking = false;
-      const el = runwayRef.current;
-      if (!el) return;
-
-      const rect = el.getBoundingClientRect();
-      const travel = el.offsetHeight - window.innerHeight;
-      if (travel <= 0) return;
-
-      const prog = Math.min(1, Math.max(0, -rect.top / travel));
-      setMeterPct(Math.max(8, Math.round(prog * 100)));
-      const nextIdx = Math.min(2, Math.floor(prog * 3));
-      setActiveIdx((prev) => (prev === nextIdx ? prev : nextIdx));
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        window.requestAnimationFrame(updateFromScroll);
-      }
-    };
-
-    const initRaf = window.requestAnimationFrame(updateFromScroll);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.cancelAnimationFrame(initRaf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  const handleSelectPillar = (idx: number) => {
-    setActiveIdx(idx);
-    const el = runwayRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const travel = el.offsetHeight - window.innerHeight;
-    if (travel <= 0) return;
-    const targetProgress = (idx + 0.18) / PILLAR_SLIDES.length;
-    window.scrollTo({
-      top: top + travel * targetProgress,
-      behavior: "smooth",
-    });
-  };
-
-  const handleTabKeyDown = (
-    e: React.KeyboardEvent<HTMLButtonElement>,
-    idx: number
-  ) => {
-    if (e.key === "ArrowRight") {
-      e.preventDefault();
-      handleSelectPillar((idx + 1) % PILLAR_SLIDES.length);
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      handleSelectPillar((idx - 1 + PILLAR_SLIDES.length) % PILLAR_SLIDES.length);
-    }
-  };
+  const { runwayRef, activeIdx, manual, tabProps, panelProps, progress: meterPct } =
+    useStoryTabs("pilar", PILLAR_SLIDES.length);
 
   return (
     <section
+      data-manual={manual}
       ref={runwayRef}
       id="pilar"
       aria-label="Tiga pilar komunitas"
@@ -185,9 +123,7 @@ export function PillarsSection() {
                     key={slide.num}
                     type="button"
                     role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleSelectPillar(idx)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    {...tabProps(idx)}
                     className={`${styles.pillarChapBtn} ${
                       isActive ? styles.pillarChapBtnActive : ""
                     }`}
@@ -211,7 +147,7 @@ export function PillarsSection() {
                   style={{ width: `${meterPct}%` }}
                 />
               </div>
-              <span>Scroll untuk cerita pilar</span>
+              <span>Gulir untuk lanjut</span>
             </div>
           </div>
 
@@ -222,6 +158,7 @@ export function PillarsSection() {
               return (
                 <article
                   key={slide.num}
+                  {...panelProps(idx)}
                   className={`${styles.pillarSlide} ${
                     isActive ? styles.pillarSlideActive : ""
                   } ${isPast ? styles.pillarSlidePast : ""}`}
@@ -251,39 +188,12 @@ export function PillarsSection() {
                         className={styles.pillarSketchImg}
                       />
                       <div className={styles.pspCaption}>
-                        <span className={styles.pspLabel}>Sketsa Adegan</span>
                         <div>{slide.sketchCaption}</div>
                       </div>
                     </div>
                   </div>
 
                   <div className={styles.pillarPhotoCol}>
-                    <div className={styles.pillarBridge} aria-hidden="true">
-                      <span className={styles.pillarBridgeTag}>
-                        Praktik nyatanya
-                      </span>
-                      <svg
-                        width="64"
-                        height="30"
-                        viewBox="0 0 68 32"
-                        fill="none"
-                      >
-                        <path
-                          d="M4 22 C 22 6, 44 6, 62 16"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                        />
-                        <path
-                          d="M54 9 L 63 16.5 L 52 21"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </div>
-
                     <div className={styles.pillarMainPhoto}>
                       <Image
                         src={slide.photoSrc}

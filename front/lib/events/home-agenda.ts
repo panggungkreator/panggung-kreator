@@ -1,5 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import {
+  mapPublicPartners,
+  PUBLIC_PARTNER_COLUMNS,
+  PUBLIC_PARTNERS_LIMIT,
+  selectFeaturedPartner,
+  type HomePartnerHighlight,
+  type RawPartnerRow,
+} from "@/lib/partners/public-partners";
+import {
   getTodayWibDateString,
   isRoutineCommunityEventType,
   resolveAgendaComposition,
@@ -11,6 +19,8 @@ import {
   type PublicEventCatalogItem,
   type PublicEventsCatalogResult,
 } from "./public-catalog";
+
+export type { HomePartnerHighlight };
 
 export interface RoutineEventFallback {
   id: string;
@@ -30,17 +40,6 @@ export interface HomeGalleryAlbum {
   event_date: string | null;
   hero_image_url: string;
   description: string | null;
-}
-
-export interface HomePartnerHighlight {
-  id: string;
-  name: string;
-  type: string;
-  logo_url: string | null;
-  description: string;
-  website_url?: string | null;
-  instagram_url?: string | null;
-  is_featured?: boolean;
 }
 
 export type HomeAgendaState =
@@ -190,13 +189,11 @@ export async function loadHomePageData(options?: {
         .limit(4),
       supabase
         .from("partners")
-        .select(
-          "id, name, type, logo_url, description, website_url, instagram_url, is_featured"
-        )
+        .select(PUBLIC_PARTNER_COLUMNS)
         .eq("is_active", true)
         .order("is_featured", { ascending: false })
         .order("order_index", { ascending: true })
-        .limit(24),
+        .limit(PUBLIC_PARTNERS_LIMIT),
       supabase
         .from("system_settings")
         .select("value")
@@ -268,27 +265,11 @@ export async function loadHomePageData(options?: {
       partnerSettled.value.error.message
     );
   } else {
-    partners = (partnerSettled.value.data || [])
-      .filter(
-        (p) =>
-          Boolean(p.name && String(p.name).trim()) &&
-          !/lorem ipsum|dummy text/i.test(String(p.description || ""))
-      )
-      .map((p) => ({
-        id: String(p.id),
-        name: String(p.name).trim(),
-        type: String(p.type || "lainnya").toLowerCase(),
-        logo_url: p.logo_url ? String(p.logo_url) : null,
-        description: String(p.description || "").trim(),
-        website_url: p.website_url ? String(p.website_url).trim() : null,
-        instagram_url: p.instagram_url ? String(p.instagram_url).trim() : null,
-        is_featured: Boolean(p.is_featured),
-      }));
-
-    const candidate = partners.find((p) => p.description.length >= 20);
-    if (candidate) {
-      featuredPartner = candidate;
-    }
+    partners = mapPublicPartners(
+      (partnerSettled.value.data as unknown as RawPartnerRow[] | null) ?? [],
+      PUBLIC_PARTNERS_LIMIT
+    );
+    featuredPartner = selectFeaturedPartner(partners);
   }
 
   let membershipRegistrationOpen: boolean | null = null;

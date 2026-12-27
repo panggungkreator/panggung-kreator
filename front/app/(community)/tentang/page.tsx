@@ -1,4 +1,5 @@
-import React from "react";
+import home from "@/components/community/home/home.module.css";
+import styles from "@/components/tentang/tentang.module.css";
 import TentangHeroSection from "@/components/tentang/TentangHeroSection";
 import TentangAboutSection from "@/components/tentang/TentangAboutSection";
 import TentangHistorySection from "@/components/tentang/TentangHistorySection";
@@ -18,32 +19,15 @@ export const metadata = publicPageMetadata(
 
 export default function Page() {
   return (
-    <div className="overflow-x-hidden">
-      {/* 1. Hero Section */}
+    <div className={`${home.homeRoot} ${styles.page}`}>
       <TentangHeroSection />
-
-      {/* 2. About Section */}
       <TentangAboutSection />
-
-      {/* 3. History Section */}
       <TentangHistorySection />
-
-      {/* 4. Philosophy Section */}
       <TentangPhilosophySection />
-
-      {/* 5. Vision & Mission Section */}
       <TentangVisionSection />
-
-      {/* 6. Values Section (Reused from landing page) */}
       <ValuesSection />
-
-      {/* 7. Timeline Section */}
       <TentangTimelineSection />
-
-      {/* 8. Team Section */}
       <TentangTeamSection />
-
-      {/* 9. CTA Section */}
       <TentangCTASection />
     </div>
   );

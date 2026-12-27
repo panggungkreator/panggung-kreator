@@ -52,7 +52,7 @@ export function QuoteStorySection() {
 
       const el = runwayRef.current;
       if (!el) return;
-      const vh = window.innerHeight;
+      const vh = el.firstElementChild?.clientHeight ?? window.innerHeight;
       const rect = el.getBoundingClientRect();
       const travel = el.offsetHeight - vh;
       if (travel <= 0) return;
@@ -89,11 +89,7 @@ export function QuoteStorySection() {
     const initRaf = window.requestAnimationFrame(updateFromScroll);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
-    const allWordsLit = litCount >= QUOTE_TOKENS.length;
-  const effectiveWaveOffset = allWordsLit ? waveOffset : 320;
-  const isSignoffVisible = allWordsLit && showSignoff;
-
-  return () => {
+    return () => {
       window.cancelAnimationFrame(initRaf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
@@ -116,11 +112,7 @@ export function QuoteStorySection() {
           <p className={styles.quoteStory}>
             {QUOTE_TOKENS.map((token, idx) => {
               const isLit = idx < litCount;
-              const allWordsLit = litCount >= QUOTE_TOKENS.length;
-  const effectiveWaveOffset = allWordsLit ? waveOffset : 320;
-  const isSignoffVisible = allWordsLit && showSignoff;
-
-  return (
+              return (
                 <span
                   key={`${token.text}-${idx}`}
                   className={`${styles.qWord} ${

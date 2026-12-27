@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatWibSchedule } from "@/lib/events/public-catalog";
 import type { HomeAgendaState } from "@/lib/events/home-agenda";
 import { HeroPhotoDeck } from "./HeroPhotoDeck";
@@ -54,12 +55,12 @@ export function HeroIntroSection({ agenda }: HeroIntroSectionProps) {
               </p>
 
               <div className={styles.hcBtns}>
-                <a
-                  href="#membership"
+                <Link
+                  href="/registration"
                   className={`${styles.btn} ${styles.btnInk}`}
                 >
                   Gabung Membership
-                </a>
+                </Link>
                 <a
                   href="#program"
                   className={`${styles.btn} ${styles.btnOutline}`}
@@ -71,26 +72,7 @@ export function HeroIntroSection({ agenda }: HeroIntroSectionProps) {
           </div>
 
           <div className={styles.hcStage}>
-          <div className={styles.hcAnnotation} aria-hidden="true">
-            <span>bukan cuma Open Mic</span>
-            <svg width="36" height="22" viewBox="0 0 38 24" fill="none">
-              <path
-                d="M3 5 C 16 4, 26 9, 29 20"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              <path
-                d="M23 16 L 29.5 21 L 33 14"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-
-          <HeroPhotoDeck featuredEvent={heroFeaturedEvent} />
+            <HeroPhotoDeck featuredEvent={heroFeaturedEvent} />
           </div>
         </div>
       </div>

@@ -1,52 +1,46 @@
 import React from "react";
+import { notFound, redirect } from "next/navigation";
 import { getPackageAction, getPackagesAction } from "@/lib/actions/package-actions";
 import { getCheckoutEnabledSettingAction } from "@/lib/actions/settings-actions";
 import { getCheckoutPricingAction } from "@/lib/actions/checkout-actions";
+import { publicPageMetadata } from "@/lib/seo";
+import { resolveRegistrationEntry } from "./checkout-state";
 import CheckoutClient from "./CheckoutClient";
-import { redirect } from "next/navigation";
-import { notFound } from "next/navigation";
+
+export const metadata = publicPageMetadata(
+  "/registration",
+  "Daftar Membership",
+  "Daftar membership Panggung Kreator, periksa rincian total resmi, dan selesaikan pembayaran dengan aman."
+);
 
 export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ packageId?: string }>;
+  searchParams: Promise<{ packageId?: string; ref?: string; referral?: string }>;
 }) {
-  const isCheckoutEnabled = await getCheckoutEnabledSettingAction();
-  if (!isCheckoutEnabled) {
+  const resolvedParams = await searchParams;
+  const entry = await resolveRegistrationEntry(resolvedParams, {
+    getCheckoutEnabled: getCheckoutEnabledSettingAction,
+    getPackage: getPackageAction,
+    getPackages: getPackagesAction,
+    getPricing: (packageId) => getCheckoutPricingAction(packageId),
+  });
+
+  if (entry.kind === "not_found") {
     notFound();
   }
 
-  let selectedPackage = null;
-  const resolvedParams = await searchParams;
-
-  if (resolvedParams.packageId) {
-    const { data, success } = await getPackageAction(resolvedParams.packageId);
-    if (success && data) {
-      selectedPackage = data;
-    }
-  }
-
-  if (!selectedPackage) {
-    const { data: packages, success } = await getPackagesAction();
-    if (success && packages && packages.length > 0) {
-      selectedPackage =
-        packages.find((p: { is_default?: boolean }) => p.is_default) || packages[0];
-    }
-  }
-
-  if (!selectedPackage) {
+  if (entry.kind === "redirect_home") {
     redirect("/");
   }
 
-  // Hitung harga paket + biaya layanan QRIS (0,7%) 100% di backend
-  const pricingRes = await getCheckoutPricingAction(selectedPackage.id);
-
   return (
     <CheckoutClient
-      selectedPackage={selectedPackage}
-      initialPricing={pricingRes.success ? pricingRes.data : undefined}
+      selectedPackage={entry.selectedPackage}
+      initialQuote={entry.initialQuote}
+      initialReferralParam={entry.initialReferralParam}
     />
   );
 }

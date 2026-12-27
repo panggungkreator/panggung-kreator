@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useStoryTabs } from "./useStoryTabs";
 import Image from "next/image";
 import styles from "./home.module.css";
 
@@ -58,61 +58,12 @@ const JOURNEY_STEPS: JourneyStep[] = [
 ];
 
 export function JourneyStorySection() {
-  const runwayRef = useRef<HTMLElement | null>(null);
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [railPct, setRailPct] = useState(8);
-
-  useEffect(() => {
-    let ticking = false;
-
-    const updateFromScroll = () => {
-      ticking = false;
-      const el = runwayRef.current;
-      if (!el) return;
-
-      const rect = el.getBoundingClientRect();
-      const travel = el.offsetHeight - window.innerHeight;
-      if (travel <= 0) return;
-
-      const prog = Math.min(1, Math.max(0, -rect.top / travel));
-      setRailPct(Math.max(6, Math.round(prog * 100)));
-      const nextIdx = Math.min(3, Math.floor(prog * 4));
-      setActiveIdx((prev) => (prev === nextIdx ? prev : nextIdx));
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        window.requestAnimationFrame(updateFromScroll);
-      }
-    };
-
-    const initRaf = window.requestAnimationFrame(updateFromScroll);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.cancelAnimationFrame(initRaf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
-  const handleSelectStep = (idx: number) => {
-    setActiveIdx(idx);
-    const el = runwayRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const travel = el.offsetHeight - window.innerHeight;
-    if (travel <= 0) return;
-    const targetProgress = (idx + 0.18) / JOURNEY_STEPS.length;
-    window.scrollTo({
-      top: top + travel * targetProgress,
-      behavior: "smooth",
-    });
-  };
+  const { runwayRef, activeIdx, manual, tabProps, panelProps, progress: railPct } =
+    useStoryTabs("journey", JOURNEY_STEPS.length);
 
   return (
     <section
+      data-manual={manual}
       ref={runwayRef}
       id="journey"
       aria-label="Alur bertumbuh anggota"
@@ -129,7 +80,7 @@ export function JourneyStorySection() {
               </h2>
             </div>
             <span className={`${styles.tnum} ${styles.scrollMeter}`}>
-              PHASE 0{activeIdx + 1} / 04 · SCROLL UNTUK LANJUT
+              TAHAP 0{activeIdx + 1} / 04 · GULIR UNTUK LANJUT
             </span>
           </div>
 
@@ -152,8 +103,7 @@ export function JourneyStorySection() {
                   key={step.num}
                   type="button"
                   role="tab"
-                  aria-selected={isActive}
-                  onClick={() => handleSelectStep(idx)}
+                  {...tabProps(idx)}
                   className={`${styles.jNodeBtn} ${
                     isReached ? styles.jNodeReached : ""
                   } ${isActive ? styles.jNodeActive : ""}`}
@@ -179,6 +129,7 @@ export function JourneyStorySection() {
               return (
                 <article
                   key={step.num}
+                  {...panelProps(idx)}
                   className={`${styles.storyPane} ${
                     isActive ? styles.storyPaneActive : ""
                   } ${isPast ? styles.storyPanePast : ""}`}

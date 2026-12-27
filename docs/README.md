@@ -31,6 +31,9 @@ docs/
 | | [`03` · Acara, pembayaran dan beranda](plan/2026-12-23/2026-12-23-03-acara-pembayaran-beranda.md) | Spesifikasi Fase 1–3: tiket, bundel membership, Mayar ke WhatsApp dan redesign adaptif |
 | | [`04` · Talent, latihan dan domain](plan/2026-12-23/2026-12-23-04-talent-latihan-domain.md) · [Simulasi workflow](plan/2026-12-23/2026-12-23-04-workflow-talent.html) | Spesifikasi Fase 4–5 & Paralel: agensi komersial, teleprompter, migrasi `.com` dan metrik pitch deck |
 | | [25 Desember · 01 · Redesign beranda komunitas](plan/2026-12-25/2026-12-25-01-redesign-beranda-komunitas.md) | Rincian UX-01 dan UX-02, tujuh paket implementasi dan pengujian beranda |
+| | [27 Desember · 01 · Performer dan detail Performer](plan/2026-12-27/2026-12-27-01-redesign-performer-dan-detail.md) | PF-01–05 · Direktori, filter kota dan bidang, profil publik, pengalaman, portofolio dan privasi |
+| | [27 Desember · 02 · Kerja Sama](plan/2026-12-27/2026-12-27-02-redesign-kerja-sama.md) | KS-01–05 · Jalur kolaborasi, dokumentasi asli, mitra CMS, kontak dan Media Kit |
+| | [27 Desember · 03 · Registration membership](plan/2026-12-27/2026-12-27-03-redesign-registration.md) | RG-01–07 · Checkout empat tahap, voucher, referral, harga server, QRIS dan pemulihan pesanan |
 | | [plan/](plan/) | Plan detail per tanggal (`YYYY-MM-DD/YYYY-MM-DD-<urutan>-<nama-plan>.md`) |
 | | [Nama dan arsitektur aplikasi latihan](plan/2026-12-22/nama-dan-arsitektur-pangkre.md) | Opsi brand, login member lama, pemisahan data, rekaman privat dan pertanyaan diskusi |
 | | [Analisis audio dan video](plan/2026-12-22/analisis-audio-video-pangkre.md) | Indikator langsung, privasi dan biaya pilot |

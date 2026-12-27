@@ -80,7 +80,8 @@ export function CollaborationShowcase({
           <div className={styles.collabHeadAside}>
             <p className={styles.collabLead}>
               Terbuka untuk aktivasi venue, workshop kampus, sponsorship
-              program, media partner, hingga kebutuhan talent MC dan pembicara.
+              program, media partner, hingga kebutuhan performer, MC, dan
+              pembicara.
             </p>
             <div className={styles.collabActions}>
               <Link

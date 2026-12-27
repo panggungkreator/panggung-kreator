@@ -98,7 +98,7 @@ export function MembershipStudioSection({
   const [tpRunning, setTpRunning] = useState(false);
   const [tpHolding, setTpHolding] = useState(false);
   const [tpSeconds, setTpSeconds] = useState(0);
-  const [tpOffsetY, setTpOffsetY] = useState(0);
+  const scriptRef = useRef<HTMLDivElement>(null);
 
   const holdTimerRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -116,8 +116,18 @@ export function MembershipStudioSection({
     }
 
     const MAX_SECONDS = 60;
-    const MAX_OFFSET_PX = 148;
-    const PX_PER_SECOND = 11;
+    const script = scriptRef.current;
+    const view = script?.parentElement;
+    if (!script || !view) return;
+
+    let distance = 0;
+    const measure = () => {
+      distance = Math.max(0, script.offsetHeight + 2 * script.offsetTop - view.clientHeight);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(script);
+    observer.observe(view);
+    measure();
 
     const step = (now: number) => {
       if (lastFrameRef.current === null) {
@@ -129,7 +139,8 @@ export function MembershipStudioSection({
       elapsedRef.current = Math.min(MAX_SECONDS, elapsedRef.current + dt);
       const nextSec = Math.floor(elapsedRef.current);
       setTpSeconds((prev) => (prev === nextSec ? prev : nextSec));
-      setTpOffsetY((prev) => Math.min(MAX_OFFSET_PX, prev + dt * PX_PER_SECOND));
+      const offset = distance * (elapsedRef.current / MAX_SECONDS);
+      script.style.transform = `translate3d(0, -${offset}px, 0)`;
 
       if (elapsedRef.current >= MAX_SECONDS) {
         setTpRunning(false);
@@ -143,6 +154,7 @@ export function MembershipStudioSection({
     rafRef.current = window.requestAnimationFrame(step);
 
     return () => {
+      observer.disconnect();
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -167,6 +179,7 @@ export function MembershipStudioSection({
       setTpRunning(false);
       return;
     }
+    if (tpSeconds >= 60) handleResetTeleprompter();
     setTpHolding(true);
     holdTimerRef.current = window.setTimeout(() => {
       setTpHolding(false);
@@ -188,6 +201,8 @@ export function MembershipStudioSection({
   const handleHoldKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
+      if (e.repeat) return;
+      if (tpSeconds >= 60) handleResetTeleprompter();
       handleCancelHold();
       setTpRunning((prev) => !prev);
     }
@@ -198,7 +213,7 @@ export function MembershipStudioSection({
     setTpRunning(false);
     elapsedRef.current = 0;
     setTpSeconds(0);
-    setTpOffsetY(0);
+    scriptRef.current?.style.removeProperty("transform");
   };
 
   const selectedStage = STAGES[selectedStageIdx];
@@ -237,7 +252,7 @@ export function MembershipStudioSection({
           </h2>
           <p className={styles.pLead}>
             Satu akun untuk akses grup mingguan anggota, rekam jejak kehadiran,
-            studio teleprompter, misi 6 Stage, dan portofolio talent.
+            studio teleprompter, misi 6 Stage, dan portofolio performer.
           </p>
 
           <ul className={styles.stageBenefits}>
@@ -260,7 +275,7 @@ export function MembershipStudioSection({
               </span>
             </li>
             <li>
-              <strong>Jejaring &amp; Talent</strong>
+              <strong>Jejaring &amp; Performer</strong>
               <span>
                 Sesi networking anggota dan etalase portofolio publik berizin.
               </span>
@@ -330,7 +345,10 @@ export function MembershipStudioSection({
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "stages"}
-                onClick={() => setActiveTab("stages")}
+                onClick={() => {
+                  handleResetTeleprompter();
+                  setActiveTab("stages");
+                }}
                 className={`${styles.studioTab} ${
                   activeTab === "stages" ? styles.studioTabActive : ""
                 }`}
@@ -341,7 +359,10 @@ export function MembershipStudioSection({
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "heat"}
-                onClick={() => setActiveTab("heat")}
+                onClick={() => {
+                  handleResetTeleprompter();
+                  setActiveTab("heat");
+                }}
                 className={`${styles.studioTab} ${
                   activeTab === "heat" ? styles.studioTabActive : ""
                 }`}
@@ -366,7 +387,7 @@ export function MembershipStudioSection({
                     <i />
                     <span>
                       {tpRunning
-                        ? "ON AIR · MEREKAM LATIHAN"
+                        ? "ON AIR · PRATINJAU"
                         : "STANDBY · STUDIO"}
                     </span>
                   </span>
@@ -380,7 +401,7 @@ export function MembershipStudioSection({
                     className={`${styles.tpText} ${
                       tpRunning ? styles.tpTextRunning : ""
                     }`}
-                    style={{ transform: `translate3d(0, -${tpOffsetY}px, 0)` }}
+                    ref={scriptRef}
                   >
                     Halo semuanya, ini latihan perkenalan 60 detik.
                     <br />
@@ -418,7 +439,6 @@ export function MembershipStudioSection({
                       onClick={handleResetTeleprompter}
                       className={`${styles.btn} ${styles.btnGlass}`}
                       style={{
-                        minHeight: 40,
                         padding: "0 14px",
                         fontSize: 13,
                       }}
