@@ -1,7 +1,7 @@
 ﻿"use server";
 
 import { revalidatePath } from "next/cache";
-import { getMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
+import { resolveMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
 import {
   evaluateWhatsAppInvitePreconditions,
   hasConfiguredWhatsAppProvider,
@@ -77,7 +77,7 @@ export async function getMyMembershipWhatsAppAction(): Promise<MembershipWhatsAp
     return {
       status: "active",
       source: "membership_checkout",
-      inviteUrl: getMembershipGroupInvite(),
+      inviteUrl: await resolveMembershipGroupInvite(),
       activationKey: `tx:${paidTxRes.data.id}`,
     };
   }
@@ -86,7 +86,7 @@ export async function getMyMembershipWhatsAppAction(): Promise<MembershipWhatsAp
     return {
       status: "active",
       source: "event_bundle",
-      inviteUrl: getMembershipGroupInvite(),
+      inviteUrl: await resolveMembershipGroupInvite(),
       activationKey: `event:${activeEntRes.data.order_id}`,
     };
   }
@@ -163,7 +163,7 @@ export async function retryMembershipWaDeliveryAction(deliveryId: string) {
     (memberObj as { whatsapp_number?: string } | null)?.whatsapp_number ||
     "";
 
-  const inviteUrl = getMembershipGroupInvite();
+  const inviteUrl = await resolveMembershipGroupInvite();
   const check = evaluateWhatsAppInvitePreconditions({
     whatsappNumber: rawWa,
     waOptIn: true, // admin mengirim ulang atas permintaan / tindak lanjut eksplisit

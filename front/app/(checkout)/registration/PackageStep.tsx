@@ -75,6 +75,7 @@ export interface RegisterActionResponseShape {
     paymentFee: number;
   };
   invoiceError?: string;
+  whatsappGroupUrl?: string | null;
   error?: string;
 }
 
@@ -127,6 +128,7 @@ export function mapRegistrationResultToOrder(
     packageName:
       selectedPackage.name || fallbackPricing?.packageName || "Paket Membership",
     createdAtMs: Date.now(),
+    whatsappGroupUrl: isFree ? (result.whatsappGroupUrl ?? null) : null,
   };
 }
 

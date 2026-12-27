@@ -13,6 +13,11 @@ import {
   DEFAULT_PAYMENT_FEE_SETTINGS,
   type GlobalPaymentFeeSettings,
 } from "@/lib/payments/fee-config";
+import {
+  getMembershipGroupInvite,
+  parseMembershipGroupInviteUrl,
+  WHATSAPP_GROUP_SETTING_KEY,
+} from "@/lib/payments/membership-whatsapp";
 
 // ═══ PAGINATION LIMIT SETTINGS ═══
 
@@ -489,6 +494,117 @@ export async function savePaymentFeeSettingsAction(settings: GlobalPaymentFeeSet
   } catch (err: any) {
     console.error("savePaymentFeeSettingsAction error:", err);
     return { success: false, error: err.message || "Gagal menyimpan pengaturan biaya admin." };
+  }
+}
+
+// ═══ WHATSAPP GROUP INVITE SETTINGS ═══
+
+export interface WhatsAppGroupSettings {
+  inviteUrl: string;
+  envFallbackUrl: string | null;
+}
+
+export async function getWhatsAppGroupSettingsAction(): Promise<WhatsAppGroupSettings> {
+  const envFallbackUrl = getMembershipGroupInvite();
+  try {
+    const supabase = createServiceRoleClient();
+    const { data, error } = await supabase
+      .from("system_settings")
+      .select("value")
+      .eq("key", WHATSAPP_GROUP_SETTING_KEY)
+      .maybeSingle();
+
+    if (error) {
+      console.warn("getWhatsAppGroupSettingsAction query error:", error.message);
+    }
+
+    if (data && typeof data.value === "string") {
+      return {
+        inviteUrl: data.value.trim(),
+        envFallbackUrl,
+      };
+    }
+  } catch (err) {
+    console.warn("getWhatsAppGroupSettingsAction error:", err);
+  }
+
+  return {
+    inviteUrl: "",
+    envFallbackUrl,
+  };
+}
+
+export async function saveWhatsAppGroupSettingsAction(rawInviteUrl: string) {
+  try {
+    const client = await createClient();
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) return { success: false, error: "Silakan masuk sebagai admin." };
+
+    const { data: member } = await client
+      .from("members")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (member?.role !== "admin") {
+      return { success: false, error: "Pengaturan grup WhatsApp hanya dapat diubah oleh admin." };
+    }
+
+    const trimmed = (rawInviteUrl || "").trim();
+    let normalized = "";
+
+    if (trimmed.length > 0) {
+      const parsed = parseMembershipGroupInviteUrl(trimmed);
+      if (!parsed) {
+        return {
+          success: false,
+          error:
+            "Format link grup WhatsApp tidak valid. Gunakan link resmi seperti https://chat.whatsapp.com/AbCdEf123456",
+        };
+      }
+      normalized = parsed;
+    }
+
+    const now = new Date().toISOString();
+    await syncDualOperation(async (db) => {
+      const { error } = await db
+        .from("system_settings")
+        .upsert(
+          {
+            key: WHATSAPP_GROUP_SETTING_KEY,
+            value: normalized,
+            updated_at: now,
+          },
+          { onConflict: "key" }
+        );
+      if (error) throw error;
+      return true;
+    });
+
+    try {
+      const { logAdminActivity } = await import("@/lib/actions/log-actions");
+      await logAdminActivity({
+        adminId: user.id,
+        action: "UPDATE",
+        module: "Settings",
+        targetId: WHATSAPP_GROUP_SETTING_KEY,
+        description: normalized
+          ? "Memperbarui link undangan Grup WhatsApp Member"
+          : "Mengosongkan link undangan Grup WhatsApp Member",
+        oldData: null,
+        newData: { configured: Boolean(normalized) },
+      });
+    } catch (logErr) {
+      console.warn("Notice: Gagal mencatat log setting WhatsApp group:", logErr);
+    }
+
+    revalidatePath("/registration");
+    revalidatePath("/myprofile");
+    revalidatePath("/admin/settings");
+
+    return { success: true, inviteUrl: normalized };
+  } catch (err: any) {
+    console.error("saveWhatsAppGroupSettingsAction error:", err);
+    return { success: false, error: err.message || "Gagal menyimpan link grup WhatsApp." };
   }
 }
 

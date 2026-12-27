@@ -772,7 +772,7 @@ export default function AdminLayout({
                         <span
                           className={`shrink-0 ${isSidebarCollapsed
                             ? `lg:flex lg:items-center lg:justify-center lg:w-9 lg:h-9 lg:rounded-xl lg:transition-all lg:duration-150 ${isDashboardActive
-                              ? "lg:bg-bg-well lg:border lg:border-border-default lg:shadow-xs lg:text-text-primary"
+                              ? "lg:bg-[#ffe78a] dark:lg:bg-[rgba(116,135,87,0.45)] lg:border lg:border-[#f0d365] dark:lg:border-[rgba(116,135,87,0.65)] lg:shadow-xs lg:text-text-primary"
                               : "lg:group-hover:bg-bg-page"
                             }`
                             : ""
@@ -820,7 +820,7 @@ export default function AdminLayout({
                               <span
                                 className={`shrink-0 ${isSidebarCollapsed
                                   ? `lg:flex lg:items-center lg:justify-center lg:w-9 lg:h-9 lg:rounded-xl lg:transition-all lg:duration-150 ${isActive
-                                    ? "lg:bg-bg-well lg:border lg:border-border-default lg:shadow-xs lg:text-text-primary"
+                                    ? "lg:bg-[#ffe78a] dark:lg:bg-[rgba(116,135,87,0.45)] lg:border lg:border-[#f0d365] dark:lg:border-[rgba(116,135,87,0.65)] lg:shadow-xs lg:text-text-primary"
                                     : "lg:group-hover:bg-bg-page"
                                   }`
                                   : ""

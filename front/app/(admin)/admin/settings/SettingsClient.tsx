@@ -22,6 +22,8 @@ import {
   saveCheckoutEnabledSettingAction,
   getPaymentFeeSettingsAction,
   savePaymentFeeSettingsAction,
+  getWhatsAppGroupSettingsAction,
+  saveWhatsAppGroupSettingsAction,
   ReferralCommissionSettings,
   TabVisibilitySettings,
 } from "@/lib/actions/settings-actions";
@@ -37,6 +39,7 @@ import SettingsSidebar, { TabId } from "./SettingsSidebar";
 import UnsavedChangesBar from "./UnsavedChangesBar";
 import GeneralPanel from "./panels/GeneralPanel";
 import PaymentFeePanel from "./panels/PaymentFeePanel";
+import WhatsAppGroupPanel from "./panels/WhatsAppGroupPanel";
 import AbsensiPanel from "./panels/AbsensiPanel";
 import ReferralPanel from "./panels/ReferralPanel";
 import MyProfilePanel from "./panels/MyProfilePanel";
@@ -53,6 +56,8 @@ export default function SettingsClient() {
   const [savedPaginationLimit, setSavedPaginationLimit] = useState(10);
   const [savedCheckoutEnabled, setSavedCheckoutEnabled] = useState(true);
   const [savedPaymentFee, setSavedPaymentFee] = useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
+  const [savedWaInviteUrl, setSavedWaInviteUrl] = useState("");
+  const [waEnvFallbackUrl, setWaEnvFallbackUrl] = useState<string | null>(null);
   const [savedAttendanceEmail, setSavedAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [savedReferral, setSavedReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
@@ -69,6 +74,7 @@ export default function SettingsClient() {
   const [currentPaginationLimit, setCurrentPaginationLimit] = useState(10);
   const [currentCheckoutEnabled, setCurrentCheckoutEnabled] = useState(true);
   const [currentPaymentFee, setCurrentPaymentFee] = useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
+  const [currentWaInviteUrl, setCurrentWaInviteUrl] = useState("");
   const [currentAttendanceEmail, setCurrentAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [currentReferral, setCurrentReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
@@ -86,13 +92,14 @@ export default function SettingsClient() {
     async function loadAllSettings() {
       setIsLoading(true);
       try {
-        const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal, paymentFeeVal] = await Promise.all([
+        const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal, paymentFeeVal, waGroupVal] = await Promise.all([
           getPaginationLimitSettingAction(),
           getAttendanceEmailSettingsAction(),
           getReferralCommissionSettingsAction(),
           getTabVisibilitySettingsAction(),
           getCheckoutEnabledSettingAction(),
           getPaymentFeeSettingsAction(),
+          getWhatsAppGroupSettingsAction(),
         ]);
 
         setSavedPaginationLimit(paginationVal);
@@ -103,6 +110,10 @@ export default function SettingsClient() {
 
         setSavedPaymentFee(paymentFeeVal);
         setCurrentPaymentFee(paymentFeeVal);
+
+        setSavedWaInviteUrl(waGroupVal.inviteUrl);
+        setCurrentWaInviteUrl(waGroupVal.inviteUrl);
+        setWaEnvFallbackUrl(waGroupVal.envFallbackUrl);
 
         setSavedAttendanceEmail(emailVal);
         setCurrentAttendanceEmail(emailVal);
@@ -131,6 +142,8 @@ export default function SettingsClient() {
       currentPaymentFee.mode !== savedPaymentFee.mode ||
       currentPaymentFee.flatAmount !== savedPaymentFee.flatAmount ||
       currentPaymentFee.percentage !== savedPaymentFee.percentage;
+    const isWhatsAppGroupUnsaved =
+      currentWaInviteUrl.trim() !== savedWaInviteUrl.trim();
     const isAbsensiUnsaved =
       currentAttendanceEmail.enabled !== savedAttendanceEmail.enabled ||
       currentAttendanceEmail.copy.subject !== savedAttendanceEmail.copy.subject ||
@@ -147,6 +160,7 @@ export default function SettingsClient() {
     return {
       general: isGeneralUnsaved,
       payment_fee: isPaymentFeeUnsaved,
+      whatsapp_group: isWhatsAppGroupUnsaved,
       absensi: isAbsensiUnsaved,
       referral: isReferralUnsaved,
       myprofile: isMyprofileUnsaved,
@@ -158,6 +172,8 @@ export default function SettingsClient() {
     savedCheckoutEnabled,
     currentPaymentFee,
     savedPaymentFee,
+    currentWaInviteUrl,
+    savedWaInviteUrl,
     currentAttendanceEmail,
     savedAttendanceEmail,
     currentReferral,
@@ -187,6 +203,8 @@ export default function SettingsClient() {
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
     } else if (activeTab === "payment_fee") {
       setCurrentPaymentFee(savedPaymentFee);
+    } else if (activeTab === "whatsapp_group") {
+      setCurrentWaInviteUrl(savedWaInviteUrl);
     } else if (activeTab === "absensi") {
       setCurrentAttendanceEmail(savedAttendanceEmail);
     } else if (activeTab === "referral") {
@@ -210,6 +228,9 @@ export default function SettingsClient() {
     } else if (activeTab === "payment_fee") {
       setCurrentPaymentFee(savedPaymentFee);
       toast.info("Perubahan pengaturan biaya admin dibuang.");
+    } else if (activeTab === "whatsapp_group") {
+      setCurrentWaInviteUrl(savedWaInviteUrl);
+      toast.info("Perubahan link grup WhatsApp dibuang.");
     } else if (activeTab === "absensi") {
       setCurrentAttendanceEmail(savedAttendanceEmail);
       toast.info("Perubahan pengaturan Absensi dibuang.");
@@ -246,6 +267,19 @@ export default function SettingsClient() {
           toast.success("Pengaturan biaya admin global berhasil disimpan!");
         } else {
           toast.error(res.error || "Gagal menyimpan pengaturan biaya admin.");
+        }
+      } else if (activeTab === "whatsapp_group") {
+        const res = await saveWhatsAppGroupSettingsAction(currentWaInviteUrl);
+        if (res.success && res.inviteUrl !== undefined) {
+          setSavedWaInviteUrl(res.inviteUrl);
+          setCurrentWaInviteUrl(res.inviteUrl);
+          toast.success(
+            res.inviteUrl
+              ? "Link Grup WhatsApp Member berhasil disimpan!"
+              : "Link Grup WhatsApp Member berhasil dikosongkan."
+          );
+        } else {
+          toast.error(res.error || "Gagal menyimpan link grup WhatsApp.");
         }
       } else if (activeTab === "absensi") {
         const res = await saveAttendanceEmailSettingsAction(currentAttendanceEmail);
@@ -354,6 +388,14 @@ export default function SettingsClient() {
               <PaymentFeePanel
                 value={currentPaymentFee}
                 onChange={setCurrentPaymentFee}
+              />
+            )}
+
+            {activeTab === "whatsapp_group" && (
+              <WhatsAppGroupPanel
+                inviteUrl={currentWaInviteUrl}
+                envFallbackUrl={waEnvFallbackUrl}
+                onChangeInviteUrl={setCurrentWaInviteUrl}
               />
             )}
 

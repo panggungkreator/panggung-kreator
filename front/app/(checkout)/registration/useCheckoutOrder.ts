@@ -446,6 +446,9 @@ export function useCheckoutOrder() {
     } else if (order.status === "paid") {
       safeRemovePendingOrderId();
       setLiveStatusMessage("Pendaftaran dan pembayaran berhasil dikonfirmasi.");
+      if (order.whatsappGroupUrl) {
+        setAutoRedirectWa(true);
+      }
     }
   }, []);
 

@@ -3,7 +3,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { normalizeWhatsAppInternational } from "@/lib/membership/profile-fields";
-import { getMembershipGroupInvite } from "./membership-whatsapp";
+import { resolveMembershipGroupInvite } from "./membership-whatsapp";
 import { buildAdminMembershipAlertEmail } from "@/lib/email-templates/admin-membership-alert";
 import { SUPER_ADMIN_EMAIL } from "@/lib/constants";
 
@@ -306,7 +306,7 @@ export async function triggerMembershipOnboarding(
   const now = input.activatedAt || new Date();
   const nowIso = now.toISOString();
 
-  const inviteUrl = getMembershipGroupInvite();
+  const inviteUrl = await resolveMembershipGroupInvite();
   const evalResult = evaluateWhatsAppInvitePreconditions({
     whatsappNumber: input.whatsappNumber,
     waOptIn: input.waOptIn,

@@ -1,9 +1,23 @@
 "use client";
 
 import React from "react";
-import { Settings2, QrCode, Gift, LayoutDashboard, Receipt, LucideIcon } from "lucide-react";
+import {
+  Settings2,
+  QrCode,
+  Gift,
+  LayoutDashboard,
+  Receipt,
+  MessageCircle,
+  LucideIcon,
+} from "lucide-react";
 
-export type TabId = "general" | "payment_fee" | "absensi" | "referral" | "myprofile";
+export type TabId =
+  | "general"
+  | "myprofile"
+  | "payment_fee"
+  | "referral"
+  | "whatsapp_group"
+  | "absensi";
 
 export interface TabItem {
   id: TabId;
@@ -12,38 +26,68 @@ export interface TabItem {
   icon: LucideIcon;
 }
 
-export const SETTINGS_TABS: TabItem[] = [
+export interface TabGroup {
+  title: string;
+  items: TabItem[];
+}
+
+export const SETTINGS_TAB_GROUPS: TabGroup[] = [
   {
-    id: "general",
-    label: "General Settings",
-    description: "Informasi & konfigurasi sistem",
-    icon: Settings2,
+    title: "Sistem & Tampilan",
+    items: [
+      {
+        id: "general",
+        label: "General Settings",
+        description: "Pagination, checkout & info sistem",
+        icon: Settings2,
+      },
+      {
+        id: "myprofile",
+        label: "Fitur MyProfile",
+        description: "Toggle visibilitas tab member",
+        icon: LayoutDashboard,
+      },
+    ],
   },
   {
-    id: "payment_fee",
-    label: "Biaya Admin (Fee)",
-    description: "Fee transaksi global (Rp / %)",
-    icon: Receipt,
+    title: "Pembayaran & Komisi",
+    items: [
+      {
+        id: "payment_fee",
+        label: "Biaya Admin (Fee)",
+        description: "Fee transaksi global (Rp / %)",
+        icon: Receipt,
+      },
+      {
+        id: "referral",
+        label: "Referral Code",
+        description: "Pengaturan komisi & reward global",
+        icon: Gift,
+      },
+    ],
   },
   {
-    id: "absensi",
-    label: "Absensi QR Code",
-    description: "Email konfirmasi presensi",
-    icon: QrCode,
-  },
-  {
-    id: "referral",
-    label: "Referral Code",
-    description: "Pengaturan komisi & reward global",
-    icon: Gift,
-  },
-  {
-    id: "myprofile",
-    label: "Fitur MyProfile",
-    description: "Toggle visibilitas tab member",
-    icon: LayoutDashboard,
+    title: "Komunitas & Notifikasi",
+    items: [
+      {
+        id: "whatsapp_group",
+        label: "Grup WhatsApp",
+        description: "Link undangan grup member dinamis",
+        icon: MessageCircle,
+      },
+      {
+        id: "absensi",
+        label: "Absensi QR Code",
+        description: "Email konfirmasi presensi",
+        icon: QrCode,
+      },
+    ],
   },
 ];
+
+export const SETTINGS_TABS: TabItem[] = SETTINGS_TAB_GROUPS.flatMap(
+  (group) => group.items
+);
 
 interface SettingsSidebarProps {
   activeTab: TabId;
@@ -57,9 +101,9 @@ export default function SettingsSidebar({
   unsavedTabs,
 }: SettingsSidebarProps) {
   return (
-    <nav className="w-full space-y-1 lg:sticky lg:top-4">
-      {/* Desktop Vertical Menu / Mobile Horizontal Tabs */}
-      <div className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible pb-2 lg:pb-0 gap-1.5 no-scrollbar">
+    <nav className="w-full lg:sticky lg:top-4">
+      {/* Mobile Horizontal Tabs */}
+      <div className="flex lg:hidden overflow-x-auto pb-2 gap-1.5 no-scrollbar">
         {SETTINGS_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -69,13 +113,13 @@ export default function SettingsSidebar({
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
-              className={`flex items-center justify-between p-3.5 rounded-xl transition-all text-left cursor-pointer shrink-0 min-w-[200px] lg:min-w-0 lg:w-full border ${
+              className={`flex items-center justify-between p-3 rounded-xl transition-all text-left cursor-pointer shrink-0 min-w-[190px] border ${
                 isActive
                   ? "bg-bg-card border-border-default shadow-xs text-text-primary font-bold"
                   : "bg-transparent border-transparent text-text-secondary hover:text-text-primary hover:bg-bg-well/60"
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <div
                   className={`p-2 rounded-lg transition-colors ${
                     isActive
@@ -83,10 +127,10 @@ export default function SettingsSidebar({
                       : "bg-bg-well text-text-secondary"
                   }`}
                 >
-                  <Icon size={16} />
+                  <Icon size={15} />
                 </div>
                 <div>
-                  <div className="text-xs font-bold leading-none flex items-center gap-2">
+                  <div className="text-xs font-bold leading-none flex items-center gap-1.5">
                     <span>{tab.label}</span>
                     {hasUnsaved && (
                       <span
@@ -103,6 +147,60 @@ export default function SettingsSidebar({
             </button>
           );
         })}
+      </div>
+
+      {/* Desktop Grouped Vertical Menu */}
+      <div className="hidden lg:block space-y-5">
+        {SETTINGS_TAB_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-1">
+            <p className="px-3 pb-1 text-[10px] font-mono font-bold uppercase tracking-widest text-text-muted">
+              {group.title}
+            </p>
+            {group.items.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              const hasUnsaved = unsavedTabs[tab.id];
+
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => onTabChange(tab.id)}
+                  className={`flex items-center justify-between p-3 rounded-xl transition-all text-left cursor-pointer w-full border ${
+                    isActive
+                      ? "bg-bg-card border-border-default shadow-xs text-text-primary font-bold"
+                      : "bg-transparent border-transparent text-text-secondary hover:text-text-primary hover:bg-bg-well/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`p-2 rounded-lg transition-colors ${
+                        isActive
+                          ? "bg-text-primary text-bg-card"
+                          : "bg-bg-well text-text-secondary"
+                      }`}
+                    >
+                      <Icon size={15} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold leading-none flex items-center gap-2">
+                        <span>{tab.label}</span>
+                        {hasUnsaved && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"
+                            title="Ada perubahan belum disimpan"
+                          />
+                        )}
+                      </div>
+                      <span className="text-[10px] text-text-secondary block mt-1 font-normal">
+                        {tab.description}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </nav>
   );

@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import Groq from "groq-sdk";
 import nodemailer from "nodemailer";
-import { getMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
+import { resolveMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
@@ -797,6 +797,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       expiredAt: invoiceData?.expiredAt ?? initialExpiredAt,
       invoice: invoiceData,
       invoiceError,
+      whatsappGroupUrl: finalPayableAmount === 0 ? await resolveMembershipGroupInvite() : null,
     };
 
   } catch (error: any) {
@@ -973,7 +974,8 @@ export async function verifyMemberPaymentAction(memberId: string) {
         const memberName = memberToVerify.stage_name || memberToVerify.full_name || "Kreator";
         const memberUsername = memberToVerify.username || memberToVerify.email;
 
-        await transporter.sendMail({
+        const memberGroupInviteUrl = await resolveMembershipGroupInvite();
+    await transporter.sendMail({
           from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
           to: memberToVerify.email,
           subject: "Pembayaran Terkonfirmasi & Kredensial Akun - Panggung Kreator",
@@ -1030,8 +1032,8 @@ export async function verifyMemberPaymentAction(memberId: string) {
                   <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 600; color: #166534;">
                     Akses Grup WhatsApp Panggung Kreator tersedia untuk member aktif.
                   </p>
-                  <a href="${getMembershipGroupInvite() ?? loginUrl}" style="background-color: #25d366; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
-                    ${getMembershipGroupInvite() ? "Gabung ke Grup WhatsApp" : "Buka Akun Membership"}
+                  <a href="${memberGroupInviteUrl ?? loginUrl}" style="background-color: #25d366; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
+                    ${memberGroupInviteUrl ? "Gabung ke Grup WhatsApp" : "Buka Akun Membership"}
                   </a>
                 </div>
 
@@ -1346,7 +1348,7 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
         link: tx.payment_link ?? null,
         expiredAt: tx.expired_at ?? fallbackExpiry,
         packageName: (tx.packages as any)?.name || "Panggung Kreator Membership",
-        whatsappGroupUrl: normalizedStatus === "paid" ? getMembershipGroupInvite() : null,
+        whatsappGroupUrl: normalizedStatus === "paid" ? await resolveMembershipGroupInvite() : null,
       },
     };
   } catch (err) {
@@ -1382,7 +1384,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
     }
 
     if (tx.status === "paid") {
-      return { success: true, status: "paid", whatsappGroupUrl: getMembershipGroupInvite() };
+      return { success: true, status: "paid", whatsappGroupUrl: await resolveMembershipGroupInvite() };
     }
     if (tx.status === "expired") {
       await cleanupExpiredUnpaidOrder(supabaseAdmin, orderId);
@@ -1410,7 +1412,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
     return {
       success: true,
       status: result.status,
-      whatsappGroupUrl: result.status === "paid" ? getMembershipGroupInvite() : null,
+      whatsappGroupUrl: result.status === "paid" ? await resolveMembershipGroupInvite() : null,
     };
   } catch (err) {
     console.error("[checkPaymentStatusAction] Error:", err);
@@ -1445,7 +1447,7 @@ export async function expireAndCleanupOrderAction(orderId: string): Promise<{
     }
 
     if (tx.status === "paid") {
-      return { success: true, status: "paid", whatsappGroupUrl: getMembershipGroupInvite() };
+      return { success: true, status: "paid", whatsappGroupUrl: await resolveMembershipGroupInvite() };
     }
 
     if (tx.mayar_transaction_id) {
@@ -1455,7 +1457,7 @@ export async function expireAndCleanupOrderAction(orderId: string): Promise<{
         minGapSeconds: 0,
       });
       if (checkRes.status === "paid") {
-        return { success: true, status: "paid", whatsappGroupUrl: getMembershipGroupInvite() };
+        return { success: true, status: "paid", whatsappGroupUrl: await resolveMembershipGroupInvite() };
       }
     }
 

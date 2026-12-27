@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { verifyOrderAccess } from "@/lib/events/delivery";
 import { formatRupiah, formatWibSchedule } from "@/lib/events/public-catalog";
-import { getMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
+import { resolveMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
 import { OrderStatusClient } from "./OrderStatusClient";
 
 export const dynamic = "force-dynamic";
@@ -145,7 +145,7 @@ export default async function EventOrderProtectedPage({
     (e) => e.entitlement_type === "membership"
   );
   const groupInviteUrl =
-    membershipEnt?.status === "granted" ? getMembershipGroupInvite() : null;
+    membershipEnt?.status === "granted" ? await resolveMembershipGroupInvite() : null;
   const isConfirmed =
     (order.status === "paid" || order.status === "free") &&
     ticketEnt?.status === "granted";
