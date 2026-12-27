@@ -159,13 +159,6 @@ export function ProfileHeader({
             </div>
           )}
 
-          <div className={styles.contactBlock} data-contact-block="true">
-            <Link href={performer.publicContact.href} className={styles.ctaButton}>
-              <span>{performer.publicContact.label}</span>
-            </Link>
-            <p className={styles.contactNote}>{performer.publicContact.description}</p>
-          </div>
-
           {hasExternalLinks && (
             <div className={styles.linksSection}>
               <span className={styles.linksLabel}>Tautan publik</span>

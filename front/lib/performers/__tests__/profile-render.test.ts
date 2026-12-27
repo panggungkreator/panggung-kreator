@@ -53,7 +53,7 @@ function makeDetail(overrides: Partial<PerformerDetail> = {}): PerformerDetail {
 }
 
 describe("PF-03 render profil dan pengalaman performer", () => {
-  it("merender profil minimal hanya username tanpa undefined, label kosong, dua blok kontak, atau gambar rekaan", () => {
+  it("merender profil minimal hanya username tanpa undefined, label kosong, panel kontak, atau gambar rekaan", () => {
     const minimal = makeDetail({
       username: "hanya-user",
       displayName: "@hanya-user",
@@ -79,8 +79,7 @@ describe("PF-03 render profil dan pengalaman performer", () => {
     expect(html).not.toContain("undefined");
     expect(html).not.toContain("null");
     expect(html).not.toContain("<img");
-    expect(html.match(/data-contact-block="true"/g)).toHaveLength(1);
-    expect(html).toContain('href="/kolaborasi"');
+    expect(html).not.toContain(minimal.publicContact.label);
     expect(html).not.toContain("Booking sekarang");
   });
 
@@ -94,7 +93,8 @@ describe("PF-03 render profil dan pengalaman performer", () => {
     );
 
     expect(html.match(/<h1\b/g)).toHaveLength(1);
-    expect(html.match(/data-contact-block="true"/g)).toHaveLength(1);
+    expect(html).not.toContain(detail.publicContact.label);
+    expect(html).not.toContain(detail.publicContact.description);
     expect(html).toContain('href="/talent?q=MC+Bandung"');
     expect(html).toContain("Alya Panggung");
     expect(html).toContain("Pembawa acara formal dan kasual.");
