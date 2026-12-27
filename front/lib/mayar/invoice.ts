@@ -65,6 +65,22 @@ export function normalizeMayarMobile(raw: string): string {
   return digits || "08000000000";
 }
 
+/**
+ * Formats customer name sent to Mayar by appending the normalized WhatsApp number
+ * so Mayar's "pembayaran diterima" admin email displays the member's WA number.
+ */
+export function formatMayarCustomerName(name: string, rawMobile: string): string {
+  const cleanName = (name || "").replace(/\s+/g, " ").trim() || "Pelanggan";
+  const digits = (rawMobile || "").replace(/\D/g, "");
+  if (!digits) return cleanName;
+
+  const normalizedMobile = normalizeMayarMobile(rawMobile);
+  if (normalizedMobile === "08000000000") return cleanName;
+  if (cleanName.includes(normalizedMobile)) return cleanName;
+
+  return `${cleanName} (${normalizedMobile})`;
+}
+
 function resolveEarlierExpiryIso(
   invoiceExpiryMsOrIso: number | string | undefined,
   fallbackDate: Date,
@@ -98,12 +114,13 @@ function resolveEarlierExpiryIso(
 export async function createQrisInvoice(
   input: CreateQrisInvoiceInput,
 ): Promise<CreateQrisInvoiceResult> {
+  const normalizedMobile = normalizeMayarMobile(input.mobile);
   const data = await mayarFetch<MayarCreateInvoiceResponse>("/invoices/create", {
     method: "POST",
     body: JSON.stringify({
-      name: input.name.trim(),
+      name: formatMayarCustomerName(input.name, input.mobile),
       email: input.email.trim().toLowerCase(),
-      mobile: normalizeMayarMobile(input.mobile),
+      mobile: normalizedMobile,
       description: input.description,
       expiredAt: input.expiredAt.toISOString(),
       paymentMethod: "qris",

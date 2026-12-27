@@ -32,6 +32,7 @@ export interface ActiveOrderState {
   expiredAt: string | null;
   packageName: string;
   createdAtMs: number;
+  whatsappGroupUrl?: string | null;
 }
 
 export interface CheckoutPackage {

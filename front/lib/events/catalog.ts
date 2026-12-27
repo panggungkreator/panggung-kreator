@@ -52,6 +52,9 @@ export interface TicketTypeInput {
   audience: TicketAudience;
   sort_order?: number;
   archived_at?: string | null;
+  fee_mode?: "global" | "custom";
+  fee_type?: "flat" | "percentage" | null;
+  fee_value?: number | null;
 }
 
 export interface EventPrivateAccessInput {

@@ -108,6 +108,7 @@ export default function CheckoutClient({
     liveStatusMessage,
     statusNote,
     isCheckingStatus,
+    autoRedirectWa,
     runRestore,
     checkStatusNow,
     setNewOrder,
@@ -482,7 +483,11 @@ export default function CheckoutClient({
           </div>
         ) : screen === "paid" && activeOrder ? (
           <div className={styles.singleCol}>
-            <CompletionStep order={activeOrder} headingRef={completionHeadingRef} />
+            <CompletionStep
+              order={activeOrder}
+              headingRef={completionHeadingRef}
+              autoRedirectWa={autoRedirectWa}
+            />
           </div>
         ) : screen === "registration" ? (
           <div className={styles.grid}>

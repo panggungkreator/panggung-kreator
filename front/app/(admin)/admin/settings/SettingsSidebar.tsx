@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import { Settings2, QrCode, Gift, LayoutDashboard, LucideIcon } from "lucide-react";
+import { Settings2, QrCode, Gift, LayoutDashboard, Receipt, LucideIcon } from "lucide-react";
 
-export type TabId = "general" | "absensi" | "referral" | "myprofile";
+export type TabId = "general" | "payment_fee" | "absensi" | "referral" | "myprofile";
 
 export interface TabItem {
   id: TabId;
@@ -18,6 +18,12 @@ export const SETTINGS_TABS: TabItem[] = [
     label: "General Settings",
     description: "Informasi & konfigurasi sistem",
     icon: Settings2,
+  },
+  {
+    id: "payment_fee",
+    label: "Biaya Admin (Fee)",
+    description: "Fee transaksi global (Rp / %)",
+    icon: Receipt,
   },
   {
     id: "absensi",

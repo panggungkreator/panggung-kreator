@@ -9,6 +9,10 @@ import {
   isAttendanceEmailCopy,
   type AttendanceEmailSettings,
 } from "@/lib/email-templates/attendance-confirmation";
+import {
+  DEFAULT_PAYMENT_FEE_SETTINGS,
+  type GlobalPaymentFeeSettings,
+} from "@/lib/payments/fee-config";
 
 // ═══ PAGINATION LIMIT SETTINGS ═══
 
@@ -380,6 +384,111 @@ export async function saveCheckoutEnabledSettingAction(enabled: boolean) {
   } catch (err: any) {
     console.error("saveCheckoutEnabledSettingAction error:", err);
     return { success: false, error: err.message || "Gagal menyimpan pengaturan checkout ke database." };
+  }
+}
+
+// ═══ GLOBAL PAYMENT / ADMIN FEE SETTINGS ═══
+
+export async function getPaymentFeeSettingsAction(): Promise<GlobalPaymentFeeSettings> {
+  try {
+    const supabase = createServiceRoleClient();
+    const { data, error } = await supabase
+      .from("system_settings")
+      .select("key, value")
+      .in("key", [
+        "payment_fee_mode",
+        "payment_fee_flat_amount",
+        "payment_fee_percentage",
+      ]);
+
+    if (error) {
+      console.warn("getPaymentFeeSettingsAction query error:", error.message);
+    }
+
+    if (data && data.length > 0) {
+      const map = Object.fromEntries(data.map((item) => [item.key, item.value]));
+      return {
+        mode: map["payment_fee_mode"] === "percentage" ? "percentage" : "flat",
+        flatAmount:
+          map["payment_fee_flat_amount"] !== undefined && map["payment_fee_flat_amount"] !== null
+            ? String(map["payment_fee_flat_amount"])
+            : DEFAULT_PAYMENT_FEE_SETTINGS.flatAmount,
+        percentage:
+          map["payment_fee_percentage"] !== undefined && map["payment_fee_percentage"] !== null
+            ? String(map["payment_fee_percentage"])
+            : DEFAULT_PAYMENT_FEE_SETTINGS.percentage,
+      };
+    }
+  } catch (err) {
+    console.warn("getPaymentFeeSettingsAction error, fallback to defaults:", err);
+  }
+  return DEFAULT_PAYMENT_FEE_SETTINGS;
+}
+
+export async function savePaymentFeeSettingsAction(settings: GlobalPaymentFeeSettings) {
+  try {
+    const client = await createClient();
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) return { success: false, error: "Silakan masuk sebagai admin." };
+
+    const { data: member } = await client
+      .from("members")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (member?.role !== "admin") {
+      return { success: false, error: "Pengaturan biaya admin hanya dapat diubah oleh admin." };
+    }
+
+    const safeMode = settings.mode === "percentage" ? "percentage" : "flat";
+    const parsedFlat = Math.max(0, Math.round(Number(settings.flatAmount) || 0));
+    const parsedPct = Math.min(100, Math.max(0, Number(String(settings.percentage).replace(",", ".")) || 0));
+
+    const normalized: GlobalPaymentFeeSettings = {
+      mode: safeMode,
+      flatAmount: String(parsedFlat),
+      percentage: String(parsedPct),
+    };
+
+    const now = new Date().toISOString();
+    const rows = [
+      { key: "payment_fee_mode", value: normalized.mode, updated_at: now },
+      { key: "payment_fee_flat_amount", value: normalized.flatAmount, updated_at: now },
+      { key: "payment_fee_percentage", value: normalized.percentage, updated_at: now },
+    ];
+
+    await syncDualOperation(async (db) => {
+      const { error } = await db
+        .from("system_settings")
+        .upsert(rows, { onConflict: "key" });
+      if (error) throw error;
+      return true;
+    });
+
+    try {
+      const { logAdminActivity } = await import("@/lib/actions/log-actions");
+      await logAdminActivity({
+        adminId: user.id,
+        action: "UPDATE",
+        module: "Settings",
+        targetId: "payment_fee",
+        description: `Mengubah pengaturan biaya admin global: Mode ${normalized.mode} (${normalized.mode === "percentage" ? `${normalized.percentage}%` : `Rp ${parsedFlat.toLocaleString("id-ID")}`})`,
+        oldData: null,
+        newData: normalized,
+      });
+    } catch (logErr) {
+      console.warn("Notice: Gagal mencatat log setting payment fee:", logErr);
+    }
+
+    revalidatePath("/registration");
+    revalidatePath("/checkout");
+    revalidatePath("/admin/settings");
+    revalidatePath("/admin/packages");
+
+    return { success: true, settings: normalized };
+  } catch (err: any) {
+    console.error("savePaymentFeeSettingsAction error:", err);
+    return { success: false, error: err.message || "Gagal menyimpan pengaturan biaya admin." };
   }
 }
 

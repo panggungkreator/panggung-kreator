@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Ticket,
   Globe,
@@ -24,6 +24,13 @@ import {
   type TicketAudience,
   type TicketTypeInput,
 } from "@/lib/events/catalog";
+import {
+  DEFAULT_PAYMENT_FEE_SETTINGS,
+  normalizeItemFeeOverride,
+  type GlobalPaymentFeeSettings,
+} from "@/lib/payments/fee-config";
+import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
+import ItemFeeSelector from "@/components/admin/ItemFeeSelector";
 import type { EventRegistrationPayload } from "@/lib/actions/event-actions";
 
 export interface RegistrationFormState {
@@ -185,13 +192,21 @@ export function buildRegistrationPayload(
     includes_membership: state.includes_membership,
     terms_version: "v1",
     options: state.options,
-    ticket_types: state.ticket_types.map((t, idx) => ({
-      ...t,
-      name: t.name.trim() || "Umum",
-      price: Math.max(0, Math.round(Number(t.price) || 0)),
-      quota: Math.max(1, Math.round(Number(t.quota) || 1)),
-      sort_order: idx,
-    })),
+    ticket_types: state.ticket_types.map((t, idx) => {
+      const normalizedFee = normalizeItemFeeOverride({
+        fee_mode: t.fee_mode,
+        fee_type: t.fee_type,
+        fee_value: t.fee_value,
+      });
+      return {
+        ...t,
+        name: t.name.trim() || "Umum",
+        price: Math.max(0, Math.round(Number(t.price) || 0)),
+        quota: Math.max(1, Math.round(Number(t.quota) || 1)),
+        sort_order: idx,
+        ...normalizedFee,
+      };
+    }),
     private_access:
       state.delivery_mode === "online" ||
       state.private_access.meeting_url?.trim() ||
@@ -229,6 +244,15 @@ export function RegistrationSettingsFields({
   lockEnabledToggle = false,
 }: RegistrationSettingsFieldsProps) {
   const [previewMode, setPreviewMode] = useState<"guest" | "member" | null>(null);
+  const [globalFeeSettings, setGlobalFeeSettings] = useState<GlobalPaymentFeeSettings>(
+    DEFAULT_PAYMENT_FEE_SETTINGS
+  );
+
+  useEffect(() => {
+    getPaymentFeeSettingsAction()
+      .then((res) => setGlobalFeeSettings(res))
+      .catch(() => {});
+  }, []);
 
   const patch = (partial: Partial<RegistrationFormState>) => {
     onChange({ ...value, ...partial });
@@ -666,73 +690,102 @@ export function RegistrationSettingsFields({
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {value.ticket_types.map((ticket, idx) => (
                 <div
                   key={ticket.id || idx}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-xl border border-border-default/70 bg-bg-well/30"
+                  className="p-3 rounded-xl border border-border-default/70 bg-bg-well/30 space-y-2.5"
                 >
-                  <div className="sm:col-span-4">
-                    <label className="text-[10px] text-text-muted block mb-1">Nama Tiket</label>
-                    <input
-                      type="text"
-                      value={ticket.name}
-                      onChange={(e) => updateTicket(idx, { name: e.target.value })}
-                      placeholder="Umum"
-                      className="w-full h-9 px-2.5 text-xs rounded-lg border border-border-default bg-card text-text-primary"
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <label className="text-[10px] text-text-muted block mb-1">Harga (Rp, 0 = Gratis)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1000}
-                      value={ticket.price}
-                      onChange={(e) =>
-                        updateTicket(idx, { price: Math.max(0, parseInt(e.target.value, 10) || 0) })
-                      }
-                      className="w-full h-9 px-2.5 text-xs font-mono rounded-lg border border-border-default bg-card text-text-primary"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="text-[10px] text-text-muted block mb-1">Kuota</label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={ticket.quota}
-                      onChange={(e) =>
-                        updateTicket(idx, { quota: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                      }
-                      className="w-full h-9 px-2.5 text-xs font-mono rounded-lg border border-border-default bg-card text-text-primary"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 flex items-end gap-1.5">
-                    <div className="flex-1 min-w-0">
-                      <label className="text-[10px] text-text-muted block mb-1">Syarat Peserta</label>
-                      <select
-                        value={ticket.audience}
-                        onChange={(e) =>
-                          updateTicket(idx, { audience: e.target.value as TicketAudience })
-                        }
-                        className="w-full h-9 px-2 text-xs rounded-lg border border-border-default bg-card text-text-primary"
-                      >
-                        <option value="public">Umum</option>
-                        <option value="member">Khusus Member</option>
-                        <option value="invite">Undangan</option>
-                      </select>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div className="sm:col-span-4">
+                      <label className="text-[10px] text-text-muted block mb-1">Nama Tiket</label>
+                      <input
+                        type="text"
+                        value={ticket.name}
+                        onChange={(e) => updateTicket(idx, { name: e.target.value })}
+                        placeholder="Umum"
+                        className="w-full h-9 px-2.5 text-xs rounded-lg border border-border-default bg-card text-text-primary"
+                      />
                     </div>
-                    {value.multiTicket && value.ticket_types.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label="Hapus kategori tiket"
-                        onClick={() => removeTicket(idx)}
-                        className="h-9 w-9 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 flex items-center justify-center shrink-0 cursor-pointer"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
+                    <div className="sm:col-span-3">
+                      <label className="text-[10px] text-text-muted block mb-1">Harga (Rp, 0 = Gratis)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={1000}
+                        value={ticket.price}
+                        onChange={(e) =>
+                          updateTicket(idx, { price: Math.max(0, parseInt(e.target.value, 10) || 0) })
+                        }
+                        className="w-full h-9 px-2.5 text-xs font-mono rounded-lg border border-border-default bg-card text-text-primary"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-[10px] text-text-muted block mb-1">Kuota</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={ticket.quota}
+                        onChange={(e) =>
+                          updateTicket(idx, { quota: Math.max(1, parseInt(e.target.value, 10) || 1) })
+                        }
+                        className="w-full h-9 px-2.5 text-xs font-mono rounded-lg border border-border-default bg-card text-text-primary"
+                      />
+                    </div>
+                    <div className="sm:col-span-3 flex items-end gap-1.5">
+                      <div className="flex-1 min-w-0">
+                        <label className="text-[10px] text-text-muted block mb-1">Syarat Peserta</label>
+                        <select
+                          value={ticket.audience}
+                          onChange={(e) =>
+                            updateTicket(idx, { audience: e.target.value as TicketAudience })
+                          }
+                          className="w-full h-9 px-2 text-xs rounded-lg border border-border-default bg-card text-text-primary"
+                        >
+                          <option value="public">Umum</option>
+                          <option value="member">Khusus Member</option>
+                          <option value="invite">Undangan</option>
+                        </select>
+                      </div>
+                      {value.multiTicket && value.ticket_types.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label="Hapus kategori tiket"
+                          onClick={() => removeTicket(idx)}
+                          className="h-9 w-9 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {ticket.price > 0 && (
+                    <ItemFeeSelector
+                      compact
+                      globalSettings={globalFeeSettings}
+                      samplePrice={ticket.price}
+                      label={`Biaya Admin Tiket "${ticket.name || "Umum"}"`}
+                      value={{
+                        fee_mode: ticket.fee_mode === "custom" ? "custom" : "global",
+                        fee_type: ticket.fee_type === "percentage" ? "percentage" : "flat",
+                        fee_value:
+                          ticket.fee_value !== undefined && ticket.fee_value !== null
+                            ? String(ticket.fee_value)
+                            : "1000",
+                      }}
+                      onChange={(nextFee) =>
+                        updateTicket(idx, {
+                          fee_mode: nextFee.fee_mode,
+                          fee_type: nextFee.fee_mode === "custom" ? nextFee.fee_type : null,
+                          fee_value:
+                            nextFee.fee_mode === "custom"
+                              ? Number(String(nextFee.fee_value).replace(",", ".")) || 0
+                              : null,
+                        })
+                      }
+                    />
+                  )}
                 </div>
               ))}
             </div>

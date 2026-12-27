@@ -719,21 +719,21 @@ export default function AdminLayout({
           >
 
             {isLoadingUser ? (
-              <nav className="py-5 space-y-6 px-4 animate-pulse select-none">
+              <nav className={`py-5 space-y-6 ${isSidebarCollapsed ? "px-4 lg:px-2" : "px-4"} animate-pulse select-none`}>
                 {/* Dashboard skeleton */}
-                <div className="flex items-center gap-3 px-2 py-2">
+                <div className={`flex items-center ${isSidebarCollapsed ? "gap-3 px-2 lg:justify-center lg:px-0" : "gap-3 px-2"} py-2`}>
                   <div className="w-4.5 h-4.5 bg-zinc-200 dark:bg-zinc-800 rounded shrink-0" />
-                  <div className="h-3 w-20 bg-zinc-200 dark:bg-zinc-800 rounded" />
+                  <div className={`h-3 w-20 bg-zinc-200 dark:bg-zinc-800 rounded ${isSidebarCollapsed ? "lg:hidden" : ""}`} />
                 </div>
 
                 {/* Group 1 */}
                 <div className="space-y-3 pt-2">
-                  <div className="h-2 w-16 bg-zinc-200 dark:bg-zinc-800 rounded px-1" />
+                  <div className={`h-2 w-16 bg-zinc-200 dark:bg-zinc-800 rounded px-1 ${isSidebarCollapsed ? "lg:hidden" : ""}`} />
                   <div className="space-y-3">
                     {[1, 2, 3, 4].map((i) => (
-                      <div key={i} className="flex items-center gap-3 px-2 py-1">
+                      <div key={i} className={`flex items-center ${isSidebarCollapsed ? "gap-3 px-2 lg:justify-center lg:px-0" : "gap-3 px-2"} py-1`}>
                         <div className="w-4 h-4 bg-zinc-200 dark:bg-zinc-800 rounded shrink-0" />
-                        <div className="h-2.5 w-24 bg-zinc-200 dark:bg-zinc-800 rounded" />
+                        <div className={`h-2.5 w-24 bg-zinc-200 dark:bg-zinc-800 rounded ${isSidebarCollapsed ? "lg:hidden" : ""}`} />
                       </div>
                     ))}
                   </div>
@@ -741,12 +741,12 @@ export default function AdminLayout({
 
                 {/* Group 2 */}
                 <div className="space-y-3 pt-2">
-                  <div className="h-2 w-12 bg-zinc-200 dark:bg-zinc-800 rounded px-1" />
+                  <div className={`h-2 w-12 bg-zinc-200 dark:bg-zinc-800 rounded px-1 ${isSidebarCollapsed ? "lg:hidden" : ""}`} />
                   <div className="space-y-3">
                     {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-center gap-3 px-2 py-1">
+                      <div key={i} className={`flex items-center ${isSidebarCollapsed ? "gap-3 px-2 lg:justify-center lg:px-0" : "gap-3 px-2"} py-1`}>
                         <div className="w-4 h-4 bg-zinc-200 dark:bg-zinc-800 rounded shrink-0" />
-                        <div className="h-2.5 w-28 bg-zinc-200 dark:bg-zinc-800 rounded" />
+                        <div className={`h-2.5 w-28 bg-zinc-200 dark:bg-zinc-800 rounded ${isSidebarCollapsed ? "lg:hidden" : ""}`} />
                       </div>
                     ))}
                   </div>
@@ -755,21 +755,38 @@ export default function AdminLayout({
             ) : (
               <nav className="py-5 space-y-5">
                 {/* Dashboard (Always at top, no module constraint) */}
-                <div className="px-2">
-                  <Link
-                    href={getCleanHref("/admin")}
-                    title="Dashboard"
-                    className={`flex items-center ${isSidebarCollapsed ? "lg:justify-center lg:px-0" : "gap-3 px-2"} rounded-md py-2 text-xs font-semibold tracking-wider transition-all duration-150 ${pathname === getCleanHref("/admin") || pathname === getCleanHref("/admin/")
-                      ? "text-text-primary border-l-[3px] border-text-primary pl-[13px] rounded-l-none font-bold"
-                      : "text-text-secondary hover:text-text-primary hover:bg-bg-page"
-                      }`}
-                  >
-                    <LayoutDashboard size={15} className="shrink-0" />
-                    <span className={`${isSidebarCollapsed ? "lg:hidden" : ""} ${pathname === getCleanHref("/admin") || pathname === getCleanHref("/admin/") ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}`}>
-                      Dashboard
-                    </span>
-                  </Link>
-                </div>
+                {(() => {
+                  const isDashboardActive =
+                    pathname === getCleanHref("/admin") ||
+                    pathname === getCleanHref("/admin/");
+                  return (
+                    <div className={isSidebarCollapsed ? "px-2 lg:px-0" : "px-2"}>
+                      <Link
+                        href={getCleanHref("/admin")}
+                        title="Dashboard"
+                        className={`group flex items-center ${isSidebarCollapsed ? "gap-3 px-2 lg:justify-center lg:px-0 lg:py-1.5" : "gap-3 px-2"} rounded-md py-2 text-xs font-semibold tracking-wider transition-all duration-150 ${isDashboardActive
+                          ? `text-text-primary border-l-[3px] border-text-primary pl-[13px] ${isSidebarCollapsed ? "lg:border-l-0 lg:pl-0 lg:rounded-none" : ""} rounded-l-none font-bold`
+                          : `text-text-secondary hover:text-text-primary hover:bg-bg-page ${isSidebarCollapsed ? "lg:hover:bg-transparent" : ""}`
+                          }`}
+                      >
+                        <span
+                          className={`shrink-0 ${isSidebarCollapsed
+                            ? `lg:flex lg:items-center lg:justify-center lg:w-9 lg:h-9 lg:rounded-xl lg:transition-all lg:duration-150 ${isDashboardActive
+                              ? "lg:bg-bg-well lg:border lg:border-border-default lg:shadow-xs lg:text-text-primary"
+                              : "lg:group-hover:bg-bg-page"
+                            }`
+                            : ""
+                            }`}
+                        >
+                          <LayoutDashboard size={15} />
+                        </span>
+                        <span className={`${isSidebarCollapsed ? "lg:hidden" : ""} ${isDashboardActive ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}`}>
+                          Dashboard
+                        </span>
+                      </Link>
+                    </div>
+                  );
+                })()}
 
                 {/* Grouped Menus */}
                 {navGroups.map((group) => {
@@ -795,12 +812,22 @@ export default function AdminLayout({
                               key={item.href}
                               href={cleanHref}
                               title={item.label}
-                              className={`flex items-center ${isSidebarCollapsed ? "lg:justify-center lg:px-0" : "gap-2.5 px-4"} py-3 text-xs font-semibold tracking-wider transition-all duration-150 ${isActive
-                                ? "text-text-primary border-l-[3px] border-text-primary pl-[13px] rounded-l-none font-bold"
-                                : "text-text-secondary hover:text-text-primary hover:bg-bg-page"
+                              className={`group flex items-center ${isSidebarCollapsed ? "gap-2.5 px-4 lg:justify-center lg:px-0 lg:py-1.5" : "gap-2.5 px-4"} py-3 text-xs font-semibold tracking-wider transition-all duration-150 ${isActive
+                                ? `text-text-primary border-l-[3px] border-text-primary pl-[13px] ${isSidebarCollapsed ? "lg:border-l-0 lg:pl-0" : ""} rounded-l-none font-bold`
+                                : `text-text-secondary hover:text-text-primary hover:bg-bg-page ${isSidebarCollapsed ? "lg:hover:bg-transparent" : ""}`
                                 }`}
                             >
-                              <span className="shrink-0">{item.icon}</span>
+                              <span
+                                className={`shrink-0 ${isSidebarCollapsed
+                                  ? `lg:flex lg:items-center lg:justify-center lg:w-9 lg:h-9 lg:rounded-xl lg:transition-all lg:duration-150 ${isActive
+                                    ? "lg:bg-bg-well lg:border lg:border-border-default lg:shadow-xs lg:text-text-primary"
+                                    : "lg:group-hover:bg-bg-page"
+                                  }`
+                                  : ""
+                                  }`}
+                              >
+                                {item.icon}
+                              </span>
                               <span className={`truncate ${isSidebarCollapsed ? "lg:hidden" : ""} ${isActive ? "highlight-stabilo highlight-stabilo-nav font-bold" : ""}`}>
                                 {item.label}
                               </span>

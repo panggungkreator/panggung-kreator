@@ -20,14 +20,26 @@ export interface MinimalStorage {
 
 export function applyOrderStatusTransition(
   order: ActiveOrderState | null,
-  nextStatus: "pending" | "paid" | "expired"
+  nextStatus: "pending" | "paid" | "expired",
+  whatsappGroupUrl?: string | null
 ): ActiveOrderState | null {
   if (!order) return null;
   // Status paid adalah terminal yang selalu menang atas respons terlambat
-  if (order.status === "paid") return order;
+  if (order.status === "paid") {
+    if (whatsappGroupUrl && !order.whatsappGroupUrl) {
+      return { ...order, whatsappGroupUrl };
+    }
+    return order;
+  }
   if (order.status === "expired" && nextStatus === "pending") return order;
   if (order.status === nextStatus) return order;
-  return { ...order, status: nextStatus };
+  return {
+    ...order,
+    status: nextStatus,
+    ...(nextStatus === "paid" && whatsappGroupUrl !== undefined
+      ? { whatsappGroupUrl }
+      : {}),
+  };
 }
 
 export function getPollDelayMs(elapsedMs: number): number {
@@ -41,8 +53,9 @@ export interface OrderPollerOptions {
   checkStatus: (orderId: string) => Promise<{
     success: boolean;
     status?: "pending" | "paid" | "expired";
+    whatsappGroupUrl?: string | null;
   }>;
-  onStatus: (status: "pending" | "paid" | "expired") => void;
+  onStatus: (status: "pending" | "paid" | "expired", whatsappGroupUrl?: string | null) => void;
 }
 
 export function createOrderPoller(options: OrderPollerOptions) {
@@ -64,7 +77,7 @@ export function createOrderPoller(options: OrderPollerOptions) {
       const res = await options.checkStatus(options.orderId);
       if (stopped) return;
       if (res.success && res.status) {
-        options.onStatus(res.status);
+        options.onStatus(res.status, res.whatsappGroupUrl);
         if (res.status === "paid" || res.status === "expired") {
           stopped = true;
           clearTimer();
@@ -105,7 +118,7 @@ export function createOrderPoller(options: OrderPollerOptions) {
 }
 
 export type CountdownZeroOutcome =
-  | { outcome: "paid" }
+  | { outcome: "paid"; whatsappGroupUrl?: string | null }
   | { outcome: "expired" }
   | { outcome: "still_pending" }
   | { outcome: "failed" };
@@ -114,14 +127,18 @@ export async function handleOrderCountdownZero(
   orderId: string,
   expireAction: (
     id: string
-  ) => Promise<{ success: boolean; status?: "paid" | "expired" | "pending" }>,
+  ) => Promise<{
+    success: boolean;
+    status?: "paid" | "expired" | "pending";
+    whatsappGroupUrl?: string | null;
+  }>,
   removeStorageKey: (key: string) => void
 ): Promise<CountdownZeroOutcome> {
   try {
     const res = await expireAction(orderId);
     if (res.success && res.status === "paid") {
       removeStorageKey(ORDER_STORAGE_KEY);
-      return { outcome: "paid" };
+      return { outcome: "paid", whatsappGroupUrl: res.whatsappGroupUrl };
     }
     if (res.success && res.status === "expired") {
       removeStorageKey(ORDER_STORAGE_KEY);
@@ -191,6 +208,7 @@ export async function restoreSavedOrder(
           expiredAt: res.data.expiredAt,
           packageName: res.data.packageName,
           createdAtMs: Date.now(),
+          whatsappGroupUrl: res.data.whatsappGroupUrl ?? null,
         },
       };
     }
@@ -249,6 +267,7 @@ export function useCheckoutOrder() {
   const [liveStatusMessage, setLiveStatusMessage] = useState("");
   const [statusNote, setStatusNote] = useState("");
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+  const [autoRedirectWa, setAutoRedirectWa] = useState(false);
 
   const activeOrderIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -291,12 +310,19 @@ export function useCheckoutOrder() {
   }, []);
 
   const applyStatusForOrder = useCallback(
-    (orderId: string, status: "pending" | "paid" | "expired") => {
+    (
+      orderId: string,
+      status: "pending" | "paid" | "expired",
+      whatsappGroupUrl?: string | null
+    ) => {
       if (activeOrderIdRef.current !== orderId) return;
       if (status === "paid") {
         safeRemovePendingOrderId();
         setStatusNote("");
         setLiveStatusMessage("Pembayaran berhasil dikonfirmasi.");
+        if (whatsappGroupUrl) {
+          setAutoRedirectWa(true);
+        }
       } else if (status === "expired") {
         safeRemovePendingOrderId();
         setStatusNote("");
@@ -304,7 +330,7 @@ export function useCheckoutOrder() {
       }
       setActiveOrder((prev) => {
         if (!prev || prev.orderId !== orderId) return prev;
-        return applyOrderStatusTransition(prev, status);
+        return applyOrderStatusTransition(prev, status, whatsappGroupUrl);
       });
     },
     []
@@ -339,7 +365,7 @@ export function useCheckoutOrder() {
           );
           if (cancelled || activeOrderIdRef.current !== orderId) return;
           if (res.outcome === "paid") {
-            applyStatusForOrder(orderId, "paid");
+            applyStatusForOrder(orderId, "paid", res.whatsappGroupUrl);
           } else if (res.outcome === "expired") {
             applyStatusForOrder(orderId, "expired");
           } else {
@@ -369,7 +395,8 @@ export function useCheckoutOrder() {
       createdAtMs: orderCreatedAtMs,
       isDocumentHidden: () => typeof document !== "undefined" && document.hidden,
       checkStatus: checkPaymentStatusAction,
-      onStatus: (status) => applyStatusForOrder(orderId, status),
+      onStatus: (status, whatsappGroupUrl) =>
+        applyStatusForOrder(orderId, status, whatsappGroupUrl),
     });
 
     poller.start();
@@ -395,7 +422,7 @@ export function useCheckoutOrder() {
       const res = await checkPaymentStatusAction(orderId);
       if (activeOrderIdRef.current !== orderId) return;
       if (res.success && res.status) {
-        applyStatusForOrder(orderId, res.status);
+        applyStatusForOrder(orderId, res.status, res.whatsappGroupUrl);
         if (res.status === "pending") {
           setStatusNote("Status masih menunggu pembayaran.");
         }
@@ -428,6 +455,7 @@ export function useCheckoutOrder() {
     setStatusNote("");
     setActiveOrder(null);
     setLiveStatusMessage("");
+    setAutoRedirectWa(false);
   }, []);
 
   return {
@@ -439,6 +467,7 @@ export function useCheckoutOrder() {
     liveStatusMessage,
     statusNote,
     isCheckingStatus,
+    autoRedirectWa,
     runRestore,
     checkStatusNow,
     setNewOrder,

@@ -6,6 +6,13 @@ import { Plus, Trash2, ArrowLeft, Save, GripVertical } from "lucide-react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import Link from "next/link";
 import { createPackageAction, updatePackageAction } from "@/lib/actions/package-actions";
+import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
+import ItemFeeSelector, { type ItemFeeValue } from "@/components/admin/ItemFeeSelector";
+import {
+  DEFAULT_PAYMENT_FEE_SETTINGS,
+  normalizeItemFeeOverride,
+  type GlobalPaymentFeeSettings,
+} from "@/lib/payments/fee-config";
 
 const formatRupiah = (value: string) => {
   const numberString = value.replace(/\D/g, "");
@@ -18,10 +25,25 @@ export default function PackageForm({ initialData = null }: { initialData?: any 
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [globalFeeSettings, setGlobalFeeSettings] = useState<GlobalPaymentFeeSettings>(
+    DEFAULT_PAYMENT_FEE_SETTINGS
+  );
 
   useEffect(() => {
     setIsMounted(true);
+    getPaymentFeeSettingsAction()
+      .then((res) => setGlobalFeeSettings(res))
+      .catch(() => {});
   }, []);
+
+  const [feeConfig, setFeeConfig] = useState<ItemFeeValue>({
+    fee_mode: initialData?.fee_mode === "custom" ? "custom" : "global",
+    fee_type: initialData?.fee_type === "percentage" ? "percentage" : "flat",
+    fee_value:
+      initialData?.fee_value !== undefined && initialData?.fee_value !== null
+        ? String(initialData.fee_value)
+        : "1000",
+  });
 
   const [formData, setFormData] = useState({
     name: initialData?.name || "",
@@ -98,8 +120,15 @@ export default function PackageForm({ initialData = null }: { initialData?: any 
     e.preventDefault();
     setIsSubmitting(true);
 
+    const normalizedFee = normalizeItemFeeOverride({
+      fee_mode: feeConfig.fee_mode,
+      fee_type: feeConfig.fee_type,
+      fee_value: feeConfig.fee_value,
+    });
+
     const payload = {
       ...formData,
+      ...normalizedFee,
       benefits,
     };
 
@@ -216,6 +245,14 @@ export default function PackageForm({ initialData = null }: { initialData?: any 
                 />
               </div>
             </div>
+
+            <ItemFeeSelector
+              value={feeConfig}
+              onChange={setFeeConfig}
+              globalSettings={globalFeeSettings}
+              samplePrice={parseInt(formData.price.replace(/\D/g, ""), 10) || 0}
+              label="Biaya Admin Transaksi (Fee Membership)"
+            />
 
             <div>
               <label className="block text-[11px] font-semibold text-text-secondary mb-1.5">

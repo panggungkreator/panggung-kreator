@@ -154,7 +154,7 @@ describe("RG-06 siklus hidup pesanan, polling, cleanup, restore, dan layar seles
     expect(storage.has(ORDER_STORAGE_KEY)).toBe(false);
   });
 
-  it("merender CompletionStep dengan ringkasan pesanan dan tautan /myprofile", () => {
+  it("merender CompletionStep dengan ringkasan pesanan, tombol grup WA jika ada, dan tautan /myprofile", () => {
     const html = renderToStaticMarkup(
       createElement(CompletionStep, {
         order: { ...PENDING_ORDER, status: "paid" },
@@ -164,5 +164,20 @@ describe("RG-06 siklus hidup pesanan, polling, cleanup, restore, dan layar seles
     expect(html).toContain("PK-AKAD-7777");
     expect(html).toContain("49.343");
     expect(html).toContain('href="/myprofile"');
+    expect(html).not.toContain("Gabung Grup WhatsApp Member");
+
+    const htmlWithWa = renderToStaticMarkup(
+      createElement(CompletionStep, {
+        order: {
+          ...PENDING_ORDER,
+          status: "paid",
+          whatsappGroupUrl: "https://chat.whatsapp.com/InviteCode123",
+        },
+        autoRedirectWa: true,
+      })
+    );
+    expect(htmlWithWa).toContain('href="https://chat.whatsapp.com/InviteCode123"');
+    expect(htmlWithWa).toContain("Gabung Grup WhatsApp Member");
+    expect(htmlWithWa).toContain("Mengarahkan otomatis ke Grup WhatsApp Member dalam 3 detik");
   });
 });

@@ -6,6 +6,9 @@ import { checkPermission } from "@/lib/check-permission";
 import { getDevClient, syncDualOperation } from "@/lib/supabase/dual-sync";
 import { revalidatePath } from "next/cache";
 import {
+  normalizeItemFeeOverride,
+} from "@/lib/payments/fee-config";
+import {
   writeEventCreate,
   writeEventDelete,
   writeEventUpdate,
@@ -202,6 +205,11 @@ async function upsertLocalRegistrationConfig(
 
   for (let i = 0; i < ticketList.length; i++) {
     const t = ticketList[i];
+    const normalizedFee = normalizeItemFeeOverride({
+      fee_mode: t.fee_mode,
+      fee_type: t.fee_type,
+      fee_value: t.fee_value,
+    });
     const row = {
       event_id: eventId,
       name: t.name.trim() || "Umum",
@@ -212,6 +220,9 @@ async function upsertLocalRegistrationConfig(
       audience: t.audience || "public",
       sort_order: t.sort_order ?? i,
       archived_at: t.archived_at || null,
+      fee_mode: normalizedFee.fee_mode,
+      fee_type: normalizedFee.fee_type,
+      fee_value: normalizedFee.fee_value,
       updated_at: new Date().toISOString(),
     };
 
@@ -581,6 +592,9 @@ export async function publishTicketedEventAction(eventId: string) {
       audience: t.audience,
       sort_order: t.sort_order,
       archived_at: t.archived_at,
+      fee_mode: t.fee_mode === "custom" ? "custom" : "global",
+      fee_type: t.fee_type === "percentage" ? "percentage" : t.fee_type === "flat" ? "flat" : null,
+      fee_value: t.fee_value !== undefined && t.fee_value !== null ? Number(t.fee_value) : null,
     })),
     private_access: privateRes.data
       ? {

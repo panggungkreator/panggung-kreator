@@ -12,7 +12,11 @@ import {
   confirmPaymentWithRewardAction,
   sendReferralRewardNotificationEmail,
 } from "./referral-actions";
-import { getReferralCommissionSettingsAction } from "./settings-actions";
+import {
+  getPaymentFeeSettingsAction,
+  getReferralCommissionSettingsAction,
+} from "./settings-actions";
+import type { ItemFeeOverride } from "@/lib/payments/fee-config";
 import { createQrisInvoice } from "@/lib/mayar/invoice";
 import { MayarError } from "@/lib/mayar/client";
 import { parsePaymentDetail } from "@/lib/mayar/payment-detail";
@@ -62,17 +66,23 @@ export async function getCheckoutPricingAction(
 
     let basePrice = 49000;
     let packageName = "Paket Advanced";
+    let itemFeeOverride: ItemFeeOverride | null = null;
 
     if (packageId) {
       const { data: pkg } = await supabaseAdmin
         .from("packages")
-        .select("name, price")
+        .select("name, price, fee_mode, fee_type, fee_value")
         .eq("id", packageId)
         .maybeSingle();
 
       if (pkg) {
         basePrice = parsePackagePrice(pkg.price, 49000);
         if (pkg.name) packageName = pkg.name;
+        itemFeeOverride = {
+          fee_mode: pkg.fee_mode,
+          fee_type: pkg.fee_type,
+          fee_value: pkg.fee_value,
+        };
       }
     }
 
@@ -112,11 +122,14 @@ export async function getCheckoutPricingAction(
       cleanVoucherCode = voucher.code;
     }
 
+    const feeSettings = await getPaymentFeeSettingsAction();
     const breakdown = computeCheckoutPricing({
       basePrice,
       discountType,
       discountValue,
       includeQrisFee: provider === "mayar",
+      feeSettings,
+      itemFeeOverride,
     });
 
     return {
@@ -539,16 +552,22 @@ export async function registerMemberAction(payload: CheckoutPayload) {
     const paymentProvider = getActivePaymentProvider();
     let validBasePrice = 49000;
     let packageName = "Panggung Kreator Membership";
+    let packageFeeOverride: ItemFeeOverride | null = null;
     if (payload.packageId) {
       const { data: pkg } = await supabaseAdmin
         .from("packages")
-        .select("name, price")
+        .select("name, price, fee_mode, fee_type, fee_value")
         .eq("id", payload.packageId)
         .single();
 
       if (pkg) {
         validBasePrice = parsePackagePrice(pkg.price, 49000);
         if (pkg.name) packageName = pkg.name;
+        packageFeeOverride = {
+          fee_mode: pkg.fee_mode,
+          fee_type: pkg.fee_type,
+          fee_value: pkg.fee_value,
+        };
       }
     }
 
@@ -587,11 +606,14 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       }
     }
 
+    const feeSettings = await getPaymentFeeSettingsAction();
     const pricing = computeCheckoutPricing({
       basePrice: validBasePrice,
       discountType: voucherDiscountType,
       discountValue: voucherDiscountValue,
       includeQrisFee: paymentProvider === "mayar",
+      feeSettings,
+      itemFeeOverride: packageFeeOverride,
     });
 
     // Handle Referral Code Validation & Attribution
@@ -1255,6 +1277,7 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
     link: string | null;
     expiredAt: string | null;
     packageName: string;
+    whatsappGroupUrl?: string | null;
   };
   error?: string;
 }> {
@@ -1323,6 +1346,7 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
         link: tx.payment_link ?? null,
         expiredAt: tx.expired_at ?? fallbackExpiry,
         packageName: (tx.packages as any)?.name || "Panggung Kreator Membership",
+        whatsappGroupUrl: normalizedStatus === "paid" ? getMembershipGroupInvite() : null,
       },
     };
   } catch (err) {
@@ -1338,6 +1362,7 @@ export async function getCheckoutOrderStateAction(orderId: string): Promise<{
 export async function checkPaymentStatusAction(orderId: string): Promise<{
   success: boolean;
   status?: "pending" | "paid" | "expired";
+  whatsappGroupUrl?: string | null;
   error?: string;
 }> {
   try {
@@ -1357,7 +1382,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
     }
 
     if (tx.status === "paid") {
-      return { success: true, status: "paid" };
+      return { success: true, status: "paid", whatsappGroupUrl: getMembershipGroupInvite() };
     }
     if (tx.status === "expired") {
       await cleanupExpiredUnpaidOrder(supabaseAdmin, orderId);
@@ -1385,6 +1410,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
     return {
       success: true,
       status: result.status,
+      whatsappGroupUrl: result.status === "paid" ? getMembershipGroupInvite() : null,
     };
   } catch (err) {
     console.error("[checkPaymentStatusAction] Error:", err);
@@ -1400,6 +1426,7 @@ export async function checkPaymentStatusAction(orderId: string): Promise<{
 export async function expireAndCleanupOrderAction(orderId: string): Promise<{
   success: boolean;
   status?: "paid" | "expired" | "pending";
+  whatsappGroupUrl?: string | null;
 }> {
   try {
     if (!isValidOrderId(orderId)) {
@@ -1418,7 +1445,7 @@ export async function expireAndCleanupOrderAction(orderId: string): Promise<{
     }
 
     if (tx.status === "paid") {
-      return { success: true, status: "paid" };
+      return { success: true, status: "paid", whatsappGroupUrl: getMembershipGroupInvite() };
     }
 
     if (tx.mayar_transaction_id) {
@@ -1428,7 +1455,7 @@ export async function expireAndCleanupOrderAction(orderId: string): Promise<{
         minGapSeconds: 0,
       });
       if (checkRes.status === "paid") {
-        return { success: true, status: "paid" };
+        return { success: true, status: "paid", whatsappGroupUrl: getMembershipGroupInvite() };
       }
     }
 

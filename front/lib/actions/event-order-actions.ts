@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createEventInvoice, checkEventPayment } from "@/lib/payments/event-orders";
 import { processMembershipFulfillment } from "@/lib/events/fulfillment";
 import { issueOrderMagicToken, processConfirmationDelivery } from "@/lib/events/delivery";
+import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
+import { calculateDynamicFee } from "@/lib/payments/fee-config";
 
 export async function reserveAndCheckoutEventOrderAction(input: {
   registrationId: string;
@@ -19,13 +21,44 @@ export async function reserveAndCheckoutEventOrderAction(input: {
     input.requestKey?.trim() ||
     `req_${input.registrationId}_${crypto.randomBytes(6).toString("hex")}`;
 
+  // Hitung biaya admin dinamis (ikut global atau custom per kategori tiket)
+  let feeAmount = 0;
+  const { data: regRow } = await supabaseAdmin
+    .from("event_registrations")
+    .select("ticket_type_id")
+    .eq("id", input.registrationId)
+    .maybeSingle();
+
+  if (regRow?.ticket_type_id) {
+    const [{ data: ticketRow }, globalFeeSettings] = await Promise.all([
+      supabaseAdmin
+        .from("event_ticket_types")
+        .select("price, fee_mode, fee_type, fee_value")
+        .eq("id", regRow.ticket_type_id)
+        .maybeSingle(),
+      getPaymentFeeSettingsAction(),
+    ]);
+
+    if (ticketRow && Number(ticketRow.price) > 0) {
+      feeAmount = calculateDynamicFee(
+        Number(ticketRow.price),
+        globalFeeSettings,
+        {
+          fee_mode: ticketRow.fee_mode,
+          fee_type: ticketRow.fee_type,
+          fee_value: ticketRow.fee_value,
+        }
+      ).feeAmount;
+    }
+  }
+
   const { data: rows, error: rpcErr } = await supabaseAdmin.rpc(
     "reserve_event_order",
     {
       p_registration_id: input.registrationId,
       p_request_key: requestKey,
       p_hold_minutes: 15,
-      p_fee_amount: 0,
+      p_fee_amount: feeAmount,
     }
   );
 

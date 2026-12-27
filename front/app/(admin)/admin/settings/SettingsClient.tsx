@@ -20,9 +20,15 @@ import {
   savePaginationLimitSettingAction,
   getCheckoutEnabledSettingAction,
   saveCheckoutEnabledSettingAction,
+  getPaymentFeeSettingsAction,
+  savePaymentFeeSettingsAction,
   ReferralCommissionSettings,
   TabVisibilitySettings,
 } from "@/lib/actions/settings-actions";
+import {
+  DEFAULT_PAYMENT_FEE_SETTINGS,
+  type GlobalPaymentFeeSettings,
+} from "@/lib/payments/fee-config";
 import {
   DEFAULT_ATTENDANCE_EMAIL_SETTINGS,
   type AttendanceEmailSettings,
@@ -30,6 +36,7 @@ import {
 import SettingsSidebar, { TabId } from "./SettingsSidebar";
 import UnsavedChangesBar from "./UnsavedChangesBar";
 import GeneralPanel from "./panels/GeneralPanel";
+import PaymentFeePanel from "./panels/PaymentFeePanel";
 import AbsensiPanel from "./panels/AbsensiPanel";
 import ReferralPanel from "./panels/ReferralPanel";
 import MyProfilePanel from "./panels/MyProfilePanel";
@@ -45,6 +52,7 @@ export default function SettingsClient() {
   // Saved States (from DB)
   const [savedPaginationLimit, setSavedPaginationLimit] = useState(10);
   const [savedCheckoutEnabled, setSavedCheckoutEnabled] = useState(true);
+  const [savedPaymentFee, setSavedPaymentFee] = useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
   const [savedAttendanceEmail, setSavedAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [savedReferral, setSavedReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
@@ -60,6 +68,7 @@ export default function SettingsClient() {
   // Current Working States (Form)
   const [currentPaginationLimit, setCurrentPaginationLimit] = useState(10);
   const [currentCheckoutEnabled, setCurrentCheckoutEnabled] = useState(true);
+  const [currentPaymentFee, setCurrentPaymentFee] = useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
   const [currentAttendanceEmail, setCurrentAttendanceEmail] = useState<AttendanceEmailSettings>(DEFAULT_ATTENDANCE_EMAIL_SETTINGS);
   const [currentReferral, setCurrentReferral] = useState<ReferralCommissionSettings>({
     mode: "flat",
@@ -77,12 +86,13 @@ export default function SettingsClient() {
     async function loadAllSettings() {
       setIsLoading(true);
       try {
-        const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal] = await Promise.all([
+        const [paginationVal, emailVal, referralVal, tabVisVal, checkoutVal, paymentFeeVal] = await Promise.all([
           getPaginationLimitSettingAction(),
           getAttendanceEmailSettingsAction(),
           getReferralCommissionSettingsAction(),
           getTabVisibilitySettingsAction(),
           getCheckoutEnabledSettingAction(),
+          getPaymentFeeSettingsAction(),
         ]);
 
         setSavedPaginationLimit(paginationVal);
@@ -90,6 +100,9 @@ export default function SettingsClient() {
 
         setSavedCheckoutEnabled(checkoutVal);
         setCurrentCheckoutEnabled(checkoutVal);
+
+        setSavedPaymentFee(paymentFeeVal);
+        setCurrentPaymentFee(paymentFeeVal);
 
         setSavedAttendanceEmail(emailVal);
         setCurrentAttendanceEmail(emailVal);
@@ -114,6 +127,10 @@ export default function SettingsClient() {
     const isGeneralUnsaved =
       currentPaginationLimit !== savedPaginationLimit ||
       currentCheckoutEnabled !== savedCheckoutEnabled;
+    const isPaymentFeeUnsaved =
+      currentPaymentFee.mode !== savedPaymentFee.mode ||
+      currentPaymentFee.flatAmount !== savedPaymentFee.flatAmount ||
+      currentPaymentFee.percentage !== savedPaymentFee.percentage;
     const isAbsensiUnsaved =
       currentAttendanceEmail.enabled !== savedAttendanceEmail.enabled ||
       currentAttendanceEmail.copy.subject !== savedAttendanceEmail.copy.subject ||
@@ -129,6 +146,7 @@ export default function SettingsClient() {
 
     return {
       general: isGeneralUnsaved,
+      payment_fee: isPaymentFeeUnsaved,
       absensi: isAbsensiUnsaved,
       referral: isReferralUnsaved,
       myprofile: isMyprofileUnsaved,
@@ -138,6 +156,8 @@ export default function SettingsClient() {
     savedPaginationLimit,
     currentCheckoutEnabled,
     savedCheckoutEnabled,
+    currentPaymentFee,
+    savedPaymentFee,
     currentAttendanceEmail,
     savedAttendanceEmail,
     currentReferral,
@@ -165,6 +185,8 @@ export default function SettingsClient() {
     if (activeTab === "general") {
       setCurrentPaginationLimit(savedPaginationLimit);
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
+    } else if (activeTab === "payment_fee") {
+      setCurrentPaymentFee(savedPaymentFee);
     } else if (activeTab === "absensi") {
       setCurrentAttendanceEmail(savedAttendanceEmail);
     } else if (activeTab === "referral") {
@@ -185,6 +207,9 @@ export default function SettingsClient() {
       setCurrentPaginationLimit(savedPaginationLimit);
       setCurrentCheckoutEnabled(savedCheckoutEnabled);
       toast.info("Perubahan pengaturan umum dibuang.");
+    } else if (activeTab === "payment_fee") {
+      setCurrentPaymentFee(savedPaymentFee);
+      toast.info("Perubahan pengaturan biaya admin dibuang.");
     } else if (activeTab === "absensi") {
       setCurrentAttendanceEmail(savedAttendanceEmail);
       toast.info("Perubahan pengaturan Absensi dibuang.");
@@ -212,6 +237,15 @@ export default function SettingsClient() {
           toast.success("Pengaturan umum berhasil disimpan!");
         } else {
           toast.error(pagRes.error || checkRes.error || "Gagal menyimpan pengaturan umum.");
+        }
+      } else if (activeTab === "payment_fee") {
+        const res = await savePaymentFeeSettingsAction(currentPaymentFee);
+        if (res.success && res.settings) {
+          setSavedPaymentFee(res.settings);
+          setCurrentPaymentFee(res.settings);
+          toast.success("Pengaturan biaya admin global berhasil disimpan!");
+        } else {
+          toast.error(res.error || "Gagal menyimpan pengaturan biaya admin.");
         }
       } else if (activeTab === "absensi") {
         const res = await saveAttendanceEmailSettingsAction(currentAttendanceEmail);
@@ -313,6 +347,13 @@ export default function SettingsClient() {
                 onChangePaginationLimit={setCurrentPaginationLimit}
                 checkoutEnabled={currentCheckoutEnabled}
                 onChangeCheckoutEnabled={setCurrentCheckoutEnabled}
+              />
+            )}
+
+            {activeTab === "payment_fee" && (
+              <PaymentFeePanel
+                value={currentPaymentFee}
+                onChange={setCurrentPaymentFee}
               />
             )}
 

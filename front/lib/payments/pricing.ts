@@ -1,6 +1,13 @@
 import "server-only";
 
-export const QRIS_FEE_FLAT = 1000; // Rp 1.000 flat
+import {
+  calculateDynamicFee,
+  DEFAULT_PAYMENT_FEE_SETTINGS,
+  type GlobalPaymentFeeSettings,
+  type ItemFeeOverride,
+} from "./fee-config";
+
+export const QRIS_FEE_FLAT = 1000; // Fallback default Rp 1.000 flat
 export const QRIS_FEE_RATE = 0;
 
 export interface PricingBreakdown {
@@ -25,10 +32,12 @@ export function parsePackagePrice(rawPrice: unknown, fallback = 49000): number {
   return fallback;
 }
 
-export function calculateQrisFee(subtotal: number): number {
-  const cleanSubtotal = Math.max(0, Math.round(subtotal));
-  if (cleanSubtotal <= 0) return 0;
-  return QRIS_FEE_FLAT;
+export function calculateQrisFee(
+  subtotal: number,
+  globalSettings: GlobalPaymentFeeSettings = DEFAULT_PAYMENT_FEE_SETTINGS,
+  itemOverride?: ItemFeeOverride | null,
+): number {
+  return calculateDynamicFee(subtotal, globalSettings, itemOverride).feeAmount;
 }
 
 export function computeCheckoutPricing({
@@ -36,11 +45,15 @@ export function computeCheckoutPricing({
   discountType,
   discountValue,
   includeQrisFee = true,
+  feeSettings = DEFAULT_PAYMENT_FEE_SETTINGS,
+  itemFeeOverride = null,
 }: {
   basePrice: number;
   discountType?: "nominal" | "percentage" | string | null;
   discountValue?: number | null;
   includeQrisFee?: boolean;
+  feeSettings?: GlobalPaymentFeeSettings;
+  itemFeeOverride?: ItemFeeOverride | null;
 }): PricingBreakdown {
   const cleanBase = Math.max(0, Math.round(basePrice));
   let discountAmount = 0;
@@ -56,7 +69,10 @@ export function computeCheckoutPricing({
   }
 
   const subtotal = Math.max(0, cleanBase - discountAmount);
-  const paymentFee = includeQrisFee ? calculateQrisFee(subtotal) : 0;
+  const feeResult = includeQrisFee
+    ? calculateDynamicFee(subtotal, feeSettings, itemFeeOverride)
+    : { feeAmount: 0, feeRate: 0 };
+  const paymentFee = feeResult.feeAmount;
   const finalAmount = subtotal + paymentFee;
 
   return {
@@ -65,6 +81,6 @@ export function computeCheckoutPricing({
     subtotal,
     paymentFee,
     finalAmount,
-    feeRate: includeQrisFee ? QRIS_FEE_RATE : 0,
+    feeRate: includeQrisFee ? feeResult.feeRate : 0,
   };
 }
