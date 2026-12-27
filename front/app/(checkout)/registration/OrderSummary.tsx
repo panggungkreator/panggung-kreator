@@ -96,7 +96,11 @@ export function OrderSummary({
     "Paket Membership";
 
   return (
-    <aside className={`${styles.summaryPanel} ${styles.registrationPayment}`} aria-labelledby="registration-payment-heading">
+    <aside
+      className={`${styles.summaryPanel} ${styles.registrationPayment}`}
+      aria-labelledby="registration-payment-heading"
+      data-lenis-prevent-wheel
+    >
       <h2 id="registration-payment-heading" className={styles.panelHeading}>
         <span aria-hidden="true">2</span>
         {quote.kind === "ready" && quote.pricing.provider === "mayar"

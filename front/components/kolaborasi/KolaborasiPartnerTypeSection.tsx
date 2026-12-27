@@ -90,7 +90,7 @@ export default function KolaborasiPartnerTypeSection() {
             ))}
           </div>
           <nav className={styles.chapterNav} aria-label="Jalur kerja sama">
-            <ul ref={chapterLinksRef}>
+            <ul ref={chapterLinksRef} data-lenis-prevent-horizontal>
               {partnerPaths.map((path) => (
                 <li key={path.id}>
                   <a

@@ -70,6 +70,8 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
         gsap.registerPlugin(ScrollTrigger);
 
         const lenis = new LenisCtor({
+          // The fixed-height root does not resize when streamed page content grows.
+          content: document.body,
           duration: 1.0,
           easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
           smoothWheel: true,
