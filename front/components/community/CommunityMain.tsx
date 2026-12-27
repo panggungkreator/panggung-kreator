@@ -10,7 +10,7 @@ export function CommunityMain({ children }: { children: React.ReactNode }) {
   return (
     <main
       id="main-content"
-      className={`flex-grow ${isHome ? "pt-0" : "pt-16"}`}
+      className={`flex-grow ${isHome ? "pt-0" : "pt-[72px]"}`}
     >
       {children}
     </main>

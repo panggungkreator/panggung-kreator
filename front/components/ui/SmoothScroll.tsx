@@ -46,6 +46,11 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
   const pathname = usePathname();
 
   useEffect(() => {
+    const hasHash = Boolean(window.location.hash && isSimpleHashSelector(window.location.hash));
+    if (!hasHash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const isAdminRoute = pathname?.startsWith("/admin");
     const isFinePointer = window.matchMedia("(pointer: fine)").matches;
@@ -79,6 +84,9 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
         });
 
         lenisInstance = lenis;
+        if (!hasHash) {
+          lenis.scrollTo(0, { immediate: true });
+        }
         lenis.on("scroll", ScrollTrigger.update);
 
         const tick = (time: number) => {

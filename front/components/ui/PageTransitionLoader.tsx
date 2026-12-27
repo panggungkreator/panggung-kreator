@@ -1,17 +1,25 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import React, { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { HomeLoading } from "@/app/(community)/HomeLoading";
+
+const MIN_VISIBLE_MS = 780;
+const FADE_OUT_MS = 320;
+const SAFETY_TIMEOUT_MS = 5000;
 
 export default function PageTransitionLoader() {
   const pathname = usePathname();
-  const router = useRouter();
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const isNavigatingRef = useRef(false);
+  const [navId, setNavId] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const [visible, setVisible] = useState(false);
 
-  // Check if current hostname or path is for Admin portal
+  const startedAtRef = useRef<number>(0);
+  const isNavigatingRef = useRef(false);
+  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const isHostAdmin =
     typeof window !== "undefined" &&
     (window.location.hostname.startsWith("admin.") ||
@@ -19,56 +27,45 @@ export default function PageTransitionLoader() {
 
   const isAdminRoute = Boolean(pathname?.startsWith("/admin") || isHostAdmin);
 
-  // Always refresh ScrollTrigger on pathname change to fix navigation layout rendering issues
+  const clearTimers = () => {
+    if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    if (unmountTimerRef.current) clearTimeout(unmountTimerRef.current);
+    if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
+  };
+
+  const finishTransition = () => {
+    if (!isNavigatingRef.current) return;
+    isNavigatingRef.current = false;
+
+    if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
+
+    const elapsed = Date.now() - startedAtRef.current;
+    const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
+
+    if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+    dismissTimerRef.current = setTimeout(() => {
+      setVisible(false);
+      if (unmountTimerRef.current) clearTimeout(unmountTimerRef.current);
+      unmountTimerRef.current = setTimeout(() => {
+        setMounted(false);
+      }, FADE_OUT_MS);
+    }, remaining);
+  };
+
+  // Dismiss overlay once the new pathname has committed
   useEffect(() => {
     if (isAdminRoute) return;
-
-    const timer = setTimeout(() => {
-      // Recalculate ScrollTrigger markers for current page elements
-      ScrollTrigger.refresh();
-    }, 450); // layout settle buffer
-
-    return () => clearTimeout(timer);
-  }, [pathname, isAdminRoute]);
-
-  // Handle fading out the loader when pathname changes (meaning route change completed)
-  useEffect(() => {
-    if (isAdminRoute) return;
-
-    if (overlayRef.current && isNavigatingRef.current) {
-      const timer = setTimeout(() => {
-        // Scroll to top of the page instantly
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" as any });
-
-        // Force final recalculation
-        ScrollTrigger.refresh();
-
-        // Fade out transition overlay
-        gsap.to(overlayRef.current, {
-          opacity: 0,
-          duration: 0.35,
-          ease: "power2.inOut",
-          onComplete: () => {
-            if (overlayRef.current) {
-              overlayRef.current.style.pointerEvents = "none";
-              overlayRef.current.style.visibility = "hidden";
-            }
-            document.body.style.overflow = "";
-            isNavigatingRef.current = false;
-          },
-        });
-      }, 350);
-
-      return () => clearTimeout(timer);
+    if (isNavigatingRef.current) {
+      finishTransition();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, isAdminRoute]);
 
-  // Intercept all internal Link / Anchor clicks for page transition
+  // Intercept internal link clicks to trigger the logo loader immediately on navigation
   useEffect(() => {
     if (isAdminRoute) return;
 
     function handleLinkClick(e: MouseEvent) {
-      // Check for modifier keys or non-left click to preserve browser default options
       if (
         e.defaultPrevented ||
         e.button !== 0 ||
@@ -86,68 +83,59 @@ export default function PageTransitionLoader() {
       const href = target.getAttribute("href");
       if (!href) return;
 
-      // Only handle internal routes (starts with / but not external, not hashes, not files)
       const isInternal =
         href.startsWith("/") &&
         !href.startsWith("//") &&
+        !href.startsWith("#") &&
         !href.includes("#") &&
         !target.getAttribute("target") &&
         !target.getAttribute("download");
 
-      if (isInternal) {
-        // Exclude admin pages from full screen transition loading overlay
-        if (href.startsWith("/admin")) {
-          return;
-        }
+      if (!isInternal) return;
+      if (href.startsWith("/admin")) return;
 
-        // If we are already on the same page, do nothing to prevent getting stuck in loading state
-        if (href === pathname) {
-          return;
-        }
+      const nextPath = href.split("?")[0].split("#")[0];
+      const currentPath = window.location.pathname;
+      if (nextPath === currentPath) return;
 
-        e.preventDefault();
+      clearTimers();
+      isNavigatingRef.current = true;
+      startedAtRef.current = Date.now();
+      setVisible(false);
+      setNavId((id) => id + 1);
+      setMounted(true);
+      window.requestAnimationFrame(() => {
+        setVisible(true);
+      });
 
-        isNavigatingRef.current = true;
-        document.body.style.overflow = "hidden";
-
-        if (overlayRef.current) {
-          overlayRef.current.style.visibility = "visible";
-          overlayRef.current.style.pointerEvents = "auto";
-
-          // Fade in the transition overlay
-          gsap.to(overlayRef.current, {
-            opacity: 1,
-            duration: 0.2,
-            ease: "power2.out",
-            onComplete: () => {
-              // Trigger Next.js route change once overlay is fully visible
-              router.push(href);
-            },
-          });
-        }
-      }
+      // Safety dismiss in case navigation is aborted or errors out
+      safetyTimerRef.current = setTimeout(() => {
+        finishTransition();
+      }, SAFETY_TIMEOUT_MS);
     }
 
     document.addEventListener("click", handleLinkClick, { capture: true });
     return () => {
       document.removeEventListener("click", handleLinkClick, { capture: true });
+      clearTimers();
     };
-  }, [router, pathname, isAdminRoute]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdminRoute]);
 
-  // Do not render full-screen transition overlay on Admin portal (Admin uses component/skeleton loading)
-  if (isAdminRoute) {
+  if (isAdminRoute || !mounted) {
     return null;
   }
 
   return (
     <div
-      ref={overlayRef}
-      style={{ opacity: 0, visibility: "hidden", pointerEvents: "none" }}
-      className="fixed inset-0 bg-white dark:bg-[#2c2c2c] text-[#2c2c2c] dark:text-white z-[9999] flex items-center justify-center select-none"
+      className="fixed inset-0 z-[9998] transition-opacity ease-out"
+      style={{
+        opacity: visible ? 1 : 0,
+        transitionDuration: visible ? "180ms" : `${FADE_OUT_MS}ms`,
+        pointerEvents: visible ? "auto" : "none",
+      }}
     >
-      <span className="font-sans text-[12px] uppercase tracking-[0.3em] font-black animate-pulse">
-        loading ...
-      </span>
+      <HomeLoading key={navId} />
     </div>
   );
 }

@@ -42,6 +42,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 
 import SmoothScroll from "@/components/ui/SmoothScroll";
 import TopProgressBar from "@/components/ui/TopProgressBar";
+import PageTransitionLoader from "@/components/ui/PageTransitionLoader";
 import ThemeScript from "@/components/ui/ThemeScript";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
@@ -69,6 +70,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <TopProgressBar />
+        <PageTransitionLoader />
         <SmoothScroll>{children}</SmoothScroll>
         <Toaster />
       </body>

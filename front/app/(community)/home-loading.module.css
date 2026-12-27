@@ -1,11 +1,21 @@
 .screen {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 9998;
   display: grid;
   place-items: center;
   background: #fff;
   color: #605b52;
+}
+
+:global(.dark) .screen {
+  background: #0b0b0c;
+  color: #a1a1aa;
+}
+
+:global(.dark) .left path,
+:global(.dark) .right path {
+  fill: #f4f4f5;
 }
 
 /* Keep links in the shared shell out of the focus order while the overlay covers them. */
@@ -26,28 +36,28 @@
 }
 
 .stem {
-  animation: stem-in 150ms cubic-bezier(.18, .7, .25, 1) both;
+  animation: stem-in 360ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
 }
 
 .head {
-  animation: head-in 140ms ease-out 60ms both;
+  animation: head-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
 }
 
 .head > g {
-  animation: mic-light 2600ms ease-in-out 900ms infinite;
+  animation: mic-light 1900ms ease-in-out 680ms infinite;
 }
 
 .left,
 .right {
-  animation: letters-in 250ms cubic-bezier(.18, .7, .25, 1) 200ms both;
+  animation: letters-in 420ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
 }
 
 .left {
-  --offset: 22px;
+  --offset: 20px;
 }
 
 .right {
-  --offset: -22px;
+  --offset: -20px;
 }
 
 .waiting {
@@ -57,7 +67,7 @@
   justify-items: center;
   gap: 6px;
   font-size: 13px;
-  animation: waiting-in 220ms ease-out 800ms both;
+  animation: waiting-in 320ms ease-out 550ms both;
 }
 
 .waiting p {
@@ -77,7 +87,7 @@
   border-radius: 3px;
   background: #a17a13;
   transform: scaleY(.25);
-  animation: sound-wave 2600ms ease-in-out calc(900ms + var(--beat, 0ms)) infinite;
+  animation: sound-wave 1900ms ease-in-out calc(680ms + var(--beat, 0ms)) infinite;
 }
 
 .meter span:nth-child(2),
