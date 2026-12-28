@@ -69,8 +69,11 @@ export function computeCheckoutPricing({
   }
 
   const subtotal = Math.max(0, cleanBase - discountAmount);
+  const isFullyDiscountedByVoucher = cleanBase > 0 && discountAmount >= cleanBase;
   const feeResult = includeQrisFee
-    ? calculateDynamicFee(subtotal, feeSettings, itemFeeOverride)
+    ? calculateDynamicFee(subtotal, feeSettings, itemFeeOverride, {
+        allowCustomFlatOnZero: !isFullyDiscountedByVoucher,
+      })
     : { feeAmount: 0, feeRate: 0 };
   const paymentFee = feeResult.feeAmount;
   const finalAmount = subtotal + paymentFee;

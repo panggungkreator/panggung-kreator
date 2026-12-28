@@ -721,7 +721,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
 
     // 5. Save Transaction BEFORE calling Mayar (TR-23)
     const txPaymentMethod =
-      pricing.subtotal === 0
+      finalPayableAmount === 0
         ? "Gratis (Voucher 100%)"
         : paymentProvider === "mayar"
           ? "QRIS (Mayar)"
@@ -785,7 +785,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         revalidatePath("/admin/payment");
         revalidatePath("/admin/members");
       }
-    } else if (paymentProvider === "mayar" && pricing.subtotal > 0) {
+    } else if (paymentProvider === "mayar" && finalPayableAmount > 0) {
       const invRes = await createMayarInvoiceAction(orderId);
       if (invRes.success && invRes.data) {
         invoiceData = invRes.data;

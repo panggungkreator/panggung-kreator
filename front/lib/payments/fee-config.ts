@@ -100,11 +100,19 @@ export function calculateDynamicFee(
   subtotal: number,
   globalSettings: GlobalPaymentFeeSettings = DEFAULT_PAYMENT_FEE_SETTINGS,
   itemOverride?: ItemFeeOverride | null,
+  options?: { allowCustomFlatOnZero?: boolean },
 ): { feeAmount: number; feeRate: number; config: EffectiveFeeConfig } {
   const cleanSubtotal = Math.max(0, Math.round(subtotal));
   const config = resolveEffectiveFeeConfig(globalSettings, itemOverride);
 
-  if (cleanSubtotal <= 0 || config.value <= 0) {
+  const isCustomFlatOnZero =
+    Boolean(options?.allowCustomFlatOnZero) &&
+    cleanSubtotal === 0 &&
+    config.source === "custom" &&
+    config.type === "flat" &&
+    config.value > 0;
+
+  if ((cleanSubtotal <= 0 && !isCustomFlatOnZero) || config.value <= 0) {
     return {
       feeAmount: 0,
       feeRate: config.type === "percentage" ? config.value / 100 : 0,

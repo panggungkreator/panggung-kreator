@@ -111,4 +111,36 @@ describe("dynamic payment fee configuration", () => {
     expect(breakdown.paymentFee).toBe(4000);
     expect(breakdown.finalAmount).toBe(84000);
   });
+
+  it("charges custom flat admin fee when package base price is 0, while keeping 100% voucher free", () => {
+    const freePkgWithCustomFee = computeCheckoutPricing({
+      basePrice: 0,
+      includeQrisFee: true,
+      feeSettings: globalFlat,
+      itemFeeOverride: {
+        fee_mode: "custom",
+        fee_type: "flat",
+        fee_value: 500,
+      },
+    });
+    expect(freePkgWithCustomFee.subtotal).toBe(0);
+    expect(freePkgWithCustomFee.paymentFee).toBe(500);
+    expect(freePkgWithCustomFee.finalAmount).toBe(500);
+
+    const voucherFullDiscount = computeCheckoutPricing({
+      basePrice: 100000,
+      discountType: "percentage",
+      discountValue: 100,
+      includeQrisFee: true,
+      feeSettings: globalFlat,
+      itemFeeOverride: {
+        fee_mode: "custom",
+        fee_type: "flat",
+        fee_value: 500,
+      },
+    });
+    expect(voucherFullDiscount.subtotal).toBe(0);
+    expect(voucherFullDiscount.paymentFee).toBe(0);
+    expect(voucherFullDiscount.finalAmount).toBe(0);
+  });
 });

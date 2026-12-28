@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Clock,
@@ -8,6 +8,7 @@ import {
   Search,
   ExternalLink,
   RefreshCw,
+  Loader2,
   Eye,
   Gift,
   Copy,
@@ -145,6 +146,7 @@ export default function PaymentClient({
   const [deleteTarget, setDeleteTarget] = useState<AdminPaymentTransaction | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [isRefreshing, startRefresh] = useTransition();
 
   // Sync state if initialTransactions updates after router.refresh()
   const [prevInitial, setPrevInitial] = useState(initialTransactions);
@@ -301,14 +303,17 @@ export default function PaymentClient({
         </div>
         <button
           type="button"
+          disabled={isRefreshing}
           onClick={() => {
-            router.refresh();
+            startRefresh(() => {
+              router.refresh();
+            });
             toast.success("Data pembayaran diperbarui");
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 text-xs font-bold text-white transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 text-xs font-bold text-white transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Segarkan Data
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+          {isRefreshing ? "Sedang menyegarkan..." : "Segarkan Data"}
         </button>
       </div>
 
@@ -528,7 +533,7 @@ export default function PaymentClient({
                               onClick={() => handleCheckMayarStatus(tx)}
                               disabled={checkingId !== null}
                               className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-bg-well transition-colors cursor-pointer disabled:opacity-40"
-                              title="Cek Status Mayar"
+                              title={checkingId === tx.id ? "Sedang mengecek..." : "Cek Status Mayar"}
                               aria-label="Cek Status Mayar"
                             >
                               <RefreshCw
@@ -553,10 +558,14 @@ export default function PaymentClient({
                               disabled={deletingId === tx.id}
                               onClick={() => setDeleteTarget(tx)}
                               className="p-1.5 rounded-lg text-text-muted hover:text-red-600 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-40"
-                              title="Hapus transaksi belum dibayar"
+                              title={deletingId === tx.id ? "Sedang menghapus..." : "Hapus transaksi belum dibayar"}
                               aria-label="Hapus transaksi"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              {deletingId === tx.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
                             </button>
                           )}
                         </div>
@@ -617,7 +626,7 @@ export default function PaymentClient({
                       <RefreshCw
                         className={`w-3.5 h-3.5 ${checkingId === tx.id ? "animate-spin" : ""}`}
                       />
-                      Cek Mayar
+                      {checkingId === tx.id ? "Sedang mengecek..." : "Cek Mayar"}
                     </button>
                   )}
 
@@ -636,10 +645,14 @@ export default function PaymentClient({
                       disabled={deletingId === tx.id}
                       onClick={() => setDeleteTarget(tx)}
                       className="p-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 transition-colors cursor-pointer disabled:opacity-40"
-                      title="Hapus transaksi"
+                      title={deletingId === tx.id ? "Sedang menghapus..." : "Hapus transaksi"}
                       aria-label="Hapus transaksi"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      {deletingId === tx.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   )}
                 </div>
@@ -685,8 +698,17 @@ export default function PaymentClient({
                 onClick={() => setDeleteTarget(detailTx)}
                 className="flex-1 min-w-[110px] min-h-11 px-3 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                Hapus Data
+                {deletingId === detailTx.id ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    Sedang menghapus...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    Hapus Data
+                  </>
+                )}
               </button>
             )}
             {detailTx?.status === "pending" && detailTx.mayar_transaction_id && (
@@ -697,7 +719,7 @@ export default function PaymentClient({
                 className="flex-1 min-w-[120px] min-h-11 px-3 py-2.5 text-center text-xs font-bold text-white bg-zinc-900 hover:bg-[#bc151b] dark:bg-white dark:text-zinc-900 dark:hover:bg-[#bc151b] dark:hover:text-white rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingId === detailTx.id ? "animate-spin" : ""}`} />
-                {checkingId === detailTx.id ? "Mengecek..." : "Cek Mayar"}
+                {checkingId === detailTx.id ? "Sedang mengecek..." : "Cek Mayar"}
               </button>
             )}
             {detailTx?.payment_link && (
@@ -918,7 +940,7 @@ export default function PaymentClient({
       <DeleteConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
+          if (!open && deletingId === null) setDeleteTarget(null);
         }}
         title={
           deleteTarget?.status === "paid"
@@ -934,6 +956,8 @@ export default function PaymentClient({
         }
         onConfirm={handleConfirmDelete}
         confirmLabel="Hapus Data"
+        loadingLabel="Sedang menghapus..."
+        isLoading={deletingId !== null}
       />
     </div>
   );
