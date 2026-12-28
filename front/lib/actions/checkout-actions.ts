@@ -25,7 +25,7 @@ import {
   parsePackagePrice,
   type PricingBreakdown,
 } from "@/lib/payments/pricing";
-import { checkAndSettleMayarOrder } from "@/lib/payments/settle";
+import { checkAndSettleMayarOrder, settleTransaction } from "@/lib/payments/settle";
 import { checkPermission } from "@/lib/check-permission";
 
 function getActivePaymentProvider(): "mayar" | "manual" {
@@ -729,7 +729,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
 
     const initialExpiredAt = new Date(Date.now() + REGISTRATION_EXPIRY_MS).toISOString();
 
-    const { error: txError } = await supabaseAdmin
+    const { data: insertedTx, error: txError } = await supabaseAdmin
       .from("transactions")
       .insert({
         member_id: user.id,
@@ -747,7 +747,9 @@ export async function registerMemberAction(payload: CheckoutPayload) {
         unique_code: uniqueCode,
         payment_method: txPaymentMethod,
         expired_at: initialExpiredAt,
-      });
+      })
+      .select("id")
+      .single();
 
     if (txError) {
       console.error("[registerMemberAction] Transaction insert error:", txError);
@@ -759,7 +761,7 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       return { success: false, error: txError.message };
     }
 
-    // 6. Create Mayar QRIS invoice (no rollback on failure - TR-25)
+    // 6. Free Payment (Rp 0 / Voucher 100%) langsung dilunasi otomatis; selain itu buat invoice Mayar QRIS
     let invoiceData:
       | {
           qrString: string | null;
@@ -771,7 +773,19 @@ export async function registerMemberAction(payload: CheckoutPayload) {
       | undefined;
     let invoiceError: string | undefined;
 
-    if (paymentProvider === "mayar" && pricing.subtotal > 0) {
+    if (finalPayableAmount === 0 && insertedTx?.id) {
+      const settleRes = await settleTransaction({
+        txId: insertedTx.id,
+        source: "free_checkout",
+        supabaseAdmin,
+      });
+      if (!settleRes.settled && !settleRes.alreadyPaid) {
+        console.error("[registerMemberAction] Gagal settle free payment:", settleRes.error);
+      } else {
+        revalidatePath("/admin/payment");
+        revalidatePath("/admin/members");
+      }
+    } else if (paymentProvider === "mayar" && pricing.subtotal > 0) {
       const invRes = await createMayarInvoiceAction(orderId);
       if (invRes.success && invRes.data) {
         invoiceData = invRes.data;

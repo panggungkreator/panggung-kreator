@@ -11,7 +11,7 @@ import { resolveMembershipGroupInvite } from "./membership-whatsapp";
 import { triggerMembershipOnboarding } from "./membership-onboarding";
 import { calculateReferralCommission } from "./referral-commission";
 
-export type SettlementSource = "webhook" | "poll" | "admin_check";
+export type SettlementSource = "webhook" | "poll" | "admin_check" | "free_checkout";
 
 export interface SettleTransactionResult {
   settled: boolean;
@@ -284,7 +284,10 @@ export async function settleTransaction({
           status: "confirmed",
           confirmed_by: null,
           confirmed_at: nowStr,
-          notes: `Otomatis via Mayar (${source})`,
+          notes:
+            source === "free_checkout"
+              ? "Otomatis via Free Payment (Voucher 100%)"
+              : `Otomatis via Mayar (${source})`,
         })
         .select("id")
         .single();
@@ -386,7 +389,7 @@ export async function settleTransaction({
                 Halo <strong>${memberName}</strong>,
               </p>
               <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-                Pembayaran QRIS Anda untuk bergabung di <strong>Panggung Kreator Akademi</strong> telah terverifikasi secara otomatis. Akun Anda kini telah aktif sepenuhnya. Berikut kredensial untuk login ke platform:
+                ${source === "free_checkout" || Number(existingTx.final_amount) === 0 ? "Pendaftaran Anda" : "Pembayaran QRIS Anda"} untuk bergabung di <strong>Panggung Kreator Akademi</strong> telah terverifikasi secara otomatis. Akun Anda kini telah aktif sepenuhnya. Berikut kredensial untuk login ke platform:
               </p>
 
               <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 20px; border-radius: 8px; margin: 24px 0;">
@@ -598,6 +601,23 @@ export async function checkAndSettleMayarOrder({
   }
 
   if (!tx.mayar_transaction_id) {
+    // Free payment (Rp 0 / voucher 100%) tidak membutuhkan invoice Mayar dan langsung dilunasi otomatis
+    if (Number(tx.final_amount) === 0) {
+      const settleRes = await settleTransaction({
+        txId: tx.id,
+        source: "free_checkout",
+        supabaseAdmin,
+      });
+      if (settleRes.settled || settleRes.alreadyPaid) {
+        return { status: "paid", checkedProvider: false, settled: settleRes.settled };
+      }
+      return {
+        status: "pending",
+        checkedProvider: false,
+        error: settleRes.error,
+      };
+    }
+
     // Check lazy expiry even if invoice was never created
     if (tx.expired_at && new Date(tx.expired_at).getTime() <= Date.now()) {
       await supabaseAdmin

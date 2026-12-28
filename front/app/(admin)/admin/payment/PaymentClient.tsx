@@ -336,33 +336,67 @@ export default function PaymentClient({
       </div>
 
       {/* Tabs & Search Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1 border-b border-border-default">
-        <div className="flex gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Filter status transaksi"
+          className="inline-flex items-center p-1 rounded-full bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-white/10 shadow-2xs self-start"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "pending"}
             onClick={() => {
               setActiveTab("pending");
               setCurrentPage(1);
             }}
-            className={`pb-2.5 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer ${activeTab === "pending"
-              ? "text-text-primary border-b-2 border-text-primary"
-              : "text-text-secondary hover:text-text-primary"
-              }`}
+            className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer select-none ${
+              activeTab === "pending"
+                ? "bg-white dark:bg-zinc-800 text-text-primary shadow-xs ring-1 ring-black/5 dark:ring-white/10"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
           >
-            Pending ({stats.pendingCount})
+            {stats.pendingCount > 0 && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+            )}
+            <span>Pending</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono leading-none ${
+                activeTab === "pending"
+                  ? stats.pendingCount > 0
+                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    : "bg-zinc-100 dark:bg-zinc-950 text-text-secondary"
+                  : "bg-zinc-200/70 dark:bg-zinc-800 text-text-muted"
+              }`}
+            >
+              {stats.pendingCount}
+            </span>
           </button>
+
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "all"}
             onClick={() => {
               setActiveTab("all");
               setCurrentPage(1);
             }}
-            className={`pb-2.5 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer ${activeTab === "all"
-              ? "text-text-primary border-b-2 border-text-primary"
-              : "text-text-secondary hover:text-text-primary"
-              }`}
+            className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer select-none ${
+              activeTab === "all"
+                ? "bg-white dark:bg-zinc-800 text-text-primary shadow-xs ring-1 ring-black/5 dark:ring-white/10"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
           >
-            Semua Transaksi ({transactions.length})
+            <span>Semua Transaksi</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono leading-none ${
+                activeTab === "all"
+                  ? "bg-zinc-100 dark:bg-zinc-950 text-text-primary"
+                  : "bg-zinc-200/70 dark:bg-zinc-800 text-text-muted"
+              }`}
+            >
+              {transactions.length}
+            </span>
           </button>
         </div>
 
