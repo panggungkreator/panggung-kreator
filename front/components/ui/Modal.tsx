@@ -73,7 +73,10 @@ export function Modal({
         )}
 
         {children && (
-          <div className={cn("flex-1 min-h-0 overflow-y-auto no-scrollbar pt-4 space-y-3", contentClassName)}>
+          <div
+            data-lenis-prevent
+            className={cn("flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar pt-4 space-y-3", contentClassName)}
+          >
             {children}
           </div>
         )}

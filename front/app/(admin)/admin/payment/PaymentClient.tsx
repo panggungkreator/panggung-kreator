@@ -20,7 +20,7 @@ import {
 import { toast } from "sonner";
 import {
   checkMayarStatusAdminAction,
-  deleteUnpaidTransactionAction,
+  deleteTransactionAdminAction,
 } from "@/lib/actions/checkout-actions";
 import { Modal, ModalSection } from "@/components/ui/Modal";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
@@ -193,7 +193,7 @@ export default function PaymentClient({
     const targetId = deleteTarget.id;
     setDeletingId(targetId);
     try {
-      const res = await deleteUnpaidTransactionAction(targetId);
+      const res = await deleteTransactionAdminAction(targetId);
       if (res.success) {
         setTransactions((prev) => prev.filter((item) => item.id !== targetId));
         if (detailTxId === targetId) setDetailTxId(null);
@@ -670,23 +670,23 @@ export default function PaymentClient({
         title={detailTx?.member_name || "Detail Pembayaran"}
         subtitle={detailTx ? `${detailTx.order_id} · ${detailTx.member_email}` : ""}
         footer={
-          <div className="grid w-full grid-cols-2 gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 w-full">
             <button
               type="button"
               onClick={() => setDetailTxId(null)}
-              className="min-h-11 px-2 py-2.5 text-xs font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full transition-all cursor-pointer"
+              className="flex-1 min-w-[96px] min-h-11 px-3 py-2.5 text-xs font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full transition-all cursor-pointer"
             >
               Tutup
             </button>
-            {detailTx && detailTx.status !== "paid" && (
+            {detailTx && (
               <button
                 type="button"
                 disabled={deletingId === detailTx.id}
                 onClick={() => setDeleteTarget(detailTx)}
-                className="min-h-11 px-2 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="flex-1 min-w-[110px] min-h-11 px-3 py-2.5 text-xs font-bold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Hapus
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                Hapus Data
               </button>
             )}
             {detailTx?.status === "pending" && detailTx.mayar_transaction_id && (
@@ -694,7 +694,7 @@ export default function PaymentClient({
                 type="button"
                 onClick={() => handleCheckMayarStatus(detailTx)}
                 disabled={checkingId !== null}
-                className="min-h-11 px-2 py-2.5 text-center text-xs font-bold text-white bg-zinc-900 hover:bg-[#bc151b] dark:bg-white dark:text-zinc-900 dark:hover:bg-[#bc151b] dark:hover:text-white rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="flex-1 min-w-[120px] min-h-11 px-3 py-2.5 text-center text-xs font-bold text-white bg-zinc-900 hover:bg-[#bc151b] dark:bg-white dark:text-zinc-900 dark:hover:bg-[#bc151b] dark:hover:text-white rounded-full transition-all cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingId === detailTx.id ? "animate-spin" : ""}`} />
                 {checkingId === detailTx.id ? "Mengecek..." : "Cek Mayar"}
@@ -705,7 +705,7 @@ export default function PaymentClient({
                 href={detailTx.payment_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-11 px-2 py-2.5 text-center text-xs font-bold text-white bg-[#bc151b] hover:opacity-90 rounded-full transition-all inline-flex items-center justify-center gap-1.5"
+                className="flex-1 min-w-[130px] min-h-11 px-3 py-2.5 text-center text-xs font-bold text-white bg-[#bc151b] hover:opacity-90 rounded-full transition-all inline-flex items-center justify-center gap-1.5"
               >
                 Invoice Mayar
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
@@ -914,20 +914,26 @@ export default function PaymentClient({
         )}
       </Modal>
 
-      {/* Delete Unpaid Transaction Confirmation Dialog */}
+      {/* Delete Transaction Confirmation Dialog */}
       <DeleteConfirmDialog
         isOpen={Boolean(deleteTarget)}
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-        title="Hapus Transaksi Belum Dibayar?"
+        title={
+          deleteTarget?.status === "paid"
+            ? "Hapus Data Transaksi Lunas?"
+            : "Hapus Transaksi Belum Dibayar?"
+        }
         description={
           deleteTarget
-            ? `Apakah kamu yakin ingin menghapus atas nama "${deleteTarget.member_name}"?`
+            ? deleteTarget.status === "paid"
+              ? `Transaksi "${deleteTarget.order_id}" atas nama "${deleteTarget.member_name}" berstatus LUNAS. Menghapus data ini akan menghapus riwayat transaksi dari daftar pembayaran tanpa menghapus akun member. Lanjutkan?`
+              : `Apakah kamu yakin ingin menghapus transaksi atas nama "${deleteTarget.member_name}"?`
             : ""
         }
         onConfirm={handleConfirmDelete}
-        confirmLabel="Hapus Transaksi"
+        confirmLabel="Hapus Data"
       />
     </div>
   );

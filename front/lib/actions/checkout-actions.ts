@@ -1666,4 +1666,96 @@ export async function deleteUnpaidTransactionAction(transactionId: string): Prom
   }
 }
 
+/**
+ * Menghapus data transaksi (baik pending, expired, maupun paid) dari halaman Admin Payment.
+ * Jika transaksi belum dibayar dan member belum aktif & tidak punya transaksi lain, akun member ikut dibersihkan.
+ * Jika transaksi sudah lunas (paid), hanya data transaksi yang dihapus dan akun member tetap dipertahankan.
+ */
+export async function deleteTransactionAdminAction(transactionId: string): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  try {
+    if (!transactionId) {
+      return { success: false, error: "ID transaksi tidak valid." };
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, error: "Sesi tidak valid. Silakan login kembali." };
+    }
+
+    const { data: adminMember } = await supabase
+      .from("members")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (!adminMember || adminMember.role !== "admin") {
+      return { success: false, error: "Akses ditolak. Hanya admin yang dapat menghapus transaksi." };
+    }
+
+    const supabaseAdmin = createServiceRoleClient();
+    const { data: tx, error: fetchErr } = await supabaseAdmin
+      .from("transactions")
+      .select("id, status, member_id")
+      .eq("id", transactionId)
+      .maybeSingle();
+
+    if (fetchErr || !tx) {
+      return { success: false, error: "Transaksi tidak ditemukan." };
+    }
+
+    const wasPaid = tx.status === "paid";
+
+    const { error: deleteErr } = await supabaseAdmin
+      .from("transactions")
+      .delete()
+      .eq("id", transactionId);
+
+    if (deleteErr) {
+      console.error("[deleteTransactionAdminAction] Delete error:", deleteErr.message);
+      return { success: false, error: "Gagal menghapus data transaksi." };
+    }
+
+    // Jika transaksi yang dihapus belum dibayar, bersihkan member terkait jika memang belum pernah bayar & tidak punya transaksi lain
+    if (!wasPaid && tx.member_id) {
+      const [{ data: memberRow }, { count: remainingTxCount }] = await Promise.all([
+        supabaseAdmin
+          .from("members")
+          .select("id, role, payment_status")
+          .eq("id", tx.member_id)
+          .maybeSingle(),
+        supabaseAdmin
+          .from("transactions")
+          .select("id", { count: "exact", head: true })
+          .eq("member_id", tx.member_id),
+      ]);
+
+      const isSafeToRemoveMember =
+        memberRow &&
+        memberRow.role !== "admin" &&
+        memberRow.payment_status !== "paid" &&
+        (remainingTxCount ?? 0) === 0;
+
+      if (isSafeToRemoveMember) {
+        await supabaseAdmin.from("members").delete().eq("id", tx.member_id);
+        await supabaseAdmin.auth.admin.deleteUser(tx.member_id);
+      }
+    }
+
+    revalidatePath("/admin/payment");
+    revalidatePath("/admin/members");
+    revalidatePath("/admin/revenue");
+    return { success: true };
+  } catch (err) {
+    console.error("[deleteTransactionAdminAction] Error:", err);
+    return { success: false, error: "Terjadi kesalahan saat menghapus data transaksi." };
+  }
+}
+
 

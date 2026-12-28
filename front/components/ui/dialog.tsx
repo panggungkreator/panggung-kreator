@@ -132,6 +132,7 @@ const DialogContent = React.forwardRef<
       <DialogOverlay />
       <DialogPrimitive.Content
         ref={setCombinedRef}
+        data-lenis-prevent
         onOpenAutoFocus={(e) => {
           props.onOpenAutoFocus?.(e);
           if (!e.defaultPrevented) {
