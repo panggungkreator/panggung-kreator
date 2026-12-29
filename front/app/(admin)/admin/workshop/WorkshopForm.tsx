@@ -667,7 +667,7 @@ export default function WorkshopForm({
               <AdminImageUpload
                 variant="banner"
                 target="portfolio"
-                folder="workshop-posters"
+                bucket="workshop-posters"
                 cropAspect={4 / 3}
                 cropAspectLabel="4:3 Landscape"
                 maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
@@ -1075,27 +1075,29 @@ export default function WorkshopForm({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-3.5">
               {registration.speakers.map((sp, idx) => {
                 const isEditing = editingSpeakerIdx === idx || !sp.name.trim();
                 const fromMentor =
                   Boolean(sp.name.trim()) && isMentorSpeaker(sp.name);
 
-                if (isEditing) {
-                  return (
-                    <div
-                      key={idx}
-                      className="sm:col-span-2 p-4 rounded-2xl border border-zinc-900/40 dark:border-zinc-500 bg-zinc-50/90 dark:bg-zinc-900/60 space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-default/60">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-text-primary">
-                            Edit Pembicara #{idx + 1}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-zinc-200/80 dark:bg-zinc-800 text-[10px] font-semibold text-text-secondary">
-                            {fromMentor ? "Mentor" : "Eksternal"}
-                          </span>
-                        </div>
+                return (
+                  <div
+                    key={idx}
+                    className={`space-y-3 rounded-2xl border bg-zinc-50/90 p-4 dark:bg-zinc-900/60 ${
+                      isEditing ? "border-zinc-900/40 dark:border-zinc-500" : "border-border-default"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default/60 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-text-primary">
+                          {isEditing ? "Edit Pembicara" : "Pembicara"} #{idx + 1}
+                        </span>
+                        <span className="rounded-full bg-zinc-200/80 px-2 py-0.5 text-[10px] font-semibold text-text-secondary dark:bg-zinc-800">
+                          {fromMentor ? "Mentor" : "Eksternal"}
+                        </span>
+                      </div>
+                      {isEditing ? (
                         <div className="flex items-center gap-2">
                           {sp.name.trim() && (
                             <Button
@@ -1116,13 +1118,27 @@ export default function WorkshopForm({
                             Hapus
                           </button>
                         </div>
-                      </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setEditingSpeakerIdx(idx)}
+                          aria-label={`Edit pembicara ${sp.name}`}
+                          className="h-7 cursor-pointer rounded-lg px-3 text-[11px] font-semibold"
+                        >
+                          <Pencil size={12} aria-hidden="true" />
+                          Edit
+                        </Button>
+                      )}
+                    </div>
 
-                      <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                    <div className="flex flex-col items-start gap-5 sm:flex-row">
+                      {isEditing ? (
                         <AdminImageUpload
                           variant="avatar"
                           target="avatar"
-                          folder="workshop-speakers"
+                          bucket="workshop-speakers"
                           cropAspect={3 / 4}
                           cropAspectLabel="3:4 Portrait"
                           maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
@@ -1131,99 +1147,54 @@ export default function WorkshopForm({
                             updateSpeaker(idx, { photo_url: url })
                           }
                         />
-
-                        <div className="flex-1 w-full space-y-3.5">
-                          <div>
-                            <Label className={FIELD_LABEL_CLASS}>
-                              Nama Pembicara
-                            </Label>
-                            <Input
-                              type="text"
-                              value={sp.name}
-                              onChange={(e) =>
-                                updateSpeaker(idx, { name: e.target.value })
-                              }
-                              placeholder="Nama lengkap pembicara"
-                              className={FIELD_INPUT_CLASS}
-                            />
-                          </div>
-                          <div>
-                            <Label className={FIELD_LABEL_CLASS}>
-                              Peran / Jabatan
-                            </Label>
-                            <Input
-                              type="text"
-                              value={sp.role}
-                              onChange={(e) =>
-                                updateSpeaker(idx, { role: e.target.value })
-                              }
-                              placeholder="Contoh: MC / Content Creator"
-                              className={FIELD_INPUT_CLASS}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                // Clean reference-style Speaker Card (avatar/initials + Name + Role)
-                return (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-bg-card hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors flex flex-col justify-between gap-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      {sp.photo_url ? (
+                      ) : sp.photo_url ? (
                         <img
                           src={sp.photo_url}
-                          alt={sp.name}
-                          width={56}
-                          height={75}
-                          className="w-14 aspect-[3/4] rounded-xl object-cover border border-border-default shrink-0"
+                          alt={`Foto ${sp.name}`}
+                          width={144}
+                          height={192}
+                          className="aspect-[3/4] w-32 shrink-0 rounded-2xl border-2 border-zinc-300 object-cover dark:border-zinc-700 sm:w-36"
                         />
                       ) : (
-                        <div className="w-14 aspect-[3/4] rounded-xl bg-[#EEF0FF] dark:bg-zinc-800 text-[#4338CA] dark:text-[#fff19c] flex items-center justify-center text-base font-bold shrink-0">
+                        <div aria-hidden="true" className="flex aspect-[3/4] w-32 shrink-0 items-center justify-center rounded-2xl border-2 border-border-default bg-bg-well text-xl font-bold text-text-secondary sm:w-36">
                           {getInitials(sp.name)}
                         </div>
                       )}
 
-                      <div className="flex items-center gap-1">
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold mr-1 ${
-                            fromMentor
-                              ? "bg-[#fff19c] text-zinc-900 dark:bg-[#A3E85A]/20 dark:text-[#A3E85A]"
-                              : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          {fromMentor ? "Mentor" : "Eksternal"}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Ubah ${sp.name}`}
-                          onClick={() => setEditingSpeakerIdx(idx)}
-                          className="w-7 h-7 rounded-lg hover:bg-bg-well text-text-secondary hover:text-text-primary flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          <Pencil size={13} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Hapus ${sp.name}`}
-                          onClick={() => removeSpeaker(idx)}
-                          className="w-7 h-7 rounded-lg hover:bg-red-500/10 text-text-muted hover:text-red-600 flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          <Trash2 size={13} aria-hidden="true" />
-                        </button>
+                      <div className="w-full min-w-0 flex-1 space-y-3.5">
+                        {([
+                          { field: "name", label: "Nama Pembicara", placeholder: "Nama lengkap pembicara" },
+                          { field: "role", label: "Peran / Jabatan", placeholder: "Contoh: MC / Content Creator" },
+                        ] as const).map(({ field, label, placeholder }) => {
+                          const id = `ws-speaker-${idx}-${field}`;
+                          return (
+                            <div key={field}>
+                              {isEditing ? (
+                                <>
+                                  <Label htmlFor={id} className={FIELD_LABEL_CLASS}>
+                                    {label}
+                                  </Label>
+                                  <Input
+                                    id={id}
+                                    type="text"
+                                    value={sp[field]}
+                                    onChange={(e) => updateSpeaker(idx, { [field]: e.target.value })}
+                                    placeholder={placeholder}
+                                    className={FIELD_INPUT_CLASS}
+                                  />
+                                </>
+                              ) : (
+                                <>
+                                  <p className={FIELD_LABEL_CLASS}>{label}</p>
+                                  <p className="min-h-10 rounded-[10px] border border-zinc-300/90 bg-white px-3 py-2.5 text-xs font-medium leading-relaxed text-text-primary [overflow-wrap:anywhere] dark:border-zinc-700 dark:bg-zinc-950/60">
+                                    {sp[field] || "—"}
+                                  </p>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
-                    </div>
-
-                    <div className="space-y-0.5 min-w-0">
-                      <p className="text-sm font-bold text-text-primary truncate">
-                        {sp.name}
-                      </p>
-                      <p className="text-xs text-text-secondary truncate">
-                        {sp.role || "Pembicara"}
-                      </p>
                     </div>
                   </div>
                 );
