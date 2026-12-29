@@ -48,6 +48,8 @@ import {
   updateEventAction,
 } from "@/lib/actions/event-actions";
 import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
+import { saveWithWorkshopImages } from "@/lib/events/workshop-images";
+import { createClient } from "@/lib/supabase/client";
 import {
   DEFAULT_PAYMENT_FEE_SETTINGS,
   type GlobalPaymentFeeSettings,
@@ -263,6 +265,15 @@ export default function WorkshopForm({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewRole, setPreviewRole] = useState<"guest" | "member">("guest");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const draftImages = useRef(new Map<string, File>());
+
+  useEffect(() => {
+    const drafts = draftImages.current;
+    return () => {
+      for (const url of drafts.keys()) URL.revokeObjectURL(url);
+      drafts.clear();
+    };
+  }, []);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -320,6 +331,18 @@ export default function WorkshopForm({
 
   const patchReg = (partial: Partial<RegistrationFormState>) => {
     setRegistration((prev) => ({ ...prev, ...partial }));
+  };
+
+  const releaseDraftImage = (url = "") => {
+    if (draftImages.current.delete(url)) URL.revokeObjectURL(url);
+  };
+
+  const stageImage = (previousUrl: string | undefined, file: File | null) => {
+    releaseDraftImage(previousUrl);
+    if (!file) return "";
+    const url = URL.createObjectURL(file);
+    draftImages.current.set(url, file);
+    return url;
   };
 
   const toggleOptionalSection = (key: OptionalSectionKey) => {
@@ -420,6 +443,7 @@ export default function WorkshopForm({
   };
 
   const removeSpeaker = (idx: number) => {
+    releaseDraftImage(registration.speakers[idx]?.photo_url);
     const nextSpeakers = registration.speakers.filter((_, i) => i !== idx);
     patchReg({ speakers: nextSpeakers });
     if (editingSpeakerIdx === idx) {
@@ -436,6 +460,7 @@ export default function WorkshopForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError("");
 
     if (!title.trim() || !eventDate || !startTime || !location.trim()) {
@@ -467,8 +492,9 @@ export default function WorkshopForm({
     try {
       const regPayload = buildRegistrationPayload(registration, title.trim());
 
-      if (mode === "create") {
-        const res = await createEventAction({
+      const drafts = new Map(draftImages.current);
+      const eventId = await saveWithWorkshopImages(createClient(), regPayload, drafts, async (images) => {
+        const data = {
           title: title.trim(),
           description: registration.summary.trim(),
           event_type: eventType,
@@ -477,39 +503,28 @@ export default function WorkshopForm({
           end_time: endTime || null,
           location: location.trim(),
           capacity,
-          is_published: false,
+          is_published: initialEvent?.is_published ?? false,
           registration_enabled: true,
-          registration: regPayload,
-        });
+          registration: images,
+        };
 
-        if (!res.success || !res.eventId) {
-          throw new Error(res.error || "Gagal menyimpan draf workshop.");
+        if (mode === "create") {
+          const res = await createEventAction(data);
+          if (!res.success || !res.eventId) {
+            throw new Error(res.error || "Gagal menyimpan draf workshop.");
+          }
+          return res.eventId;
         }
-
-        toast.success("Draf workshop berhasil disimpan.");
-        router.push(`/admin/workshop/${res.eventId}`);
-      } else if (initialEvent) {
-        const res = await updateEventAction(initialEvent.id, {
-          title: title.trim(),
-          description: registration.summary.trim(),
-          event_type: eventType,
-          event_date: eventDate,
-          start_time: startTime,
-          end_time: endTime || null,
-          location: location.trim(),
-          capacity,
-          is_published: initialEvent.is_published,
-          registration_enabled: true,
-          registration: regPayload,
-        });
-
+        if (!initialEvent) throw new Error("Data workshop tidak ditemukan.");
+        const res = await updateEventAction(initialEvent.id, data);
         if (!res.success) {
           throw new Error(res.error || "Gagal memperbarui workshop.");
         }
+        return initialEvent.id;
+      });
 
-        toast.success("Perubahan workshop berhasil disimpan.");
-        router.push(`/admin/workshop/${initialEvent.id}`);
-      }
+      toast.success(mode === "create" ? "Draf workshop berhasil disimpan." : "Perubahan workshop berhasil disimpan.");
+      router.push(`/admin/workshop/${eventId}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan.";
       setError(msg);
@@ -667,13 +682,12 @@ export default function WorkshopForm({
               <AdminImageUpload
                 variant="banner"
                 target="portfolio"
-                bucket="workshop-posters"
                 cropAspect={4 / 3}
                 cropAspectLabel="4:3 Landscape"
                 maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
                 label="Poster Acara (3:4 Landscape · Opsional)"
                 value={registration.poster_url}
-                onChange={(url) => patchReg({ poster_url: url })}
+                onChange={(file) => patchReg({ poster_url: stageImage(registration.poster_url, file) })}
               />
             </div>
           )}
@@ -1138,13 +1152,12 @@ export default function WorkshopForm({
                         <AdminImageUpload
                           variant="avatar"
                           target="avatar"
-                          bucket="workshop-speakers"
                           cropAspect={3 / 4}
                           cropAspectLabel="3:4 Portrait"
                           maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
                           value={sp.photo_url || ""}
-                          onChange={(url) =>
-                            updateSpeaker(idx, { photo_url: url })
+                          onChange={(file) =>
+                            updateSpeaker(idx, { photo_url: stageImage(sp.photo_url, file) })
                           }
                         />
                       ) : sp.photo_url ? (

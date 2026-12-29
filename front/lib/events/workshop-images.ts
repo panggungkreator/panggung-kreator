@@ -8,6 +8,47 @@ type EventImages = {
   speakers?: { photo_url?: string | null }[] | null;
 };
 
+export async function saveWithWorkshopImages<T extends EventImages, Result>(
+  client: SupabaseClient,
+  registration: T,
+  drafts: ReadonlyMap<string, File>,
+  save: (registration: T) => Promise<Result>,
+): Promise<Result> {
+  const attemptedUrls: string[] = [];
+  const upload = async (url: string, bucket: "workshop-posters" | "workshop-speakers") => {
+    if (!url.startsWith("blob:")) return url;
+    const file = drafts.get(url);
+    if (!file) throw new Error("Pilih ulang gambar workshop sebelum menyimpan.");
+
+    const storage = client.storage.from(bucket);
+    const extension = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : "webp";
+    const path = `uploads/${crypto.randomUUID()}.${extension}`;
+    const { data: { publicUrl } } = storage.getPublicUrl(path);
+    attemptedUrls.push(publicUrl);
+    const { error } = await storage.upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type || "image/webp",
+    });
+    if (error) throw new Error(error.message);
+    return publicUrl;
+  };
+
+  try {
+    const posterUrl = await upload(registration.poster_url || "", "workshop-posters");
+    const speakers = [];
+    for (const speaker of registration.speakers || []) {
+      const photoUrl = await upload(speaker.photo_url || "", "workshop-speakers");
+      speakers.push({ ...speaker, photo_url: photoUrl });
+    }
+
+    return await save({ ...registration, poster_url: posterUrl || null, speakers });
+  } catch (error) {
+    await removeUnreferencedWorkshopImages(client, attemptedUrls);
+    throw error;
+  }
+}
+
 function imageUrls(row: EventImages) {
   const speakers = Array.isArray(row.speakers) ? row.speakers : [];
   return [row.poster_url, ...speakers.map((speaker) => speaker?.photo_url)];

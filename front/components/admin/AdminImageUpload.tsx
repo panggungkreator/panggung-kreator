@@ -2,7 +2,6 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Upload, X, Loader2, ImageIcon, Crop } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { compressImageLossless } from "@/lib/utils/image-compress";
 import { AdminImageCropModal } from "@/components/admin/AdminImageCropModal";
 import { cn } from "@/lib/utils";
@@ -11,13 +10,8 @@ export const STANDARD_IMAGE_MAX_SIZE_MB = 5;
 
 export interface AdminImageUploadProps {
   value: string;
-  onChange: (url: string) => void;
-  /** Target preset penamaan file */
+  onChange: (file: File | null) => void;
   target?: "avatar" | "portfolio" | "thumbnail";
-  /** Bucket Supabase Storage (default: "media") */
-  bucket?: string;
-  /** Subfolder di dalam bucket */
-  folder?: string;
   /** Batas ukuran file input sebelum kompresi dalam MB (default: 5MB) */
   maxSizeMB?: number;
   /** Layout uploader: compact (horizontal), avatar (kolom kiri), atau banner (poster) */
@@ -41,8 +35,6 @@ export function AdminImageUpload({
   value,
   onChange,
   target = "avatar",
-  bucket = "media",
-  folder = "uploads",
   maxSizeMB = STANDARD_IMAGE_MAX_SIZE_MB,
   variant = "compact",
   cropAspect,
@@ -65,7 +57,7 @@ export function AdminImageUpload({
     }
   }, [value]);
 
-  const uploadFinalFile = async (finalFile: File, alreadyCompressed: boolean) => {
+  const prepareFile = async (finalFile: File, alreadyCompressed: boolean) => {
     setIsUploading(true);
     setError("");
     try {
@@ -80,32 +72,14 @@ export function AdminImageUpload({
         fileToUpload = res.file;
       }
 
-      const supabase = createClient();
-      const ext = fileToUpload.name.split(".").pop() || "webp";
-      const safeFolder = folder.replace(/^\/+|\/+$/g, "");
-      const filePath = `${safeFolder}/${target}_${Date.now()}_${Math.random()
-        .toString(36)
-        .slice(2, 7)}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from(bucket)
-        .upload(filePath, fileToUpload, {
-          cacheControl: "3600",
-          upsert: false,
-          contentType: fileToUpload.type || "image/webp",
-        });
-
-      if (uploadError) throw uploadError;
-
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from(bucket).getPublicUrl(filePath);
-
-      onChange(publicUrl);
+      if (fileToUpload.size > maxSizeMB * 1024 * 1024) {
+        throw new Error(`Hasil olah gambar melebihi batas ${maxSizeMB} MB.`);
+      }
+      onChange(fileToUpload);
       setCompressedInfo(formatFileSize(fileToUpload.size));
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : "Gagal mengunggah gambar.";
+        err instanceof Error ? err.message : "Gagal menyiapkan gambar.";
       setError(msg);
     } finally {
       setIsUploading(false);
@@ -116,7 +90,7 @@ export function AdminImageUpload({
     if (!file) return;
     setError("");
 
-    if (!file.type.startsWith("image/")) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setError("File harus berupa gambar (JPG, PNG, atau WebP).");
       return;
     }
@@ -132,7 +106,7 @@ export function AdminImageUpload({
     if (cropAspect && cropAspect > 0) {
       setPendingCropFile(file);
     } else {
-      void uploadFinalFile(file, false);
+      void prepareFile(file, false);
     }
   };
 
@@ -166,7 +140,7 @@ export function AdminImageUpload({
   const handleRemove = () => {
     setError("");
     setCompressedInfo("");
-    onChange("");
+    onChange(null);
   };
 
   const cropModal = cropAspect ? (
@@ -180,7 +154,7 @@ export function AdminImageUpload({
       onCancel={() => setPendingCropFile(null)}
       onConfirm={(croppedFile) => {
         setPendingCropFile(null);
-        void uploadFinalFile(croppedFile, true);
+        void prepareFile(croppedFile, true);
       }}
     />
   ) : null;
@@ -243,7 +217,7 @@ export function AdminImageUpload({
               <div className="px-2 text-center flex flex-col items-center gap-1">
                 <Upload size={18} aria-hidden="true" />
                 <span className="text-[11px] font-semibold text-text-primary leading-tight">
-                  {isDragOver ? "Lepaskan foto" : "Unggah / Drop"}
+                  {isDragOver ? "Lepaskan foto" : "Pilih Foto"}
                 </span>
                 <span className="text-[10px] text-text-muted">
                   {cropAspectLabel || (isPortrait ? "3:4 Portrait" : "Foto")}
@@ -354,7 +328,7 @@ export function AdminImageUpload({
                 className="h-8 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-bg-card hover:bg-bg-well text-[11px] font-semibold text-text-primary inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Upload size={12} aria-hidden="true" />
-                <span>{value ? "Ganti Foto" : "Unggah / Drop"}</span>
+                <span>{value ? "Ganti Foto" : "Pilih Foto"}</span>
               </button>
 
               {value && (
@@ -496,7 +470,7 @@ export function AdminImageUpload({
             )}
             <span className="text-xs font-semibold text-text-primary">
               {isUploading
-                ? "Mengompresi & mengunggah..."
+                ? "Menyiapkan gambar..."
                 : isDragOver
                   ? "Lepaskan gambar di sini"
                   : "Seret & lepas (drag & drop) poster ke sini, atau klik untuk pilih"}
