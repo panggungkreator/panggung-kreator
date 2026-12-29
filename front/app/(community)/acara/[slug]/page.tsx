@@ -185,7 +185,7 @@ export default async function AcaraDetailPublicPage({
             </h1>
 
             {event.summary && (
-              <p className="text-base sm:text-lg opacity-85 leading-relaxed">
+              <p className="text-base sm:text-lg opacity-85 leading-relaxed whitespace-pre-line">
                 {event.summary}
               </p>
             )}
@@ -246,7 +246,7 @@ export default async function AcaraDetailPublicPage({
           )}
 
           {/* Full Description */}
-          {event.fullDescription && (
+          {event.fullDescription && event.fullDescription.trim() !== event.summary?.trim() && (
             <section className="space-y-3">
               <h2 className="font-mono text-xs uppercase tracking-[0.22em] font-bold">
                 Tentang Acara Ini

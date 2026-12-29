@@ -51,7 +51,7 @@ export default async function WorkshopEditPage({
       supabase
         .from("members")
         .select("id, full_name, avatar_url, occupation, description")
-        .eq("role", "admin")
+        .eq("is_mentor", true)
         .order("full_name", { ascending: true }),
       supabase
         .from("venues")
@@ -62,6 +62,7 @@ export default async function WorkshopEditPage({
     ]);
 
   if (!eventRes.data || !regRes.data) return notFound();
+  if (mentorsRes.error) throw new Error("Gagal memuat daftar mentor.");
 
   const mentors = (mentorsRes.data || []).map((m) => ({
     id: String(m.id),

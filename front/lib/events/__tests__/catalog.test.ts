@@ -145,10 +145,14 @@ describe("AC-01.2 catalog validation & WIB schedule helpers", () => {
     const fields = errors.map((e) => e.field);
     expect(fields).toContain("poster_url");
     expect(fields).toContain("summary");
-    expect(fields).toContain("full_description");
     expect(fields).toContain("support_contact");
     expect(fields).toContain("refund_policy");
     expect(fields).toContain("private_access");
+  });
+
+  it("allows publication with a summary and no separate description", () => {
+    const input = makeValidOfflineInput({ full_description: null });
+    expect(validatePublication(input, NOW)).toEqual([]);
   });
 
   it("passes validation for a complete online class with public platform name and private access", () => {

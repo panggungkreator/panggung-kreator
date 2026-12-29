@@ -296,12 +296,6 @@ export function validatePublication(
   if (!input.summary?.trim()) {
     errors.push({ field: "summary", message: "Ringkasan acara wajib diisi sebelum terbit." });
   }
-  if (!input.full_description?.trim()) {
-    errors.push({
-      field: "full_description",
-      message: "Uraian lengkap acara wajib diisi sebelum terbit.",
-    });
-  }
   if (!input.support_contact?.trim()) {
     errors.push({
       field: "support_contact",

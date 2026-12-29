@@ -237,7 +237,15 @@ export default function WorkshopForm({
         ],
       };
     }
-    return { ...base, enabled: true };
+    return {
+      ...base,
+      enabled: true,
+      summary: base.summary.trim() ? base.summary : base.full_description,
+      full_description:
+        base.summary.trim() && base.summary.trim() !== base.full_description.trim()
+          ? base.full_description
+          : "",
+    };
   });
 
   const [openSections, setOpenSections] = useState<
@@ -996,38 +1004,12 @@ export default function WorkshopForm({
           </div>
         </section>
 
-        {/* 3. Tentang Acara (About this event) */}
-        <section className="space-y-4 pt-2 border-t border-border-default/70">
-          <div className="flex items-center gap-2.5 pb-2.5 border-b border-border-default/70">
-            <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-              3
-            </span>
-            <h2 className="text-sm font-bold text-text-primary tracking-tight">
-              Tentang Acara
-            </h2>
-          </div>
-
-          <div>
-            <Label htmlFor="ws-desc" className={FIELD_LABEL_CLASS}>
-              Uraian Lengkap (Opsional)
-            </Label>
-            <Textarea
-              id="ws-desc"
-              rows={4}
-              value={registration.full_description}
-              onChange={(e) => patchReg({ full_description: e.target.value })}
-              placeholder="Ceritakan latar belakang acara, materi yang dibahas, target peserta, dan alur sesi..."
-              className={FIELD_TEXTAREA_CLASS}
-            />
-          </div>
-        </section>
-
-        {/* 4. Pembicara / Speakers (2-column compact cards matching reference) */}
+        {/* Pembicara */}
         <section className="space-y-4 pt-2 border-t border-border-default/70">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-border-default/70">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-                4
+                3
               </span>
               <h2 className="text-sm font-bold text-text-primary tracking-tight">
                 Pembicara
@@ -1038,7 +1020,7 @@ export default function WorkshopForm({
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              {mentors.length > 0 && (
+              {mentors.length > 0 ? (
                 <div className="w-full sm:w-56">
                   <Select
                     key={mentorPickerKey}
@@ -1066,6 +1048,10 @@ export default function WorkshopForm({
                     </SelectContent>
                   </Select>
                 </div>
+              ) : (
+                <p className="text-xs text-text-secondary">
+                  Belum ada member dengan tag Mentor.
+                </p>
               )}
 
               <Button
@@ -1083,7 +1069,9 @@ export default function WorkshopForm({
           {registration.speakers.length === 0 ? (
             <div className="py-6 px-4 text-center rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-900/30">
               <p className="text-xs text-text-secondary">
-                Belum ada pembicara. Pilih dari <strong>Mentor</strong> atau klik <strong>Pembicara Luar</strong> jika ingin menambahkan.
+                {mentors.length > 0
+                  ? "Belum ada pembicara. Pilih mentor atau tambahkan pembicara luar."
+                  : "Untuk memilih mentor, tambahkan tag Mentor lewat menu Member."}
               </p>
             </div>
           ) : (
@@ -1244,12 +1232,12 @@ export default function WorkshopForm({
           )}
         </section>
 
-        {/* 5. Tiket & Kuota */}
+        {/* Tiket & Kuota */}
         <section className="space-y-4 pt-2 border-t border-border-default/70">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border-default/70">
             <div className="flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-                5
+                4
               </span>
               <h2 className="text-sm font-bold text-text-primary tracking-tight">
                 Tiket & Kuota
@@ -1843,7 +1831,7 @@ export default function WorkshopForm({
             </h3>
 
             {registration.summary && (
-              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed whitespace-pre-line">
                 {registration.summary}
               </p>
             )}
@@ -1886,7 +1874,8 @@ export default function WorkshopForm({
           </div>
 
           {/* About this event */}
-          {registration.full_description && (
+          {registration.full_description &&
+            registration.full_description.trim() !== registration.summary.trim() && (
             <div className="space-y-1.5">
               <h4 className="text-sm font-bold text-text-primary">
                 Tentang Acara

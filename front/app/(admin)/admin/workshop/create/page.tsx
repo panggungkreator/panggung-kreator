@@ -15,7 +15,7 @@ export default async function WorkshopCreatePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: member }, { data: mentorsRaw }, { data: venuesRaw }] =
+  const [{ data: member }, mentorsRes, { data: venuesRaw }] =
     await Promise.all([
       supabase
         .from("members")
@@ -25,7 +25,7 @@ export default async function WorkshopCreatePage() {
       supabase
         .from("members")
         .select("id, full_name, avatar_url, occupation, description")
-        .eq("role", "admin")
+        .eq("is_mentor", true)
         .order("full_name", { ascending: true }),
       supabase
         .from("venues")
@@ -35,8 +35,9 @@ export default async function WorkshopCreatePage() {
         .order("name", { ascending: true }),
     ]);
   if (!member || member.role !== "admin") redirect("/myprofile");
+  if (mentorsRes.error) throw new Error("Gagal memuat daftar mentor.");
 
-  const mentors = (mentorsRaw || []).map((m) => ({
+  const mentors = (mentorsRes.data || []).map((m) => ({
     id: String(m.id),
     full_name: String(m.full_name || ""),
     avatar_url: typeof m.avatar_url === "string" ? m.avatar_url : null,

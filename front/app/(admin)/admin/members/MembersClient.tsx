@@ -65,6 +65,7 @@ type Member = {
   created_at: string;
   tier_note?: string;
   role?: string;
+  is_mentor?: boolean;
   admin_role?: {
     label: string;
     color: string;
@@ -77,6 +78,12 @@ type Member = {
   referred_by_member_id?: string | null;
   referred_by?: string | null;
 };
+
+const mentorBadge = (
+  <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300">
+    Mentor
+  </span>
+);
 
 interface MembersClientProps {
   initialMembers: Member[];
@@ -314,6 +321,7 @@ export default function MembersClient({
   const [editCommunity, setEditCommunity] = useState<string>("panggung_kreator");
   const [editTier, setEditTier] = useState<string>("free");
   const [editNote, setEditNote] = useState<string>("");
+  const [editIsMentor, setEditIsMentor] = useState(false);
   const [editReferrerId, setEditReferrerId] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -612,6 +620,7 @@ export default function MembersClient({
     setEditCommunity(member.community || "panggung_kreator");
     setEditTier(member.membership_tier || "free");
     setEditNote(member.tier_note || "");
+    setEditIsMentor(Boolean(member.is_mentor));
     setEditReferrerId(member.referred_by_member_id || member.referred_by || "");
     setIsEditOpen(true);
   };
@@ -625,11 +634,15 @@ export default function MembersClient({
     setSuccessMessage(null);
 
     try {
+      const mentorTag = editIsMentor !== Boolean(editingMember.is_mentor)
+        ? { is_mentor: editIsMentor }
+        : {};
       const res = await updateMemberStatusAction({
         memberId: editingMember.id,
         community: editCommunity,
         membership_tier: editTier,
         tier_note: editNote.trim() || null,
+        ...mentorTag,
       });
 
       if (!res.success) {
@@ -654,6 +667,7 @@ export default function MembersClient({
               community: editCommunity,
               membership_tier: editTier,
               tier_note: editNote,
+              ...mentorTag,
               referred_by_member_id: editReferrerId || null,
               referred_by: editReferrerId || null,
             }
@@ -1031,7 +1045,12 @@ export default function MembersClient({
                       </td>
                       <td className="py-3.5 px-5 text-text-secondary font-normal">{m.email || "-"}</td>
                       <td className="py-3.5 px-5 text-text-secondary font-normal font-mono">{m.whatsapp_number || "-"}</td>
-                      <td className="py-3.5 px-5">{renderTierBadge(m, pkgName)}</td>
+                      <td className="py-3.5 px-5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {renderTierBadge(m, pkgName)}
+                          {m.is_mentor && mentorBadge}
+                        </div>
+                      </td>
                       <td className="py-3.5 px-5 text-text-secondary font-normal">
                         {new Date(m.created_at).toLocaleDateString("id-ID", {
                           day: "2-digit",
@@ -1097,7 +1116,10 @@ export default function MembersClient({
               >
                 {/* Top: Tier Badge & Community Dot */}
                 <div className="flex items-center justify-between gap-2">
-                  <div>{renderTierBadge(m, pkgName, true)}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {renderTierBadge(m, pkgName, true)}
+                    {m.is_mentor && mentorBadge}
+                  </div>
                 </div>
 
                 {/* Middle: Member info */}
@@ -1424,6 +1446,21 @@ export default function MembersClient({
                 </SelectContent>
               </Select>
             </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-text-primary">
+              <input
+                type="checkbox"
+                checked={editIsMentor}
+                onChange={(e) => setEditIsMentor(e.target.checked)}
+                className="mt-0.5 size-4"
+              />
+              <span>
+                <span className="block font-semibold">Tag Mentor</span>
+                <span className="mt-1 block text-text-secondary">
+                  Tampilkan member ini di pilihan pembicara workshop.
+                </span>
+              </span>
+            </label>
 
             {/* Affiliator / Referrer */}
             {isEligibleForAffiliateAssign(editingMember) && (

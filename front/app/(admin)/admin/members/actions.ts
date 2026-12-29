@@ -420,7 +420,12 @@ export async function updateMemberStatusAction(payload: {
   community: string;
   membership_tier: string;
   tier_note?: string | null;
+  is_mentor?: boolean;
 }) {
+  if (payload.is_mentor !== undefined && typeof payload.is_mentor !== "boolean") {
+    return { success: false, error: "Tag Mentor tidak valid." };
+  }
+
   try {
     const supabase = await createClient();
     const {
@@ -444,9 +449,12 @@ export async function updateMemberStatusAction(payload: {
     // Fetch old data
     const { data: oldMember } = await supabase
       .from("members")
-      .select("id, full_name, stage_name, community, membership_tier, tier_note")
+      .select("id, full_name, stage_name, community, membership_tier, tier_note, is_mentor")
       .eq("id", payload.memberId)
       .single();
+    if (!oldMember) {
+      return { success: false, error: "Data member tidak ditemukan." };
+    }
 
     const nowStr = new Date().toISOString();
     const updateData = {
@@ -455,12 +463,16 @@ export async function updateMemberStatusAction(payload: {
       tier_changed_at: nowStr,
       tier_changed_by: currentUser.id,
       tier_note: payload.tier_note ? payload.tier_note.trim() : null,
+      ...(payload.is_mentor !== undefined ? { is_mentor: payload.is_mentor } : {}),
     };
 
-    const { error: updateErr } = await supabase
+    const writer = payload.is_mentor === undefined ? supabase : createServiceRoleClient();
+    const { error: updateErr } = await writer
       .from("members")
       .update(updateData)
-      .eq("id", payload.memberId);
+      .eq("id", payload.memberId)
+      .select("id")
+      .single();
 
     if (updateErr) throw updateErr;
 
