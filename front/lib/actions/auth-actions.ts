@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import nodemailer from "nodemailer";
-import { getPublicOrigin, getCookieDomain } from "@/lib/utils/url";
+import { getPublicOrigin, getCookieDomain, PUBLIC_ROOT_DOMAIN } from "@/lib/utils/url";
 import { isDedicatedAdmin } from "@/lib/constants";
 
 async function clearAllAuthCookies() {
@@ -35,7 +35,7 @@ async function clearAllAuthCookies() {
         maxAge: 0,
         path: "/",
       });
-      // 2. Clear on Domain level (misal .panggungkreator.web.id)
+      // 2. Clear on Domain level
       if (cookieDomain) {
         cookieStore.set({
           name,
@@ -64,7 +64,7 @@ export async function signout() {
 export async function signInWithGoogle(nextParam?: string) {
   const supabase = await createClient();
   const headersList = await headers();
-  const host = headersList.get("host") || "www.panggungkreator.web.id";
+  const host = headersList.get("host") || `www.${PUBLIC_ROOT_DOMAIN}`;
   const proto = headersList.get("x-forwarded-proto") || (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
   const origin = headersList.get("origin") || `${proto}://${host}`;
 

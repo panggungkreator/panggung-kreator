@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithPasswordAction, signInWithGoogle } from "@/lib/actions/auth-actions";
 import { createClient } from "@/lib/supabase/client";
-import { clearStaleAuthStorage } from "@/lib/utils/url";
+import { clearStaleAuthStorage, PUBLIC_ROOT_DOMAIN } from "@/lib/utils/url";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 
 
@@ -41,7 +41,7 @@ function LoginPageContent() {
     const isIpAddress = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.includes(":") || hostname === "[::1]";
     const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".localhost") || hostname.endsWith(".local") || isIpAddress;
 
-    let rootDomain = "panggungkreator.web.id";
+    let rootDomain = PUBLIC_ROOT_DOMAIN;
     if (!isLocalhost) {
       const parts = hostname.split(".");
       if (parts.length >= 2) {

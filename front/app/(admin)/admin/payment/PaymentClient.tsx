@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useTransition } from "react";
+import React, { useEffect, useState, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Clock,
@@ -21,8 +21,10 @@ import {
 import { toast } from "sonner";
 import {
   checkMayarStatusAdminAction,
+  cleanupExpiredMayarRegistrationsAction,
   deleteTransactionAdminAction,
 } from "@/lib/actions/checkout-actions";
+import { isTxPastExpiry } from "@/lib/payments/registration-expiry";
 import { Modal, ModalSection } from "@/components/ui/Modal";
 import { DeleteConfirmDialog } from "@/components/ui/DeleteConfirmDialog";
 import AdminPagination from "@/components/admin/AdminPagination";
@@ -154,6 +156,36 @@ export default function PaymentClient({
     setPrevInitial(initialTransactions);
     setTransactions(initialTransactions);
   }
+
+  useEffect(() => {
+    let running = false;
+    const cleanup = async () => {
+      const hasExpiredPayment = initialTransactions.some(
+        (tx) =>
+          tx.order_id.startsWith("PK-AKAD-") &&
+          (tx.status === "pending" || tx.status === "expired") &&
+          !tx.paid_at &&
+          tx.final_amount > 0 &&
+          (tx.mayar_transaction_id ||
+            (tx.payment_method === "QRIS (Mayar)" && !tx.mayar_invoice_id)) &&
+          isTxPastExpiry(tx),
+      );
+      if (running || !hasExpiredPayment) return;
+
+      running = true;
+      try {
+        await cleanupExpiredMayarRegistrationsAction();
+      } catch (err) {
+        console.error("[admin/payment] Gagal membersihkan transaksi kedaluwarsa:", err);
+      } finally {
+        running = false;
+      }
+    };
+
+    void cleanup();
+    const timer = window.setInterval(cleanup, 60_000);
+    return () => window.clearInterval(timer);
+  }, [initialTransactions]);
 
   const limit = paginationLimit && paginationLimit > 0 ? paginationLimit : 10;
 

@@ -1,5 +1,7 @@
 ﻿import "server-only";
 
+import { DEFAULT_ADMIN_URL } from "@/lib/utils/url";
+
 interface PaidWhatsAppNotification {
   orderId: string;
   memberName: string;
@@ -20,7 +22,7 @@ export async function notifyAdminGroupPaymentPaid(
     return { status: "not_configured", messageId: null };
   }
 
-  const detailUrl = new URL("https://admin.panggungkreator.web.id/payment");
+  const detailUrl = new URL("/payment", process.env.NEXT_PUBLIC_ADMIN_URL || DEFAULT_ADMIN_URL);
   detailUrl.searchParams.set("order", payload.orderId);
   const amount = new Intl.NumberFormat("id-ID").format(payload.finalAmount);
   const memberName = payload.memberName.replace(/\s+/g, " ").trim();

@@ -202,7 +202,7 @@ describe("settleTransaction & settleFromMayar", () => {
     expect(form.get("target")).toBe("120363000000000000@g.us");
     expect(form.get("message")).toContain("Member: Budi");
     expect(form.get("message")).toContain("Order ID: PK-AKAD-123");
-    expect(form.get("message")).toContain("https://admin.panggungkreator.web.id/payment?order=PK-AKAD-123");
+    expect(form.get("message")).toContain("https://admin.panggungkreator.com/payment?order=PK-AKAD-123");
     expect(form.get("message")).not.toContain("budi@example.com");
     expect(state.rewards).toHaveLength(1);
     expect(state.ledger).toHaveLength(1);

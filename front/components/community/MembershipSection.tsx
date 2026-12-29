@@ -108,19 +108,17 @@ export default function MembershipSection() {
       <div ref={ctaRef} className="border-t border-neutral-700 p-6 md:p-16 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 md:gap-8">
         <div>
           <span className="text-[10px] font-black tracking-[0.3em] text-white/65 uppercase block mb-2">
-            [ PLATFORM BELAJAR ]
+            [ MEMBERSHIP ]
           </span>
           <p className="text-white/65 text-xs uppercase tracking-wider mt-2 md:mt-3">
             Ingin bergabung gratis dulu? ↓ Scroll ke bawah
           </p>
         </div>
         <a
-          href="https://akademi.panggungkreator.web.id"
-          target="_blank"
-          rel="noopener noreferrer"
+          href="/registration"
           className="w-full md:w-auto text-center flex items-center justify-center bg-white text-[#2c2c2c] text-xs font-bold uppercase tracking-wider sm:tracking-[0.25em] px-6 md:px-10 py-4 md:py-5 border border-white hover:bg-transparent hover:text-white transition-all duration-300 rounded-none whitespace-normal sm:whitespace-nowrap"
         >
-          JELAJAHI PLATFORM BELAJAR KAMI →
+          LIHAT PILIHAN MEMBERSHIP →
         </a>
       </div>
     </section>

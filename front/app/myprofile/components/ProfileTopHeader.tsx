@@ -1,5 +1,6 @@
 "use client";
 
+import { PUBLIC_ROOT_DOMAIN } from "@/lib/utils/url";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { MemberProfile } from "@/lib/types/member";
@@ -77,7 +78,7 @@ export default function ProfileTopHeader({
       return "/admin";
     }
 
-    let rootDomain = "panggungkreator.web.id";
+    let rootDomain = PUBLIC_ROOT_DOMAIN;
     const parts = hostname.split(".");
     if (parts.length >= 2) {
       if (hostname.endsWith(".web.id") && parts.length >= 3) {

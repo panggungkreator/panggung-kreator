@@ -23,7 +23,7 @@ export default async function WorkshopListPage() {
     redirect("/myprofile");
   }
 
-  const [{ data: settingsRows }, { data: ticketsRows }, { data: regsRows }] =
+  const [{ data: settingsRows }, { data: ticketsRows }, { data: regsRows }, paginationLimit] =
     await Promise.all([
       supabase
         .from("event_registration_settings")
@@ -38,6 +38,9 @@ export default async function WorkshopListPage() {
       supabase
         .from("event_registrations")
         .select("event_id, status"),
+      import("@/lib/actions/settings-actions").then((m) =>
+        m.getPaginationLimitSettingAction()
+      ),
     ]);
 
   const pricesByEvent = new Map<string, number[]>();
@@ -80,5 +83,10 @@ export default async function WorkshopListPage() {
     }
   );
 
-  return <WorkshopListClient initialItems={items} />;
+  return (
+    <WorkshopListClient
+      initialItems={items}
+      paginationLimit={paginationLimit}
+    />
+  );
 }

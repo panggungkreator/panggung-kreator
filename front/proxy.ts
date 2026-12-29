@@ -1,3 +1,4 @@
+import { PUBLIC_ROOT_DOMAIN } from "@/lib/utils/url";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_USERNAME, isDedicatedAdmin } from "./lib/constants";
@@ -31,7 +32,7 @@ export async function proxy(request: NextRequest) {
   const isIpAddress = /^(\d{1,3}\.){3}\d{1,3}$/.test(cleanHost) || cleanHost.includes(":") || cleanHost === "[::1]";
   const isLocalhost = cleanHost === "localhost" || cleanHost === "127.0.0.1" || cleanHost.endsWith(".localhost") || cleanHost.endsWith(".local") || isIpAddress;
 
-  let rootDomain = "panggungkreator.web.id";
+  let rootDomain = PUBLIC_ROOT_DOMAIN;
   if (!isLocalhost) {
     const parts = cleanHost.split(".");
     if (parts.length >= 2) {
@@ -231,7 +232,7 @@ export async function proxy(request: NextRequest) {
 
   // 7. Router-Specific Guards & Rewrites
 
-  // A. Admin CMS Subdomain (admin.panggungkreator.web.id)
+  // A. Subdomain admin
   if (sub === "admin") {
     // Alihkan rute absensi publik ke domain publik (bukan subdomain admin)
     if (pathname === "/absensi" || pathname.startsWith("/absensi/")) {
@@ -274,7 +275,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL(`/admin${pathname}${search}`, request.url));
   }
 
-  // B. Web Akademi Subdomain (akademi.panggungkreator.web.id)
+  // B. Subdomain Akademi lama
   // Alihkan semua trafik akademi ke halaman pendaftaran/checkout di domain utama
   if (sub === "akademi") {
     return NextResponse.redirect(
@@ -282,7 +283,7 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  // C. Web Komunitas (panggungkreator.web.id)
+  // C. Web Komunitas
   if (isRootDomain) {
     // Alihkan /akademi ke /registration pada domain utama
     if (pathname === "/akademi" || pathname.startsWith("/akademi/")) {

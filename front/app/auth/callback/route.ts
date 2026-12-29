@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getPublicOrigin, getCookieDomain } from "@/lib/utils/url";
+import { getPublicOrigin, getCookieDomain, PUBLIC_ROOT_DOMAIN } from "@/lib/utils/url";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { isDedicatedAdmin } from "@/lib/constants";
 
@@ -172,7 +172,7 @@ export async function GET(request: Request) {
         if (isLocalhost) {
             targetUrl = `${redirectTo}/admin`;
         } else {
-            let rootDomain = "panggungkreator.web.id";
+            let rootDomain = PUBLIC_ROOT_DOMAIN;
             const parts = cleanHost.split(".");
             if (parts.length >= 2) {
                 if (cleanHost.endsWith(".web.id") && parts.length >= 3) {

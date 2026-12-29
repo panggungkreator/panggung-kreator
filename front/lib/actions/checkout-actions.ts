@@ -1,11 +1,13 @@
 "use server";
 
+import { PUBLIC_SITE_URL } from "@/lib/utils/url";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import Groq from "groq-sdk";
 import nodemailer from "nodemailer";
 import { resolveMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
+import { buildMembershipConfirmationEmail } from "@/lib/email-templates/membership-confirmation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import {
@@ -17,7 +19,7 @@ import {
   getReferralCommissionSettingsAction,
 } from "./settings-actions";
 import type { ItemFeeOverride } from "@/lib/payments/fee-config";
-import { createQrisInvoice } from "@/lib/mayar/invoice";
+import { createQrisInvoice, getTransaction } from "@/lib/mayar/invoice";
 import { MayarError } from "@/lib/mayar/client";
 import { parsePaymentDetail } from "@/lib/mayar/payment-detail";
 import {
@@ -25,7 +27,8 @@ import {
   parsePackagePrice,
   type PricingBreakdown,
 } from "@/lib/payments/pricing";
-import { checkAndSettleMayarOrder, settleTransaction } from "@/lib/payments/settle";
+import { checkAndSettleMayarOrder, settleFromMayar, settleTransaction } from "@/lib/payments/settle";
+import { isTxPastExpiry, REGISTRATION_EXPIRY_MS } from "@/lib/payments/registration-expiry";
 import { checkPermission } from "@/lib/check-permission";
 
 function getActivePaymentProvider(): "mayar" | "manual" {
@@ -339,26 +342,6 @@ export async function validateVoucherAction(code: string) {
   } catch (error: any) {
     return { success: false, error: "Terjadi kesalahan sistem saat memvalidasi voucher." };
   }
-}
-
-const REGISTRATION_EXPIRY_MS = 60 * 60 * 1000; // 60 menit
-
-function isTxPastExpiry(
-  tx: { status?: string | null; expired_at?: string | null; created_at?: string | null },
-  nowMs = Date.now(),
-): boolean {
-  if (tx.status === "expired") return true;
-  if (tx.expired_at) {
-    const expMs = new Date(tx.expired_at).getTime();
-    if (!Number.isNaN(expMs) && expMs <= nowMs) return true;
-  }
-  if (tx.created_at) {
-    const createdMs = new Date(tx.created_at).getTime();
-    if (!Number.isNaN(createdMs) && createdMs + REGISTRATION_EXPIRY_MS <= nowMs) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -983,85 +966,28 @@ export async function verifyMemberPaymentAction(memberId: string) {
         const appUrl =
           process.env.NEXT_PUBLIC_SITE_URL ||
           process.env.NEXT_PUBLIC_APP_URL ||
-          "https://panggungkreator.web.id";
+          PUBLIC_SITE_URL;
         const loginUrl = `${appUrl.replace(/\/+$/, "")}/login`;
         const memberName = memberToVerify.stage_name || memberToVerify.full_name || "Kreator";
         const memberUsername = memberToVerify.username || memberToVerify.email;
 
         const memberGroupInviteUrl = await resolveMembershipGroupInvite();
-    await transporter.sendMail({
+        const confirmationEmail = buildMembershipConfirmationEmail({
+          memberName,
+          email: memberToVerify.email,
+          username: memberUsername,
+          password: finalPassword,
+          loginUrl,
+          whatsappGroupUrl: memberGroupInviteUrl,
+          variant: "manual_confirmed",
+        });
+
+        await transporter.sendMail({
           from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
           to: memberToVerify.email,
-          subject: "Pembayaran Terkonfirmasi & Kredensial Akun - Panggung Kreator",
-          html: `
-            <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; background-color: #f8fafc; padding: 20px;">
-              <div style="background-color: #18181b; color: #ffffff; padding: 28px 24px; text-align: center; border-radius: 12px 12px 0 0;">
-                <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">
-                  Panggung Kreator
-                </h1>
-                <p style="margin: 6px 0 0 0; font-size: 13px; color: #a1a1aa;">
-                  Pembayaran Terkonfirmasi & Akses Akun Akademi
-                </p>
-              </div>
-
-              <div style="background-color: #ffffff; padding: 28px 24px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px;">
-                <h2 style="color: #bc151b; margin-top: 0; font-size: 18px;">Selamat, Pembayaran Anda Sudah Terkonfirmasi! 🎉</h2>
-                <p style="font-size: 15px; color: #334155; margin-top: 0;">
-                  Halo <strong>${memberName}</strong>,
-                </p>
-                <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-                  Pembayaran Anda untuk bergabung di <strong>Panggung Kreator Akademi</strong> telah berhasil kami verifikasi. Akun Anda kini telah aktif sepenuhnya. Berikut adalah informasi kredensial untuk login ke platform:
-                </p>
-
-                <!-- CREDENTIAL BOX -->
-                <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 20px; border-radius: 8px; margin: 24px 0;">
-                  <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">
-                    🔑 KREDENSIAL LOGIN ANDA
-                  </div>
-                  <table style="width: 100%; border-collapse: collapse; font-family: monospace; font-size: 14px;">
-                    <tr>
-                      <td style="width: 100px; color: #64748b; padding: 6px 0; font-weight: 600;">Email:</td>
-                      <td style="color: #0f172a; padding: 6px 0; font-weight: 700;">${memberToVerify.email}</td>
-                    </tr>
-                    <tr>
-                      <td style="width: 100px; color: #64748b; padding: 6px 0; font-weight: 600;">Username:</td>
-                      <td style="color: #0f172a; padding: 6px 0; font-weight: 700;">${memberUsername}</td>
-                    </tr>
-                    <tr>
-                      <td style="width: 100px; color: #64748b; padding: 6px 0; font-weight: 600;">Password:</td>
-                      <td style="color: #0f172a; padding: 6px 0; font-weight: 700;">${finalPassword}</td>
-                    </tr>
-                  </table>
-                </div>
-
-                <!-- LOGIN BUTTON -->
-                <div style="text-align: center; margin: 24px 0;">
-                  <a href="${loginUrl}" style="background-color: #0f172a; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 14px; display: inline-block;">
-                    Masuk ke Akun Saya &rarr;
-                  </a>
-                </div>
-
-                <!-- WHATSAPP GROUP SECTION -->
-                <div style="margin: 28px 0; padding: 20px; background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; text-align: center;">
-                  <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 600; color: #166534;">
-                    Akses Grup WhatsApp Panggung Kreator tersedia untuk member aktif.
-                  </p>
-                  <a href="${memberGroupInviteUrl ?? loginUrl}" style="background-color: #25d366; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
-                    ${memberGroupInviteUrl ? "Gabung ke Grup WhatsApp" : "Buka Akun Membership"}
-                  </a>
-                </div>
-
-                <p style="font-size: 13px; color: #64748b; margin-top: 25px; border-top: 1px solid #e2e8f0; padding-top: 15px;">
-                  Jika Anda mengalami kendala atau membutuhkan bantuan, silakan balas email ini untuk menghubungi tim support kami.
-                </p>
-
-                <p style="margin-top: 20px; font-size: 13px; color: #334155;">
-                  Salam hangat,<br/>
-                  <strong>Tim Panggung Kreator</strong>
-                </p>
-              </div>
-            </div>
-          `,
+          subject: confirmationEmail.subject,
+          html: confirmationEmail.html,
+          text: confirmationEmail.text,
         });
       } catch (emailError) {
         console.error("Gagal mengirim email konfirmasi:", emailError);
@@ -1159,6 +1085,7 @@ export async function createMayarInvoiceAction(orderId: string): Promise<{
         payment_link,
         payment_detail,
         expired_at,
+        created_at,
         members:member_id (
           full_name,
           email,
@@ -1179,13 +1106,12 @@ export async function createMayarInvoiceAction(orderId: string): Promise<{
       return { success: false, error: "Pesanan ini sudah lunas." };
     }
 
+    if (tx.status !== "pending" || isTxPastExpiry(tx)) {
+      return { success: false, error: "Sesi pembayaran sudah kedaluwarsa." };
+    }
+
     // Jika invoice sebelumnya masih berlaku, pakai ulang data tersimpan
-    if (
-      tx.status === "pending" &&
-      tx.payment_link &&
-      tx.expired_at &&
-      new Date(tx.expired_at).getTime() > Date.now()
-    ) {
+    if (tx.payment_link && tx.expired_at) {
       const parsedDetail = parsePaymentDetail(tx.payment_detail);
       return {
         success: true,
@@ -1206,7 +1132,7 @@ export async function createMayarInvoiceAction(orderId: string): Promise<{
 
     const member = tx.members as any;
     const pkg = tx.packages as any;
-    const expiryDate = new Date(Date.now() + 60 * 60 * 1000); // 60 menit (D-2)
+    const expiryDate = new Date(new Date(tx.created_at).getTime() + REGISTRATION_EXPIRY_MS);
 
     const invoice = await createQrisInvoice({
       orderId: tx.order_id,
@@ -1219,7 +1145,7 @@ export async function createMayarInvoiceAction(orderId: string): Promise<{
       expiredAt: expiryDate,
     });
 
-    const { error: updateErr } = await supabaseAdmin
+    const { data: savedInvoice, error: updateErr } = await supabaseAdmin
       .from("transactions")
       .update({
         status: "pending",
@@ -1230,10 +1156,14 @@ export async function createMayarInvoiceAction(orderId: string): Promise<{
         expired_at: invoice.expiredAt,
         payment_method: "QRIS (Mayar)",
       })
-      .eq("id", tx.id);
+      .eq("id", tx.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
-    if (updateErr) {
-      console.error("[createMayarInvoiceAction] Gagal simpan invoice ke DB:", updateErr.message);
+    if (updateErr || !savedInvoice) {
+      console.error("[createMayarInvoiceAction] Gagal simpan invoice ke DB:", updateErr?.message);
+      return { success: false, error: "Invoice pembayaran tidak dapat disimpan." };
     }
 
     return {
@@ -1484,6 +1414,85 @@ export async function expireAndCleanupOrderAction(orderId: string): Promise<{
   } catch (err) {
     console.error("[expireAndCleanupOrderAction] Error:", err);
     return { success: false };
+  }
+}
+
+export async function cleanupExpiredMayarRegistrationsAction() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { data: member } = await supabase
+    .from("members")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (member?.role !== "admin") return;
+
+  const supabaseAdmin = createServiceRoleClient();
+  const now = Date.now();
+  const { data: candidates, error } = await supabaseAdmin
+    .from("transactions")
+    .select("id, order_id, status, final_amount, mayar_invoice_id, mayar_transaction_id, payment_method")
+    .like("order_id", "PK-AKAD-%")
+    .in("status", ["pending", "expired"])
+    .is("paid_at", null)
+    .gt("final_amount", 0)
+    .or(`status.eq.expired,expired_at.lte.${new Date(now).toISOString()},created_at.lte.${new Date(now - REGISTRATION_EXPIRY_MS).toISOString()}`);
+
+  if (error) {
+    console.error("[cleanupExpiredMayarRegistrationsAction] Gagal memuat transaksi:", error.code);
+    return;
+  }
+
+  let changed = false;
+  for (const tx of candidates ?? []) {
+    try {
+      if (tx.mayar_transaction_id) {
+        const remote = await getTransaction(tx.mayar_transaction_id);
+        const status = remote.status?.trim().toLowerCase();
+
+        if (status === "paid") {
+          const result = await settleFromMayar({
+            mayarTx: remote,
+            localTx: tx,
+            source: "admin_check",
+            supabaseAdmin,
+          });
+          changed = changed || result.settled;
+          continue;
+        }
+
+        if (!status || !["pending", "unpaid", "expired", "cancelled"].includes(status)) {
+          continue;
+        }
+      } else if (tx.payment_method !== "QRIS (Mayar)" || tx.mayar_invoice_id) {
+        continue;
+      }
+
+      const deletion = supabaseAdmin
+        .from("transactions")
+        .delete()
+        .eq("id", tx.id)
+        .eq("status", tx.status)
+        .is("paid_at", null);
+      const { data: deleted, error: deleteError } = await (
+        tx.mayar_transaction_id
+          ? deletion.eq("mayar_transaction_id", tx.mayar_transaction_id)
+          : deletion.is("mayar_transaction_id", null).is("mayar_invoice_id", null)
+      ).select("id");
+
+      if (deleteError) throw deleteError;
+      changed = changed || Boolean(deleted?.length);
+    } catch (err) {
+      console.error("[cleanupExpiredMayarRegistrationsAction] Gagal memproses transaksi:", tx.id, err);
+    }
+  }
+
+  if (changed) {
+    revalidatePath("/admin/payment");
+    revalidatePath("/admin/members");
+    revalidatePath("/admin/revenue");
   }
 }
 

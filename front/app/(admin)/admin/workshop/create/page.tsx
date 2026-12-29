@@ -15,12 +15,41 @@ export default async function WorkshopCreatePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: member } = await supabase
-    .from("members")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+  const [{ data: member }, { data: mentorsRaw }, { data: venuesRaw }] =
+    await Promise.all([
+      supabase
+        .from("members")
+        .select("role")
+        .eq("id", user.id)
+        .single(),
+      supabase
+        .from("members")
+        .select("id, full_name, avatar_url, occupation, description")
+        .eq("role", "admin")
+        .order("full_name", { ascending: true }),
+      supabase
+        .from("venues")
+        .select("id, name, address, use_count, last_used_at")
+        .order("use_count", { ascending: false })
+        .order("last_used_at", { ascending: false, nullsFirst: false })
+        .order("name", { ascending: true }),
+    ]);
   if (!member || member.role !== "admin") redirect("/myprofile");
 
-  return <WorkshopForm mode="create" />;
+  const mentors = (mentorsRaw || []).map((m) => ({
+    id: String(m.id),
+    full_name: String(m.full_name || ""),
+    avatar_url: typeof m.avatar_url === "string" ? m.avatar_url : null,
+    occupation: typeof m.occupation === "string" ? m.occupation : null,
+    description: typeof m.description === "string" ? m.description : null,
+  }));
+
+  const venues = (venuesRaw || []).map((v) => ({
+    id: String(v.id),
+    name: String(v.name || ""),
+    address: typeof v.address === "string" ? v.address : "",
+    use_count: typeof v.use_count === "number" ? v.use_count : 0,
+  }));
+
+  return <WorkshopForm mode="create" mentors={mentors} venues={venues} />;
 }

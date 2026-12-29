@@ -1,3 +1,4 @@
+import { PUBLIC_ROOT_DOMAIN } from "@/lib/utils/url";
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -31,7 +32,7 @@ export default async function DashboardLayout({
   const isIpAddress = /^(\d{1,3}\.){3}\d{1,3}$/.test(cleanHost) || cleanHost.includes(":") || cleanHost === "[::1]";
   const isLocalhost = cleanHost === "localhost" || cleanHost === "127.0.0.1" || cleanHost.endsWith(".localhost") || cleanHost.endsWith(".local") || isIpAddress;
 
-  let rootDomain = "panggungkreator.web.id";
+  let rootDomain = PUBLIC_ROOT_DOMAIN;
 
   if (!isLocalhost) {
     const parts = cleanHost.split(".");

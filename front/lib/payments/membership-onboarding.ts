@@ -1,5 +1,6 @@
 import "server-only";
 
+import { DEFAULT_ADMIN_URL, PUBLIC_SITE_URL } from "@/lib/utils/url";
 import nodemailer from "nodemailer";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { normalizeWhatsAppInternational } from "@/lib/membership/profile-fields";
@@ -114,7 +115,7 @@ export async function sendMemberWhatsAppInvite(params: {
     "Membership Anda sudah aktif. Silakan bergabung ke Grup WhatsApp Member melalui tautan berikut:",
     params.inviteUrl,
     "",
-    "Jika tombol di atas tidak dapat dibuka, Anda juga dapat mengaksesnya kapan saja melalui halaman Profil Saya di panggungkreator.web.id.",
+    `Jika tombol di atas tidak dapat dibuka, Anda juga dapat mengaksesnya melalui Profil Saya di ${PUBLIC_SITE_URL}/myprofile`,
   ].join("\n");
 
   if (officialUrl && officialToken) {
@@ -392,9 +393,8 @@ export async function triggerMembershipOnboarding(
       timeZone: "Asia/Jakarta",
     }) + " WIB";
 
-    const adminDashboardUrl = `https://admin.panggungkreator.web.id/payment?order=${encodeURIComponent(
-      input.sourceReference
-    )}`;
+    const adminDashboardUrl = new URL("/payment", process.env.NEXT_PUBLIC_ADMIN_URL || DEFAULT_ADMIN_URL);
+    adminDashboardUrl.searchParams.set("order", input.sourceReference);
 
     const emailContent = buildAdminMembershipAlertEmail({
       memberName: input.memberName,
@@ -405,7 +405,7 @@ export async function triggerMembershipOnboarding(
       activatedAtWib,
       waInviteStatus: waStatus,
       waInviteError: waError,
-      adminDashboardUrl,
+      adminDashboardUrl: adminDashboardUrl.href,
     });
 
     const emailRes = await sendEmail({

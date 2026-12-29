@@ -1,7 +1,8 @@
+import { PUBLIC_SITE_URL } from "@/lib/utils/url";
 import type { Metadata } from "next";
 
 export const siteName = "Panggung Kreator";
-export const siteUrl = "https://www.panggungkreator.web.id";
+export const siteUrl = PUBLIC_SITE_URL;
 export const siteDescription =
   "Komunitas public speaking, content creation, dan personal branding di Bandung. Latihan langsung lewat Open Mic, kelas, dan kegiatan komunitas.";
 export const siteTitle = "Panggung Kreator | Komunitas Public Speaking Bandung";

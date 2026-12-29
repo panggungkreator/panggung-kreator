@@ -1,5 +1,6 @@
 import "server-only";
 
+import { PUBLIC_SITE_URL } from "@/lib/utils/url";
 import nodemailer from "nodemailer";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { getTransaction, type MayarTransactionDetail } from "@/lib/mayar/invoice";
@@ -8,6 +9,7 @@ import { getReferralCommissionSettingsAction } from "@/lib/actions/settings-acti
 import { sendReferralRewardNotificationEmail } from "@/lib/actions/referral-actions";
 import { notifyAdminGroupPaymentPaid } from "@/lib/notifications/whatsapp-admin";
 import { resolveMembershipGroupInvite } from "./membership-whatsapp";
+import { buildMembershipConfirmationEmail } from "@/lib/email-templates/membership-confirmation";
 import { triggerMembershipOnboarding } from "./membership-onboarding";
 import { calculateReferralCommission } from "./referral-commission";
 
@@ -362,82 +364,29 @@ export async function settleTransaction({
       const appUrl =
         process.env.NEXT_PUBLIC_SITE_URL ||
         process.env.NEXT_PUBLIC_APP_URL ||
-        "https://panggungkreator.web.id";
+        PUBLIC_SITE_URL;
       const loginUrl = `${appUrl.replace(/\/+$/, "")}/login`;
       const memberName = payingMember.stage_name || payingMember.full_name || "Kreator";
       const memberUsername = payingMember.username || payingMember.email;
       const memberGroupInviteUrl = await resolveMembershipGroupInvite();
+      const isFreeRegistration =
+        source === "free_checkout" || Number(existingTx.final_amount) === 0;
+      const confirmationEmail = buildMembershipConfirmationEmail({
+        memberName,
+        email: payingMember.email,
+        username: memberUsername,
+        password: finalPassword,
+        loginUrl,
+        whatsappGroupUrl: memberGroupInviteUrl,
+        variant: isFreeRegistration ? "free_registration" : "auto_verified",
+      });
 
       await transporter.sendMail({
         from: `"Panggung Kreator" <${process.env.SMTP_USER}>`,
         to: payingMember.email,
-        subject: "Pembayaran Berhasil & Kredensial Akun - Panggung Kreator",
-        html: `
-          <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b; background-color: #f8fafc; padding: 20px;">
-            <div style="background-color: #18181b; color: #ffffff; padding: 28px 24px; text-align: center; border-radius: 12px 12px 0 0;">
-              <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase;">
-                Panggung Kreator
-              </h1>
-              <p style="margin: 6px 0 0 0; font-size: 13px; color: #a1a1aa;">
-                Pembayaran Berhasil & Akses Akun Akademi
-              </p>
-            </div>
-
-            <div style="background-color: #ffffff; padding: 28px 24px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px;">
-              <h2 style="color: #bc151b; margin-top: 0; font-size: 18px;">Selamat, Pembayaran Anda Berhasil! 🎉</h2>
-              <p style="font-size: 15px; color: #334155; margin-top: 0;">
-                Halo <strong>${memberName}</strong>,
-              </p>
-              <p style="font-size: 14px; color: #475569; line-height: 1.6;">
-                ${source === "free_checkout" || Number(existingTx.final_amount) === 0 ? "Pendaftaran Anda" : "Pembayaran QRIS Anda"} untuk bergabung di <strong>Panggung Kreator Akademi</strong> telah terverifikasi secara otomatis. Akun Anda kini telah aktif sepenuhnya. Berikut kredensial untuk login ke platform:
-              </p>
-
-              <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 20px; border-radius: 8px; margin: 24px 0;">
-                <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">
-                  🔑 KREDENSIAL LOGIN ANDA
-                </div>
-                <table style="width: 100%; border-collapse: collapse; font-family: monospace; font-size: 14px;">
-                  <tr>
-                    <td style="width: 100px; color: #64748b; padding: 6px 0; font-weight: 600;">Email:</td>
-                    <td style="color: #0f172a; padding: 6px 0; font-weight: 700;">${payingMember.email}</td>
-                  </tr>
-                  <tr>
-                    <td style="width: 100px; color: #64748b; padding: 6px 0; font-weight: 600;">Username:</td>
-                    <td style="color: #0f172a; padding: 6px 0; font-weight: 700;">${memberUsername}</td>
-                  </tr>
-                  <tr>
-                    <td style="width: 100px; color: #64748b; padding: 6px 0; font-weight: 600;">Password:</td>
-                    <td style="color: #0f172a; padding: 6px 0; font-weight: 700;">${finalPassword}</td>
-                  </tr>
-                </table>
-              </div>
-
-              <div style="text-align: center; margin: 24px 0;">
-                <a href="${loginUrl}" style="background-color: #0f172a; color: #ffffff; padding: 12px 28px; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 14px; display: inline-block;">
-                  Masuk ke Akun Saya &rarr;
-                </a>
-              </div>
-
-              <div style="margin: 28px 0; padding: 20px; background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; text-align: center;">
-                <p style="margin: 0 0 12px 0; font-size: 14px; font-weight: 600; color: #166534;">
-                  Akses Grup WhatsApp Panggung Kreator tersedia untuk member aktif.
-                </p>
-                <a href="${memberGroupInviteUrl ?? loginUrl}" style="background-color: #25d366; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; display: inline-block;">
-                  ${memberGroupInviteUrl ? "Gabung ke Grup WhatsApp" : "Buka Akun Membership"}
-                </a>
-              </div>
-
-              <p style="font-size: 13px; color: #64748b; margin-top: 25px; border-top: 1px solid #e2e8f0; padding-top: 15px;">
-                Jika Anda mengalami kendala atau membutuhkan bantuan, silakan balas email ini untuk menghubungi tim support kami.
-              </p>
-
-              <p style="margin-top: 20px; font-size: 13px; color: #334155;">
-                Salam hangat,<br/>
-                <strong>Tim Panggung Kreator</strong>
-              </p>
-            </div>
-          </div>
-        `,
+        subject: confirmationEmail.subject,
+        html: confirmationEmail.html,
+        text: confirmationEmail.text,
       });
     } catch (emailErr) {
       console.error("[settleTransaction] Gagal mengirim email kredensial member:", emailErr);

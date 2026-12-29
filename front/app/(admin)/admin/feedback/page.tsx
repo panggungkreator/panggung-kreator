@@ -1,3 +1,4 @@
+import { PUBLIC_SITE_URL } from "@/lib/utils/url";
 import React from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
@@ -61,7 +62,7 @@ export default async function AdminFeedbackPage() {
   if (configuredSiteUrl) {
     feedbackFormUrl = `${configuredSiteUrl.replace(/\/+$/, "")}/form/feedback`;
   } else if (process.env.NODE_ENV === "production") {
-    feedbackFormUrl = `https://${isProdRootDomain ? rootDomain : "panggungkreator.web.id"}/form/feedback`;
+    feedbackFormUrl = new URL("/form/feedback", isProdRootDomain ? `https://${rootDomain}` : PUBLIC_SITE_URL).href;
   }
 
   return (

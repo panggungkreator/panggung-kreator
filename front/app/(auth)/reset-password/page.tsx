@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { clearStaleAuthStorage } from "@/lib/utils/url";
+import { clearStaleAuthStorage, getCookieDomain } from "@/lib/utils/url";
 import { resetPasswordAction, checkRecoverySessionAction } from "@/lib/actions/auth-actions";
 
 function ResetPasswordContent() {
@@ -110,8 +110,9 @@ function ResetPasswordContent() {
 
       if (result.success) {
         document.cookie = "sb-recovery-mode=; path=/; max-age=0;";
-        if (typeof window !== "undefined" && window.location.hostname.includes("panggungkreator.web.id")) {
-          document.cookie = "sb-recovery-mode=; path=/; max-age=0; domain=.panggungkreator.web.id;";
+        const cookieDomain = getCookieDomain(window.location.hostname);
+        if (cookieDomain) {
+          document.cookie = `sb-recovery-mode=; path=/; max-age=0; domain=${cookieDomain};`;
         }
         clearStaleAuthStorage();
         setIsSuccess(true);

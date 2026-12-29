@@ -1,3 +1,7 @@
+export const PUBLIC_ROOT_DOMAIN = "panggungkreator.com";
+export const PUBLIC_SITE_URL = `https://www.${PUBLIC_ROOT_DOMAIN}`;
+export const DEFAULT_ADMIN_URL = `https://admin.${PUBLIC_ROOT_DOMAIN}`;
+
 /**
  * Helper terpusat untuk mendapatkan Public Origin URL secara akurat,
  * baik di lingkungan Localhost maupun Production di belakang Reverse Proxy (Nginx / Cloudflare / PM2 / Vercel).

@@ -20,13 +20,8 @@ const PAGE_LINKS: ReadonlyArray<{
 ];
 
 const ECOSYSTEM_LINKS = [
-  { label: "Media Kit", href: "/media-kit", external: false },
-  { label: "Portal Member", href: "/myprofile", external: false },
-  {
-    label: "Platform Akademi",
-    href: "https://akademi.panggungkreator.web.id",
-    external: true,
-  },
+  { label: "Media Kit", href: "/media-kit" },
+  { label: "Portal Member", href: "/myprofile" },
 ] as const;
 
 function InstagramIcon() {
@@ -139,23 +134,12 @@ export default function Footer({
                 <ul className="space-y-3 list-none p-0 m-0 text-[12.5px] font-semibold uppercase tracking-[0.08em]">
                   {ECOSYSTEM_LINKS.map((link) => (
                     <li key={link.label}>
-                      {link.external ? (
-                        <a
-                          href={link.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
-                        >
-                          {link.label}
-                        </a>
-                      ) : (
-                        <Link
-                          href={link.href}
-                          className="text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
-                        >
-                          {link.label}
-                        </Link>
-                      )}
+                      <Link
+                        href={link.href}
+                        className="text-[#A1A1AA] hover:text-[#E8C025] transition-colors"
+                      >
+                        {link.label}
+                      </Link>
                     </li>
                   ))}
                 </ul>

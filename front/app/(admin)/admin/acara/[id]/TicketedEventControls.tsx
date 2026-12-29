@@ -4,16 +4,12 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Ticket,
-  Globe,
-  MapPin,
   ExternalLink,
   CheckCircle2,
   XCircle,
   Lock,
   Unlock,
   Loader2,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -47,27 +43,27 @@ const STATUS_BADGE: Record<
   draft: {
     label: "Draf",
     className:
-      "bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700",
+      "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
   },
   published: {
     label: "Terbit",
     className:
-      "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+      "bg-[#EDFFF4] text-[#15803D] dark:bg-emerald-950/60 dark:text-emerald-300",
   },
   closed: {
     label: "Pendaftaran Ditutup",
     className:
-      "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+      "bg-[#FFF4EE] text-[#EA580C] dark:bg-orange-950/60 dark:text-orange-300",
   },
   completed: {
     label: "Selesai",
     className:
-      "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
+      "bg-[#EEF0FF] text-[#4338CA] dark:bg-indigo-950/60 dark:text-indigo-300",
   },
   cancelled: {
     label: "Dibatalkan",
     className:
-      "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30",
+      "bg-[#FFF0F0] text-[#DC2626] dark:bg-red-950/60 dark:text-red-300",
   },
 };
 
@@ -145,39 +141,27 @@ export function TicketedEventControls({
   };
 
   return (
-    <div className="bg-bg-card border border-border-default/70 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
+    <div className="bg-bg-card border border-border-default rounded-2xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <Ticket size={18} />
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-text-primary">
+              Pendaftaran Kelas & Workshop
+            </h2>
+            <span
+              className={`px-2.5 py-0.5 rounded-xl text-[11px] font-medium ${badge.className}`}
+            >
+              {badge.label}
+            </span>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-xl text-[11px] font-medium bg-bg-well border border-border-default/70 text-text-secondary">
+              {settings.delivery_mode === "online" ? "Online" : "Offline"}
+            </span>
+            {settings.includes_membership && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-xl text-[11px] font-medium bg-bg-well text-text-secondary border border-border-default/70">
+                Termasuk Membership
+              </span>
+            )}
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-bold text-text-primary">
-                Pendaftaran Kelas & Workshop
-              </h2>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badge.className}`}
-              >
-                {badge.label}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-bg-well border border-border-default text-text-secondary">
-                {settings.delivery_mode === "online" ? (
-                  <>
-                    <Globe size={11} /> Online
-                  </>
-                ) : (
-                  <>
-                    <MapPin size={11} /> Offline
-                  </>
-                )}
-              </span>
-              {settings.includes_membership && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                  <Sparkles size={11} /> Termasuk Membership
-                </span>
-              )}
-            </div>
 
             <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-text-secondary">
               <span className="font-mono">/acara/{settings.slug}</span>
@@ -213,7 +197,6 @@ export function TicketedEventControls({
                 Alasan pembatalan: {settings.cancel_reason}
               </p>
             )}
-          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">

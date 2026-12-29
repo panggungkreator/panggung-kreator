@@ -1,5 +1,6 @@
 "use client";
 
+import { getCookieDomain, PUBLIC_ROOT_DOMAIN, PUBLIC_SITE_URL } from "@/lib/utils/url";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 
@@ -164,28 +165,19 @@ export default function AcaraDetailClient({
   });
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [publicUrl, setPublicUrl] = useState<string>(
-    `https://panggungkreator.web.id/absensi/${event.id}`
+    `${PUBLIC_SITE_URL}/absensi/${event.id}`
   );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const host = window.location.host;
       const protocol = window.location.protocol;
-      const cleanHost = host.split(":")[0].toLowerCase();
-
-      const isLocalhost =
-        cleanHost === "localhost" ||
-        cleanHost === "127.0.0.1" ||
-        cleanHost.endsWith(".localhost") ||
-        cleanHost.endsWith(".local") ||
-        /^(\d{1,3}\.){3}\d{1,3}$/.test(cleanHost);
-
-      if (isLocalhost) {
-        setPublicUrl(`${protocol}//${host}/absensi/${event.id}`);
-      } else {
-        const publicHost = host.replace(/^(admin\.|akademi\.)/i, "");
-        setPublicUrl(`${protocol}//${publicHost}/absensi/${event.id}`);
-      }
+      const cookieDomain = getCookieDomain(host);
+      const isProductionDomain =
+        cookieDomain === `.${PUBLIC_ROOT_DOMAIN}` || cookieDomain === ".panggungkreator.web.id";
+      const publicHost = cookieDomain ? host.replace(/^(admin\.|akademi\.)/i, "") : host;
+      const origin = isProductionDomain ? PUBLIC_SITE_URL : `${protocol}//${publicHost}`;
+      setPublicUrl(`${origin}/absensi/${event.id}`);
     }
   }, [event.id]);
 
