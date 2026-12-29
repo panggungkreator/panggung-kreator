@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { DEFAULT_ADMIN_URL, PUBLIC_ROOT_DOMAIN } from "./lib/utils/url";
 
 const nextConfig: NextConfig = {
   images: {
@@ -34,6 +35,12 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: '/admin/:path*',
+        has: [{ type: 'host', value: `(?:www\\.)?${PUBLIC_ROOT_DOMAIN.replaceAll('.', '\\.')}` }],
+        destination: `${DEFAULT_ADMIN_URL}/:path*`,
+        permanent: false,
+      },
       {
         source: '/checkout',
         destination: '/registration',
