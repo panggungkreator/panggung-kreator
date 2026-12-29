@@ -15,6 +15,10 @@ import {
   hasEventRegistrationSettings,
 } from "@/lib/events/event-write";
 import {
+  readWorkshopImageUrls,
+  removeUnreferencedWorkshopImages,
+} from "@/lib/events/workshop-images";
+import {
   DEFAULT_OPERATIONAL_OPTIONS,
   generateEventSlug,
   validatePublication,
@@ -158,12 +162,6 @@ async function upsertLocalRegistrationConfig(
     updated_at: new Date().toISOString(),
   };
 
-  const { error: settingsErr } = await client
-    .from("event_registration_settings")
-    .upsert(settingsPayload, { onConflict: "event_id" });
-
-  if (settingsErr) throw settingsErr;
-
   // Simpan private_access terpisah (hanya dapat diakses admin & service_role)
   if (reg.private_access) {
     const privatePayload = {
@@ -252,6 +250,13 @@ async function upsertLocalRegistrationConfig(
         .eq("event_id", eventId);
     }
   }
+
+  const previousImages = await readWorkshopImageUrls(client, eventId);
+  const { error: settingsErr } = await client
+    .from("event_registration_settings")
+    .upsert(settingsPayload, { onConflict: "event_id" });
+  if (settingsErr) throw settingsErr;
+  await removeUnreferencedWorkshopImages(client, previousImages);
 
   return slug;
 }
@@ -840,7 +845,13 @@ export async function deleteEventAction(id: string) {
     .maybeSingle();
 
   try {
+    const client = getDevClient();
+    const previousImages = await readWorkshopImageUrls(client, id).catch((error) => {
+      console.warn("[deleteEventAction] Gagal membaca gambar acara:", error);
+      return [];
+    });
     await writeEventDelete(id);
+    await removeUnreferencedWorkshopImages(client, previousImages);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Gagal menghapus acara.";
     console.error("[deleteEventAction]", err);

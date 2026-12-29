@@ -4,7 +4,6 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import { Upload, X, Loader2, ImageIcon, Crop } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImageLossless } from "@/lib/utils/image-compress";
-import { deleteStorageFile } from "@/lib/supabase/storage-cleanup";
 import { AdminImageCropModal } from "@/components/admin/AdminImageCropModal";
 import { cn } from "@/lib/utils";
 
@@ -102,17 +101,8 @@ export function AdminImageUpload({
         data: { publicUrl },
       } = supabase.storage.from(bucket).getPublicUrl(filePath);
 
-      const oldUrl = value;
       onChange(publicUrl);
       setCompressedInfo(formatFileSize(fileToUpload.size));
-
-      if (
-        oldUrl &&
-        oldUrl !== publicUrl &&
-        oldUrl.includes(`/storage/v1/object/public/${bucket}/`)
-      ) {
-        deleteStorageFile(supabase, oldUrl).catch(() => {});
-      }
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Gagal mengunggah gambar.";
@@ -174,15 +164,9 @@ export function AdminImageUpload({
   };
 
   const handleRemove = () => {
-    const oldUrl = value;
     setError("");
     setCompressedInfo("");
     onChange("");
-
-    if (oldUrl && oldUrl.includes(`/storage/v1/object/public/${bucket}/`)) {
-      const supabase = createClient();
-      deleteStorageFile(supabase, oldUrl).catch(() => {});
-    }
   };
 
   const cropModal = cropAspect ? (
