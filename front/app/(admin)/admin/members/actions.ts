@@ -420,12 +420,7 @@ export async function updateMemberStatusAction(payload: {
   community: string;
   membership_tier: string;
   tier_note?: string | null;
-  is_mentor?: boolean;
 }) {
-  if (payload.is_mentor !== undefined && typeof payload.is_mentor !== "boolean") {
-    return { success: false, error: "Tag Mentor tidak valid." };
-  }
-
   try {
     const supabase = await createClient();
     const {
@@ -449,7 +444,7 @@ export async function updateMemberStatusAction(payload: {
     // Fetch old data
     const { data: oldMember } = await supabase
       .from("members")
-      .select("id, full_name, stage_name, community, membership_tier, tier_note, is_mentor")
+      .select("id, full_name, stage_name, community, membership_tier, tier_note")
       .eq("id", payload.memberId)
       .single();
     if (!oldMember) {
@@ -463,11 +458,9 @@ export async function updateMemberStatusAction(payload: {
       tier_changed_at: nowStr,
       tier_changed_by: currentUser.id,
       tier_note: payload.tier_note ? payload.tier_note.trim() : null,
-      ...(payload.is_mentor !== undefined ? { is_mentor: payload.is_mentor } : {}),
     };
 
-    const writer = payload.is_mentor === undefined ? supabase : createServiceRoleClient();
-    const { error: updateErr } = await writer
+    const { error: updateErr } = await supabase
       .from("members")
       .update(updateData)
       .eq("id", payload.memberId)
@@ -493,6 +486,53 @@ export async function updateMemberStatusAction(payload: {
   } catch (err: any) {
     console.error("Error in updateMemberStatusAction:", err);
     return { success: false, error: err.message || "Gagal memperbarui status member." };
+  }
+}
+
+export async function setMemberMentorTagAction(memberId: string, isMentor: boolean) {
+  if (typeof memberId !== "string" || typeof isMentor !== "boolean") {
+    return { success: false, error: "Tag Mentor tidak valid." };
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return { success: false, error: "Sesi telah berakhir. Silakan login kembali." };
+    }
+
+    const { data: admin } = await supabase
+      .from("members")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (admin?.role !== "admin") {
+      return { success: false, error: "Hanya admin yang dapat mengubah tag Mentor." };
+    }
+
+    const { data, error } = await createServiceRoleClient()
+      .from("members")
+      .update({ is_mentor: isMentor })
+      .eq("id", memberId)
+      .select("is_mentor")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return { success: false, error: "Data member tidak ditemukan." };
+
+    const { logAdminActivity } = await import("@/lib/actions/log-actions");
+    await logAdminActivity({
+      adminId: user.id,
+      action: "UPDATE",
+      module: "Members",
+      targetId: memberId,
+      description: data.is_mentor ? "Mengaktifkan tag Mentor" : "Menonaktifkan tag Mentor",
+      newData: { is_mentor: data.is_mentor },
+    });
+
+    return { success: true, isMentor: Boolean(data.is_mentor) };
+  } catch (error) {
+    console.error("Gagal mengubah tag Mentor:", error);
+    return { success: false, error: "Gagal mengubah tag Mentor. Silakan coba lagi." };
   }
 }
 

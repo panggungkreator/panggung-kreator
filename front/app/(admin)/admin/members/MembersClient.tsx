@@ -9,7 +9,6 @@ import {
   CheckCircle,
   Users,
   Eye,
-  Edit2,
   AlertCircle,
   ExternalLink,
   KeyRound,
@@ -25,6 +24,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Modal, ModalSection } from "@/components/ui/Modal";
 import { toast } from "sonner";
@@ -35,6 +35,7 @@ import {
   deleteMemberAction,
   fetchLatestMembersAction,
   updateMemberStatusAction,
+  setMemberMentorTagAction,
   adminAssignAffiliateAction,
 } from "./actions";
 import { MemberFormRecapModal } from "./MemberFormRecapModal";
@@ -234,13 +235,9 @@ export default function MembersClient({
             debouncedRefresh();
           } else if (payload.eventType === "UPDATE") {
             const updatedMember = payload.new as Member;
-            if (updatedMember.role === "admin") {
-              setMembers((prev) => prev.filter((m) => m.id !== updatedMember.id));
-            } else {
-              setMembers((prev) =>
-                prev.map((m) => (m.id === updatedMember.id ? { ...m, ...updatedMember } : m))
-              );
-            }
+            setMembers((prev) =>
+              prev.map((m) => (m.id === updatedMember.id ? { ...m, ...updatedMember } : m))
+            );
             debouncedRefresh();
           } else if (payload.eventType === "DELETE") {
             const deletedId = payload.old?.id;
@@ -321,12 +318,15 @@ export default function MembersClient({
   const [editCommunity, setEditCommunity] = useState<string>("panggung_kreator");
   const [editTier, setEditTier] = useState<string>("free");
   const [editNote, setEditNote] = useState<string>("");
-  const [editIsMentor, setEditIsMentor] = useState(false);
   const [editReferrerId, setEditReferrerId] = useState<string>("");
   const [isSaving, setIsSaving] = useState(false);
 
   // Detail modal state
   const [detailMember, setDetailMember] = useState<Member | null>(null);
+  const [isSavingMentor, setIsSavingMentor] = useState(false);
+  const detailIsMentor = members.find((member) => member.id === detailMember?.id)?.is_mentor
+    ?? detailMember?.is_mentor
+    ?? false;
 
   // Credential modal state
   const [isCredentialOpen, setIsCredentialOpen] = useState(false);
@@ -620,7 +620,6 @@ export default function MembersClient({
     setEditCommunity(member.community || "panggung_kreator");
     setEditTier(member.membership_tier || "free");
     setEditNote(member.tier_note || "");
-    setEditIsMentor(Boolean(member.is_mentor));
     setEditReferrerId(member.referred_by_member_id || member.referred_by || "");
     setIsEditOpen(true);
   };
@@ -634,15 +633,11 @@ export default function MembersClient({
     setSuccessMessage(null);
 
     try {
-      const mentorTag = editIsMentor !== Boolean(editingMember.is_mentor)
-        ? { is_mentor: editIsMentor }
-        : {};
       const res = await updateMemberStatusAction({
         memberId: editingMember.id,
         community: editCommunity,
         membership_tier: editTier,
         tier_note: editNote.trim() || null,
-        ...mentorTag,
       });
 
       if (!res.success) {
@@ -667,7 +662,6 @@ export default function MembersClient({
               community: editCommunity,
               membership_tier: editTier,
               tier_note: editNote,
-              ...mentorTag,
               referred_by_member_id: editReferrerId || null,
               referred_by: editReferrerId || null,
             }
@@ -684,6 +678,29 @@ export default function MembersClient({
       setErrorMessage(err.message || "Gagal memperbarui status member.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleMentorTagChange = async (isMentor: boolean) => {
+    if (!detailMember || isSavingMentor) return;
+
+    const memberId = detailMember.id;
+    setIsSavingMentor(true);
+    try {
+      const result = await setMemberMentorTagAction(memberId, isMentor);
+      if (!result.success || result.isMentor === undefined) {
+        toast.error(result.error || "Gagal mengubah tag Mentor.");
+        return;
+      }
+
+      const savedTag = { is_mentor: result.isMentor };
+      setMembers((prev) => prev.map((member) => member.id === memberId ? { ...member, ...savedTag } : member));
+      setDetailMember((prev) => prev?.id === memberId ? { ...prev, ...savedTag } : prev);
+      toast.success(result.isMentor ? "Tag Mentor diaktifkan." : "Tag Mentor dinonaktifkan.");
+    } catch {
+      toast.error("Gagal mengubah tag Mentor. Silakan coba lagi.");
+    } finally {
+      setIsSavingMentor(false);
     }
   };
 
@@ -1068,13 +1085,6 @@ export default function MembersClient({
                             <Eye size={14} />
                           </button>
                           <button
-                            onClick={() => openEditModal(m)}
-                            className="p-1.5 rounded-lg border border-border-default/60 hover:bg-bg-well text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
-                            title="Edit Status"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button
                             onClick={() => setRecapModalMember(m)}
                             className="p-1.5 rounded-lg border border-border-default/60 hover:bg-bg-well text-text-secondary hover:text-text-primary transition-colors cursor-pointer relative"
                             title="Rekap Jawaban Form"
@@ -1176,14 +1186,6 @@ export default function MembersClient({
                       title="Lihat Detail"
                     >
                       <Eye size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(m)}
-                      className="w-8 h-8 rounded-full border border-border-default flex items-center justify-center hover:bg-bg-well text-text-secondary hover:text-text-primary active:scale-95 transition-all cursor-pointer"
-                      title="Edit Status"
-                    >
-                      <Edit2 size={13} />
                     </button>
                     <button
                       type="button"
@@ -1447,21 +1449,6 @@ export default function MembersClient({
               </Select>
             </div>
 
-            <label className="flex items-start gap-2.5 text-xs text-text-primary">
-              <input
-                type="checkbox"
-                checked={editIsMentor}
-                onChange={(e) => setEditIsMentor(e.target.checked)}
-                className="mt-0.5 size-4"
-              />
-              <span>
-                <span className="block font-semibold">Tag Mentor</span>
-                <span className="mt-1 block text-text-secondary">
-                  Tampilkan member ini di pilihan pembicara workshop.
-                </span>
-              </span>
-            </label>
-
             {/* Affiliator / Referrer */}
             {isEligibleForAffiliateAssign(editingMember) && (
               <div className="space-y-1.5">
@@ -1572,6 +1559,24 @@ export default function MembersClient({
       >
         {detailMember && (
           <div className="flex flex-col gap-3 text-xs">
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-border-default/80 bg-bg-well/60 p-3.5">
+              <div className="space-y-1">
+                <label htmlFor="detail-mentor-tag" className="font-semibold text-text-primary">
+                  Tag Mentor
+                </label>
+                <p id="detail-mentor-help" className="text-text-secondary" aria-live="polite">
+                  {isSavingMentor ? "Menyimpan tag Mentor…" : "Tampilkan member ini di pilihan pembicara workshop."}
+                </p>
+              </div>
+              <Switch
+                id="detail-mentor-tag"
+                aria-describedby="detail-mentor-help"
+                checked={detailIsMentor}
+                disabled={isSavingMentor}
+                onCheckedChange={handleMentorTagChange}
+              />
+            </div>
+
             {/* Rekap Jawaban Form Onboarding Card */}
             <div className="flex items-center justify-between p-3.5 rounded-2xl bg-bg-well/60 border border-border-default/80 gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1681,6 +1686,18 @@ export default function MembersClient({
             {/* Status Keanggotaan Section */}
             <ModalSection title="Status Keanggotaan">
               <div className="space-y-2">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openEditModal(members.find((member) => member.id === detailMember.id) ?? detailMember);
+                      setDetailMember(null);
+                    }}
+                    className="cursor-pointer font-semibold text-text-secondary underline underline-offset-4 hover:text-text-primary"
+                  >
+                    Edit Status
+                  </button>
+                </div>
                 <div className="flex justify-between items-center">
                   <span className="text-text-muted font-medium">Komunitas:</span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-bg-well text-text-primary border border-border-default">
