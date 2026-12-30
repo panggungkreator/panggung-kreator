@@ -21,30 +21,31 @@ export async function reserveAndCheckoutEventOrderAction(input: {
     input.requestKey?.trim() ||
     `req_${input.registrationId}_${crypto.randomBytes(6).toString("hex")}`;
 
-  // Hitung biaya admin dinamis (ikut global atau custom per kategori tiket)
-  let feeAmount = 0;
-  const { data: regRow } = await supabaseAdmin
+  const { data: regRow, error: registrationError } = await supabaseAdmin
     .from("event_registrations")
     .select("ticket_type_id")
     .eq("id", input.registrationId)
     .maybeSingle();
 
-  if (regRow?.ticket_type_id) {
-    const [{ data: ticketRow }, globalFeeSettings] = await Promise.all([
-      supabaseAdmin
-        .from("event_ticket_types")
-        .select("price, fee_mode, fee_type, fee_value")
-        .eq("id", regRow.ticket_type_id)
-        .maybeSingle(),
-      getPaymentFeeSettingsAction(),
-    ]);
+  if (registrationError || !regRow?.ticket_type_id) {
+    return { success: false, error: "Kategori tiket pendaftaran belum dapat diperiksa." };
+  }
+  const [{ data: ticketRow, error: ticketError }, globalFeeSettings] = await Promise.all([
+    supabaseAdmin
+      .from("event_ticket_types")
+      .select("price, fee_mode, fee_type, fee_value")
+      .eq("id", regRow.ticket_type_id)
+      .maybeSingle(),
+    getPaymentFeeSettingsAction(),
+  ]);
 
-    if (!ticketRow) return { success: false, error: "Kategori tiket tidak tersedia." };
-    const price = ticketRow.price;
-    feeAmount = calculateDynamicFee(price, globalFeeSettings, ticketRow).feeAmount;
-    if (!ticketAmountFits(price, feeAmount)) {
-      return { success: false, error: "Harga tiket beserta biaya admin berada di luar batas rupiah." };
-    }
+  if (ticketError || !ticketRow) {
+    return { success: false, error: "Kategori tiket tidak tersedia." };
+  }
+  const price = ticketRow.price;
+  const { feeAmount } = calculateDynamicFee(price, globalFeeSettings, ticketRow);
+  if (!ticketAmountFits(price, feeAmount)) {
+    return { success: false, error: "Harga tiket beserta biaya admin berada di luar batas rupiah." };
   }
 
   const { data: rows, error: rpcErr } = await supabaseAdmin.rpc(
