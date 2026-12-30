@@ -43,6 +43,16 @@ export function googleMapsUrl(coordinates?: WorkshopCoordinates | null) {
   return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
 }
 
+export function parseMapPoint(raw: string): WorkshopCoordinates | null {
+  const parts = raw.split(",").map((part) => part.trim());
+  if (parts.length !== 2 || !parts.every((part) => /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(part))) {
+    return null;
+  }
+  const [latitude, longitude] = parts.map(Number);
+  const point = { latitude, longitude };
+  return googleMapsUrl(point) ? point : null;
+}
+
 export function safeWorkshopHtml(html: unknown) {
   if (typeof html !== "string" || !html) return null;
   // Allow plain formatting tags and the numeric starting value on an ordered list.

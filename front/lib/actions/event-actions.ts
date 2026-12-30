@@ -6,6 +6,7 @@ import { checkPermission } from "@/lib/check-permission";
 import { getDevClient, syncDualOperation } from "@/lib/supabase/dual-sync";
 import { revalidatePath } from "next/cache";
 import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
+import { googleMapsUrl } from "@/lib/events/workshop-details";
 import {
   normalizeItemFeeOverride,
 } from "@/lib/payments/fee-config";
@@ -123,7 +124,11 @@ async function resolveUniqueSlug(
   return `${base}-${Date.now().toString(36).slice(-4)}`;
 }
 
-async function validateRegistrationPrices(reg?: EventRegistrationPayload | null) {
+async function validateRegistrationConfig(reg?: EventRegistrationPayload | null) {
+  const point = reg?.options?.workshop?.coordinates;
+  if (reg?.delivery_mode !== "online" && point != null && !googleMapsUrl(point)) {
+    return "Koordinat Google Maps tidak valid.";
+  }
   if (!reg?.ticket_types?.length) return null;
   const settings = await getPaymentFeeSettingsAction();
   for (const [index, ticket] of reg.ticket_types.entries()) {
@@ -170,6 +175,12 @@ async function upsertLocalRegistrationConfig(
     options: {
       ...DEFAULT_OPERATIONAL_OPTIONS,
       ...(reg.options || {}),
+      ...(reg.options?.workshop && {
+        workshop: {
+          ...reg.options.workshop,
+          coordinates: reg.delivery_mode === "online" ? null : reg.options.workshop.coordinates ?? null,
+        },
+      }),
     },
     updated_at: new Date().toISOString(),
   };
@@ -373,8 +384,8 @@ export async function createEventAction(data: EventFormData) {
   }
 
   const isTicketed = Boolean(data.registration_enabled);
-  const priceError = isTicketed ? await validateRegistrationPrices(data.registration) : null;
-  if (priceError) return { success: false, error: priceError };
+  const configError = isTicketed ? await validateRegistrationConfig(data.registration) : null;
+  if (configError) return { success: false, error: configError };
 
   try {
     const { eventId, payload } = await writeEventCreate({
@@ -468,8 +479,8 @@ export async function updateEventAction(id: string, data: EventFormData) {
 
   const existingTicketed = await hasEventRegistrationSettings(getDevClient(), id);
   const isTicketed = Boolean(data.registration_enabled) || existingTicketed;
-  const priceError = isTicketed ? await validateRegistrationPrices(data.registration) : null;
-  if (priceError) return { success: false, error: priceError };
+  const configError = isTicketed ? await validateRegistrationConfig(data.registration) : null;
+  if (configError) return { success: false, error: configError };
 
   try {
     const { payload } = await writeEventUpdate(id, {

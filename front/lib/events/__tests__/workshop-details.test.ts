@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { mapPublicEventRow } from "../public-catalog";
-import { formatTicketInput, googleMapsUrl, safeWorkshopHtml, ticketAmountFits } from "../workshop-details";
+import { formatTicketInput, googleMapsUrl, parseMapPoint, safeWorkshopHtml, ticketAmountFits } from "../workshop-details";
 
 describe("workshop details", () => {
+  it("accepts a pasted Google Maps point and rejects incomplete coordinates", () => {
+    expect(parseMapPoint("-6.9175, 107.6191")).toEqual({ latitude: -6.9175, longitude: 107.6191 });
+    expect(parseMapPoint("0, 0")).toEqual({ latitude: 0, longitude: 0 });
+    for (const raw of ["", ", 107", "91, 1", "0, -181", "1,2,3", "0x11, 0"]) {
+      expect(parseMapPoint(raw)).toBeNull();
+    }
+  });
   it("formats while typing and anchors the caret to digits", () => {
     expect(formatTicketInput("10000000000", 11)).toEqual({ display: "10.000.000.000", caret: 14, price: 10000000000 });
     expect(formatTicketInput("192.345", 2)).toMatchObject({ display: "192.345", caret: 2 });
