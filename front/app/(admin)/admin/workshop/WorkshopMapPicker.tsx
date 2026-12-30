@@ -28,8 +28,10 @@ export function WorkshopMapPicker({ value, onChange, venue = "", needsConfirmati
   const [searchMessage, setSearchMessage] = useState("");
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const marker = useRef<google.maps.Circle | null>(null);
+  const pointVersion = useRef(0);
   const currentPoint = useEffectEvent(() => value);
   const selectPoint = useEffectEvent((point: google.maps.LatLng) => {
+    pointVersion.current++;
     setTypedPoint(null);
     onChange({ latitude: point.lat(), longitude: point.lng() });
   });
@@ -100,16 +102,19 @@ export function WorkshopMapPicker({ value, onChange, venue = "", needsConfirmati
   useEffect(() => {
     if (!showMap || !map || !search?.venue || search.venue !== venue) return;
     let active = true;
+    const version = pointVersion.current;
     void (async () => {
       const { Geocoder } = await google.maps.importLibrary("geocoding") as google.maps.GeocodingLibrary;
       if (!active) return;
       const { results } = await new Geocoder().geocode({ address: search.venue, region: "id" });
-      if (active && results[0]) {
+      if (active && pointVersion.current === version && results[0]) {
         map.panTo(results[0].geometry.location);
         map.setZoom(16);
       }
     })().catch(() => {
-      if (active) setSearchMessage("Lokasi tidak ditemukan. Geser peta atau tempel koordinat.");
+      if (active && pointVersion.current === version) {
+        setSearchMessage("Lokasi tidak ditemukan. Geser peta atau tempel koordinat.");
+      }
     });
     return () => { active = false; };
   }, [map, search, showMap, venue]);
@@ -127,6 +132,7 @@ export function WorkshopMapPicker({ value, onChange, venue = "", needsConfirmati
           aria-describedby="ws-map-help"
           aria-invalid={needsConfirmation || Boolean(typedPoint && !value)}
           onChange={(event) => {
+            pointVersion.current++;
             setTypedPoint(event.target.value);
             onChange(parseMapPoint(event.target.value));
           }}

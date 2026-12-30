@@ -209,6 +209,7 @@ export default async function WorkshopDetailPage({
         capacity={ev.capacity || 0}
         participants={participants}
         canEdit={canEdit}
+        allowTicketScan
       />
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -12,7 +12,10 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
-import { checkinEventParticipantAction } from "@/lib/actions/event-checkin-actions";
+import { checkinEventParticipantAction, checkinTicketCodeAction } from "@/lib/actions/event-checkin-actions";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/label";
 import {
   adminMarkEventOrderRefundedAction,
   adminRecheckEventOrderAction,
@@ -43,6 +46,7 @@ interface EventParticipantsProps {
   capacity: number;
   participants: EventParticipantRow[];
   canEdit: boolean;
+  allowTicketScan?: boolean;
 }
 
 export function EventParticipants({
@@ -50,6 +54,7 @@ export function EventParticipants({
   capacity,
   participants,
   canEdit,
+  allowTicketScan = false,
 }: EventParticipantsProps) {
   const router = useRouter();
   const [filter, setFilter] = useState<
@@ -61,6 +66,11 @@ export function EventParticipants({
   const [refundRef, setRefundRef] = useState("");
   const [refundAmount, setRefundAmount] = useState(0);
   const [revokeMembership, setRevokeMembership] = useState(false);
+  const scanId = useId();
+  const scanInput = useRef<HTMLInputElement>(null);
+  const [scanCode, setScanCode] = useState("");
+  const [scanResult, setScanResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
 
   // AC-04.3: Laporan per acara (deduplikasi per registrationId)
   const report = useMemo(() => {
@@ -126,11 +136,7 @@ export function EventParticipants({
   const handleCheckin = async (row: EventParticipantRow) => {
     setBusyId(row.registrationId);
     try {
-      const res = await checkinEventParticipantAction(
-        eventId,
-        row.registrationId,
-        "manual"
-      );
+      const res = await checkinEventParticipantAction(eventId, row.registrationId);
       if (!res.success) {
         toast.error(res.error || "Check-in gagal.");
         return;
@@ -139,6 +145,28 @@ export function EventParticipants({
       router.refresh();
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleScan = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const code = scanCode.trim();
+    if (!code || isScanning) return;
+    setIsScanning(true);
+    setScanResult(null);
+    try {
+      const result = await checkinTicketCodeAction(eventId, code);
+      setScanResult({
+        success: result.success,
+        message: result.success ? result.message || "Check-in berhasil." : result.error || "Check-in gagal.",
+      });
+      if (result.success && !result.alreadyCheckedIn) router.refresh();
+    } catch {
+      setScanResult({ success: false, message: "Check-in belum dapat diproses. Silakan coba lagi." });
+    } finally {
+      setScanCode("");
+      setIsScanning(false);
+      scanInput.current?.focus();
     }
   };
 
@@ -241,6 +269,24 @@ export function EventParticipants({
           )}
         </div>
       </div>
+
+      {allowTicketScan && canEdit && (
+        <form onSubmit={handleScan} className="max-w-lg space-y-2">
+          <Label htmlFor={scanId}>Pindai atau masukkan kode tiket</Label>
+          <div className="flex flex-wrap gap-2">
+            <Input id={scanId} ref={scanInput} value={scanCode} readOnly={isScanning}
+              onChange={(event) => setScanCode(event.target.value)}
+              placeholder="TKT-XXXXXXXX" autoComplete="off" spellCheck={false}
+              className="min-w-0 flex-1 font-mono" />
+            <Button type="submit" disabled={!scanCode.trim() || isScanning}>
+              {isScanning ? "Memeriksa…" : "Check-in"}
+            </Button>
+          </div>
+          <p role="status" aria-live="polite" className={scanResult?.success ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-700 dark:text-red-300"}>
+            {scanResult?.message}
+          </p>
+        </form>
+      )}
 
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

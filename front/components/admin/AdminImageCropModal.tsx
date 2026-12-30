@@ -258,7 +258,7 @@ export function AdminImageCropModal({
               ) : (
                 <>
                   <Check size={14} aria-hidden="true" />
-                  <span>Terapkan & Unggah</span>
+                  <span>Gunakan gambar</span>
                 </>
               )}
             </Button>

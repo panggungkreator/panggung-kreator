@@ -118,7 +118,6 @@ type OptionalSectionKey =
   | "operations";
 
 const OPERATIONAL_OPTIONS = [
-  { key: "qr_checkin", label: "QR Check-in peserta" },
   { key: "online_access", label: "Akses Zoom / Google Meet" },
   { key: "reminders", label: "Pengingat otomatis H-1" },
   { key: "certificate", label: "Sertifikat peserta" },
@@ -368,8 +367,8 @@ export default function WorkshopForm({
         setIsVenueDropdownOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("click", handleClickOutside);
+    return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
   const filteredVenues = useMemo(() => {
@@ -600,7 +599,7 @@ export default function WorkshopForm({
     const targets: Record<string, string> = {
       title: "ws-title", slug: "ws-title", summary: "ws-description", full_description: "ws-description",
       delivery_mode: "ws-delivery-mode", event_date: "ws-event-date", start_time: "ws-start-time",
-      end_time: "ws-end-time", location: "ws-location", capacity: "ws-capacity",
+      end_time: "ws-end-time", location: "ws-location", capacity: separateCapacity ? "ws-capacity" : "ws-quota-0",
       location_instructions: "ws-location-notes", poster_url: "ws-poster", poster_alt: "ws-poster-alt",
       support_contact: "ws-contact", refund_policy: "ws-refund", private_access: "ws-meet-url",
       registration_opens_at: "ws-registration-opens", registration_closes_at: "ws-registration-closes",
@@ -922,7 +921,6 @@ export default function WorkshopForm({
 
             {/* Block 2: Lokasi / Platform */}
             <div
-              ref={venueContainerRef}
               className="p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -974,7 +972,9 @@ export default function WorkshopForm({
                     className={FIELD_INPUT_CLASS}
                   />
                 ) : (
-                  <div className="relative">
+                  <div ref={venueContainerRef} onKeyDown={(event) => {
+                    if (event.key === "Escape") setIsVenueDropdownOpen(false);
+                  }}>
                     <div className="relative flex items-center">
                       <Input
                         id="ws-location"
@@ -1022,7 +1022,7 @@ export default function WorkshopForm({
                     </div>
 
                     {isVenueDropdownOpen && (
-                      <div className="absolute left-0 right-0 top-11 z-50 bg-bg-card border border-border-default rounded-2xl shadow-lg overflow-hidden">
+                      <div className="mt-2 bg-bg-card border border-border-default rounded-2xl overflow-hidden">
                         <div className="px-3.5 py-2 border-b border-border-default/60 bg-bg-well/50 flex items-center justify-between text-[10px] font-semibold text-text-muted uppercase tracking-wider">
                           <span>Daftar Venue Tersimpan</span>
                           <span className="tabular-nums">
