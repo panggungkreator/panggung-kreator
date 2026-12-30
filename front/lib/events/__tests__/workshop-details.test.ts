@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { mapPublicEventRow } from "../public-catalog";
-import { formatTicketInput, googleMapsUrl, parseMapPoint, safeWorkshopHtml, ticketAmountFits } from "../workshop-details";
+import { formatTicketInput, googleMapsUrl, mergeWorkshopText, parseMapPoint, safeWorkshopHtml, ticketAmountFits } from "../workshop-details";
 
 describe("workshop details", () => {
+  it("combines legacy text once and retains rich blocks", () => {
+    expect(mergeWorkshopText("A", "A").text).toBe("A");
+    expect(mergeWorkshopText("", "B").text).toBe("B");
+    const result = mergeWorkshopText("A", "B", { descriptionHtml: "<p><strong>B</strong></p>" });
+    expect(result.text).toBe("A\n\nB");
+    expect(result.html).toContain("<strong>B</strong>");
+    expect(mergeWorkshopText("<img>", "B", { descriptionHtml: "<p>B</p>" }).html).toContain("&lt;img&gt;");
+    expect(mergeWorkshopText("Cuplikan", "Teks utuh", { singleDescription: true }).text).toBe("Teks utuh");
+  });
   it("accepts a pasted Google Maps point and rejects incomplete coordinates", () => {
     expect(parseMapPoint("-6.9175, 107.6191")).toEqual({ latitude: -6.9175, longitude: 107.6191 });
     expect(parseMapPoint("0, 0")).toEqual({ latitude: 0, longitude: 0 });

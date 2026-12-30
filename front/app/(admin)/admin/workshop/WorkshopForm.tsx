@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -16,18 +16,21 @@ import {
   Pencil,
   Check,
   Info,
-  ImageIcon,
   Building2,
   ChevronDown,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/Input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { WorkshopFormattedText } from "@/components/WorkshopFormattedText";
+import { WorkshopTextEditor } from "./WorkshopTextEditor";
+import { WorkshopMapPicker } from "./WorkshopMapPicker";
+import { formatTicketInput, googleMapsUrl, mergeWorkshopText, workshopExcerpt, type WorkshopCoordinates } from "@/lib/events/workshop-details";
 import {
   Select,
   SelectContent,
@@ -51,11 +54,14 @@ import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
 import { saveWithWorkshopImages } from "@/lib/events/workshop-images";
 import { createClient } from "@/lib/supabase/client";
 import {
+  calculateDynamicFee,
   DEFAULT_PAYMENT_FEE_SETTINGS,
   type GlobalPaymentFeeSettings,
 } from "@/lib/payments/fee-config";
 import {
   generateEventSlug,
+  getTicketPriceError,
+  validatePublication,
   type EventSpeaker,
   type TicketAudience,
   type TicketTypeInput,
@@ -103,11 +109,11 @@ interface WorkshopFormProps {
 }
 
 type OptionalSectionKey =
-  | "poster"
+  | "publish"
   | "benefits"
   | "access"
   | "window"
-  | "support"
+  | "speakers"
   | "operations";
 
 const OPERATIONAL_OPTIONS = [
@@ -130,9 +136,6 @@ const PROGRAM_TYPE_LABELS: Record<string, string> = {
 const FIELD_INPUT_CLASS =
   "h-10 rounded-[10px] border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 text-xs md:text-xs font-medium text-text-primary placeholder:text-text-muted focus-visible:border-zinc-900 dark:focus-visible:border-zinc-300 focus-visible:ring-2 focus-visible:ring-zinc-900/10 dark:focus-visible:ring-white/15";
 
-const FIELD_TEXTAREA_CLASS =
-  "rounded-[10px] border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 py-2.5 text-xs md:text-xs font-medium text-text-primary placeholder:text-text-muted focus-visible:border-zinc-900 dark:focus-visible:border-zinc-300 focus-visible:ring-2 focus-visible:ring-zinc-900/10 dark:focus-visible:ring-white/15 leading-relaxed";
-
 const FIELD_SELECT_TRIGGER_CLASS =
   "h-10 rounded-[10px] border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 text-xs font-medium text-text-primary focus:border-zinc-900 dark:focus:border-zinc-300";
 
@@ -150,6 +153,51 @@ function parseDigitsToInt(raw: string): number {
   return parseInt(digits, 10) || 0;
 }
 
+function RegistrationDateTime({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [date, time = ""] = value.split("T");
+  return (
+    <fieldset id={id} className="min-w-0 space-y-2">
+      <legend className={FIELD_LABEL_CLASS}>{label}</legend>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto] items-center gap-2">
+        <DatePicker
+          aria-label={`Tanggal ${label.toLowerCase()}`}
+          value={date}
+          onChange={(next) => onChange(`${next}T${time || "00:00"}`)}
+          className={`${FIELD_INPUT_CLASS} gap-1.5 [&>svg]:mr-0 [&>svg]:size-3.5`}
+        />
+        <TimePicker
+          aria-label={`Jam ${label.toLowerCase()}`}
+          disabled={!date}
+          value={time}
+          onChange={(next) => onChange(`${date}T${next}`)}
+          className={`${FIELD_INPUT_CLASS} gap-1.5 [&>svg]:size-3.5 [&>svg]:shrink-0`}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Hapus waktu ${label.toLowerCase()}`}
+          disabled={!value}
+          onClick={() => onChange("")}
+          className="size-8"
+        >
+          <X size={14} aria-hidden="true" />
+        </Button>
+      </div>
+    </fieldset>
+  );
+}
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "PB";
@@ -163,28 +211,24 @@ function getInitialOpenSections(
 ): Record<OptionalSectionKey, boolean> {
   if (mode === "create") {
     return {
-      poster: false,
+      publish: false,
       benefits: false,
       access: false,
       window: false,
-      support: false,
+      speakers: false,
       operations: false,
     };
   }
 
   return {
-    poster: Boolean(reg.poster_url.trim()),
+    publish: false,
     benefits: Boolean(reg.benefitsText.trim()),
-    access: Boolean(
-      reg.location_instructions.trim() ||
-        reg.private_access.meeting_url?.trim() ||
-        reg.private_access.access_instructions?.trim()
-    ),
+    access: Boolean(reg.location_instructions.trim()),
     window: Boolean(
       reg.registration_opens_at.trim() || reg.registration_closes_at.trim()
     ),
-    support: Boolean(reg.support_contact.trim() || reg.refund_policy.trim()),
-    operations: Object.values(reg.options).some(Boolean),
+    speakers: false,
+    operations: OPERATIONAL_OPTIONS.some(({ key }) => reg.options[key]),
   };
 }
 
@@ -214,6 +258,16 @@ export default function WorkshopForm({
   const [capacity, setCapacity] = useState<number>(
     mode === "edit" ? initialEvent?.capacity || 0 : 0
   );
+  const [priceDrafts, setPriceDrafts] = useState<(string | undefined)[]>([]);
+  const priceSelection = useRef<{ input: HTMLInputElement; caret: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const selection = priceSelection.current;
+    priceSelection.current = null;
+    if (selection && document.activeElement === selection.input) {
+      selection.input.setSelectionRange(selection.caret, selection.caret);
+    }
+  });
 
   const [registration, setRegistration] = useState<RegistrationFormState>(() => {
     const base = createInitialRegistrationState(
@@ -242,13 +296,34 @@ export default function WorkshopForm({
     return {
       ...base,
       enabled: true,
-      summary: base.summary.trim() ? base.summary : base.full_description,
-      full_description:
-        base.summary.trim() && base.summary.trim() !== base.full_description.trim()
-          ? base.full_description
-          : "",
     };
   });
+  const [posterAltEdited, setPosterAltEdited] = useState(Boolean(registration.poster_alt));
+  const posterAlt = posterAltEdited ? registration.poster_alt : title.trim();
+  const [ticketSettingsOpen, setTicketSettingsOpen] = useState(() =>
+    registration.ticket_types.length > 1 || registration.ticket_types.some((ticket) =>
+      ticket.name !== "Umum" || ticket.audience !== "public" || ticket.fee_mode === "custom"
+    )
+  );
+  const separateCapacity = registration.ticket_types.length !== 1 ||
+    (mode === "edit" && (initialTicketTypes?.length ?? 0) > 0 &&
+      initialEvent?.capacity !== initialTicketTypes?.[0]?.quota) ||
+    registration.ticket_types[0]?.quota !== capacity;
+  const description = mergeWorkshopText(registration.summary, registration.full_description, registration.options.workshop);
+  const descriptionText = description.text || (!registration.options.workshop?.singleDescription ? initialEvent?.description || "" : "");
+
+  const storedCoordinates = registration.options.workshop?.coordinates;
+  const [includeMaps, setIncludeMaps] = useState(
+    () => registration.delivery_mode === "offline" && Boolean(googleMapsUrl(storedCoordinates))
+  );
+  const [mapPoint, setMapPoint] = useState<WorkshopCoordinates | null>(
+    () => googleMapsUrl(storedCoordinates) ? storedCoordinates ?? null : null
+  );
+  const [pointVenue, setPointVenue] = useState(location.trim());
+  const needsMapConfirmation = Boolean(mapPoint && pointVenue !== location.trim());
+  const coordinates = includeMaps && registration.delivery_mode === "offline" && !needsMapConfirmation
+    ? mapPoint : null;
+  const mapsUrl = googleMapsUrl(coordinates);
 
   const [openSections, setOpenSections] = useState<
     Record<OptionalSectionKey, boolean>
@@ -333,6 +408,18 @@ export default function WorkshopForm({
     setRegistration((prev) => ({ ...prev, ...partial }));
   };
 
+  const updateDescription = (text: string, html: string | null) => {
+    setRegistration((prev) => ({
+      ...prev,
+      summary: workshopExcerpt(text),
+      full_description: text,
+      options: {
+        ...prev.options,
+        workshop: { ...prev.options.workshop, summaryHtml: null, descriptionHtml: html, singleDescription: true },
+      },
+    }));
+  };
+
   const releaseDraftImage = (url = "") => {
     if (draftImages.current.delete(url)) URL.revokeObjectURL(url);
   };
@@ -358,17 +445,42 @@ export default function WorkshopForm({
     0
   );
   const quotaExceeded = capacity > 0 && totalTicketQuota > capacity;
-
-  const minTicketPrice =
-    registration.ticket_types.length > 0
-      ? Math.min(...registration.ticket_types.map((t) => Number(t.price) || 0))
-      : 0;
+  const benefits = registration.benefitsText.split("\n");
 
   const updateTicket = (idx: number, partial: Partial<TicketTypeInput>) => {
     const nextTickets = registration.ticket_types.map((t, i) =>
       i === idx ? { ...t, ...partial } : t
     );
     patchReg({ ticket_types: nextTickets });
+    if (!separateCapacity && partial.quota !== undefined) setCapacity(partial.quota);
+  };
+
+  const updatePrice = (event: React.ChangeEvent<HTMLInputElement>, idx: number) => {
+    const input = event.currentTarget;
+    let raw = input.value;
+    let caret = input.selectionStart ?? raw.length;
+    const edit = event.nativeEvent as InputEvent;
+    const previous = registration.ticket_types[idx].price;
+    if (priceDrafts[idx] === undefined &&
+        (edit.inputType?.startsWith("delete") || /^\d+$/.test(edit.data ?? ""))) {
+      const previousDigits = previous ? String(previous) : "";
+      const digits = raw.replace(/\./g, "");
+      caret = raw.slice(0, caret).replace(/\./g, "").length;
+      raw = digits;
+      if (digits === previousDigits && edit.inputType?.startsWith("delete")) {
+        const adjacent = edit.inputType.endsWith("Backward") ? caret - 1 : caret;
+        if (adjacent >= 0 && adjacent < digits.length) {
+          raw = digits.slice(0, adjacent) + digits.slice(adjacent + 1);
+          caret = adjacent;
+        }
+      }
+    }
+    const result = formatTicketInput(raw, caret);
+    priceSelection.current = { input, caret: result.caret };
+    setPriceDrafts((drafts) => Object.assign(Array.from(drafts), {
+      [idx]: Number.isNaN(result.price) || result.display === "0" ? result.display : undefined,
+    }));
+    updateTicket(idx, { price: result.price });
   };
 
   const addTicket = () => {
@@ -389,6 +501,7 @@ export default function WorkshopForm({
 
   const removeTicket = (idx: number) => {
     if (registration.ticket_types.length <= 1) return;
+    setPriceDrafts((drafts) => Array.from(drafts).filter((_, i) => i !== idx));
     const nextTickets = registration.ticket_types.filter((_, i) => i !== idx);
     patchReg({
       multiTicket: nextTickets.length > 1,
@@ -458,10 +571,67 @@ export default function WorkshopForm({
       (m) => m.full_name.trim().toLowerCase() === speakerName.trim().toLowerCase()
     );
 
+  const registrationPayload = () => buildRegistrationPayload(
+    { ...registration, poster_alt: registration.poster_url ? posterAlt : registration.poster_alt },
+    title.trim()
+  );
+
+  const focusField = (id: string, selector?: string) => {
+    requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      const field = selector ? target?.querySelector<HTMLElement>(selector) : target;
+      (field ?? target)?.focus();
+    });
+  };
+
+  const checkPublication = () => {
+    const issues = validatePublication({
+      ...registrationPayload(),
+      title, slug: effectiveSlug, event_date: eventDate, start_time: startTime, end_time: endTime,
+      location, capacity,
+    }, new Date(), globalFeeSettings);
+    const targets: Record<string, string> = {
+      title: "ws-title", slug: "ws-title", summary: "ws-description", full_description: "ws-description",
+      delivery_mode: "ws-delivery-mode", event_date: "ws-event-date", start_time: "ws-start-time",
+      end_time: "ws-end-time", location: "ws-location", capacity: "ws-capacity",
+      location_instructions: "ws-location-notes", poster_url: "ws-poster", poster_alt: "ws-poster-alt",
+      support_contact: "ws-contact", refund_policy: "ws-refund", private_access: "ws-meet-url",
+      registration_opens_at: "ws-registration-opens", registration_closes_at: "ws-registration-closes",
+    };
+    if (!issues.length) {
+      setError("");
+      toast.success("Syarat terbit lengkap. Simpan perubahan, lalu terbitkan dari detail workshop.");
+      return;
+    }
+    const fields = issues.map(({ field }) => field);
+    setOpenSections((prev) => ({
+      ...prev,
+      publish: prev.publish || fields.some((field) => ["poster_url", "poster_alt", "support_contact", "refund_policy", "private_access"].includes(field)),
+      access: prev.access || fields.includes("location_instructions"),
+      window: prev.window || fields.some((field) => field.startsWith("registration_")),
+      speakers: prev.speakers || fields.some((field) => field.startsWith("speakers.")),
+    }));
+    const first = issues[0];
+    const ticketField = /^ticket_types\.(\d+)\.(price|quota|name)$/.exec(first.field);
+    if (ticketField?.[2] === "name") setTicketSettingsOpen(true);
+    setError(first.message);
+    const target = ticketField
+      ? `ws-${ticketField[2] === "name" ? "ticket" : ticketField[2]}-${ticketField[1]}`
+      : targets[first.field];
+    if (target) focusField(target, ["ws-poster", "ws-event-date", "ws-start-time", "ws-end-time", "ws-registration-opens", "ws-registration-closes"].includes(target) ? "button" : undefined);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     setError("");
+
+    const invalidPrice = registration.ticket_types.findIndex((ticket) => getTicketPriceError(ticket, globalFeeSettings));
+    if (invalidPrice >= 0) {
+      setError(`Periksa harga tiket kategori #${invalidPrice + 1}.`);
+      document.getElementById(`ws-price-${invalidPrice}`)?.focus();
+      return;
+    }
 
     if (!title.trim() || !eventDate || !startTime || !location.trim()) {
       setError("Lengkapi judul, tanggal, jam mulai, dan lokasi atau platform.");
@@ -488,15 +658,50 @@ export default function WorkshopForm({
       return;
     }
 
+    if (registration.delivery_mode === "offline" && includeMaps && !mapsUrl) {
+      setError(needsMapConfirmation
+        ? "Pilih ulang atau konfirmasi titik Google Maps untuk venue baru."
+        : "Pilih atau tempel koordinat Google Maps yang valid.");
+      document.getElementById("ws-map-point")?.focus();
+      return;
+    }
+
+    const { registration_opens_at: opens, registration_closes_at: closes } = registration;
+    if (opens && closes && opens >= closes) {
+      setError("Waktu tutup pendaftaran harus setelah waktu buka.");
+      setOpenSections((prev) => ({ ...prev, window: true }));
+      focusField("ws-registration-closes", "button");
+      return;
+    }
+
+    const phone = registration.support_contact.trim();
+    const previousPhone = typeof initialSettings?.support_contact === "string"
+      ? initialSettings.support_contact.trim()
+      : "";
+    const phoneDigits = phone.replace(/\D/g, "").length;
+    if (phone && phone !== previousPhone &&
+        (!/^\+?[\d\s()-]+$/.test(phone) || phoneDigits < 7 || phoneDigits > 15)) {
+      setError("Kontak bantuan harus berupa nomor telepon, misalnya +62 812 3456 7890.");
+      setOpenSections((prev) => ({ ...prev, publish: true }));
+      focusField("ws-contact");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const regPayload = buildRegistrationPayload(registration, title.trim());
+      const regPayload = registrationPayload();
+      regPayload.options = {
+        ...regPayload.options,
+        workshop: { ...registration.options.workshop, coordinates },
+      };
 
       const drafts = new Map(draftImages.current);
       const eventId = await saveWithWorkshopImages(createClient(), regPayload, drafts, async (images) => {
         const data = {
           title: title.trim(),
-          description: registration.summary.trim(),
+          description: registration.options.workshop?.singleDescription
+            ? registration.summary.trim()
+            : initialEvent?.description ?? registration.summary.trim(),
           event_type: eventType,
           event_date: eventDate,
           start_time: startTime,
@@ -549,15 +754,8 @@ export default function WorkshopForm({
 
   const optionalChips: { key: OptionalSectionKey; label: string }[] = [
     { key: "benefits", label: "Poin Manfaat" },
-    {
-      key: "access",
-      label:
-        registration.delivery_mode === "online"
-          ? "Tautan Rapat Privat"
-          : "Petunjuk Lokasi",
-    },
+    { key: "access", label: "Petunjuk lokasi" },
     { key: "window", label: "Periode Pendaftaran" },
-    { key: "support", label: "Kebijakan Refund & Kontak" },
     { key: "operations", label: "Fitur Operasional" },
   ];
 
@@ -574,13 +772,10 @@ export default function WorkshopForm({
             <ArrowLeft size={16} aria-hidden="true" />
           </Link>
           <div className="min-w-0">
-            <span className="text-[9px] uppercase tracking-[0.25em] font-bold text-text-muted block">
-              [ AKADEMI ]
-            </span>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-primary mt-0.5 truncate">
+            <h1 className="text-lg font-bold tracking-tight text-text-primary sm:text-2xl">
               {mode === "create"
-                ? "Buat Workshop / Kelas Baru"
-                : "Edit Workshop / Kelas"}
+                ? "Buat Workshop"
+                : "Edit Workshop"}
             </h1>
           </div>
         </div>
@@ -594,43 +789,6 @@ export default function WorkshopForm({
           <Eye size={14} aria-hidden="true" />
           <span>Pratinjau</span>
         </Button>
-      </div>
-
-      {/* Live Summary Bar */}
-      <div className="rounded-2xl bg-zinc-950 dark:bg-zinc-900 border border-zinc-800 px-4 sm:px-5 py-3.5 text-white flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-lg bg-[#fff19c] text-zinc-950 text-[11px] font-bold">
-            {mode === "create" ? "Draf Baru" : "Mode Edit"}
-          </span>
-          <span className="px-2.5 py-0.5 rounded-lg bg-white/10 text-zinc-200 text-[11px] font-semibold">
-            {registration.delivery_mode === "online" ? "Kelas Online" : "Offline"}
-          </span>
-          <span className="px-2.5 py-0.5 rounded-lg bg-white/10 text-zinc-300 text-[11px] font-medium">
-            {PROGRAM_TYPE_LABELS[eventType] || "Workshop"}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs tabular-nums">
-          <div>
-            <span className="text-zinc-400 mr-1.5">Harga mulai:</span>
-            <span className="font-bold text-[#fff19c]">
-              {minTicketPrice === 0
-                ? "Gratis"
-                : formatRupiahDisplay(minTicketPrice)}
-            </span>
-          </div>
-          <div className="h-3.5 w-px bg-zinc-700" aria-hidden="true" />
-          <div>
-            <span className="text-zinc-400 mr-1.5">Kuota:</span>
-            <span
-              className={
-                quotaExceeded ? "font-bold text-red-400" : "font-bold text-white"
-              }
-            >
-              {totalTicketQuota} / {capacity} kursi
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* Single-Column Form Following Reference Event Structure */}
@@ -649,95 +807,11 @@ export default function WorkshopForm({
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-default/70">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-                1
-              </span>
               <h2 className="text-sm font-bold text-text-primary tracking-tight">
-                Judul, Ringkasan & Poster
+                Informasi Workshop
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={() => toggleOptionalSection("poster")}
-              className={`h-8 px-3 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                openSections.poster || registration.poster_url
-                  ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900"
-                  : "bg-bg-well/70 text-text-secondary border-border-default hover:text-text-primary"
-              }`}
-            >
-              <ImageIcon size={13} aria-hidden="true" />
-              <span>
-                {openSections.poster
-                  ? "Tutup Poster"
-                  : registration.poster_url
-                    ? "Edit Poster"
-                    : "+ Poster"}
-              </span>
-            </button>
-          </div>
-
-          {openSections.poster && (
-            <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50">
-              <AdminImageUpload
-                variant="banner"
-                target="portfolio"
-                cropAspect={4 / 3}
-                cropAspectLabel="4:3 Landscape"
-                maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
-                label="Poster Acara (3:4 Landscape · Opsional)"
-                value={registration.poster_url}
-                onChange={(file) => patchReg({ poster_url: stageImage(registration.poster_url, file) })}
-              />
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-            <div className="sm:col-span-5">
-              <Label className={FIELD_LABEL_CLASS}>
-                Moda Pelaksanaan <span className="text-red-500">*</span>
-              </Label>
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[12px] bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800">
-                {(["offline", "online"] as const).map((m) => {
-                  const active = registration.delivery_mode === m;
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => patchReg({ delivery_mode: m })}
-                      className={`h-8 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                        active
-                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      {active && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#fff19c] dark:bg-zinc-900" />
-                      )}
-                      <span>{m === "offline" ? "Offline" : "Online"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="sm:col-span-7">
-              <Label className={FIELD_LABEL_CLASS}>
-                Jenis Program <span className="text-red-500">*</span>
-              </Label>
-              <Select value={eventType} onValueChange={setEventType}>
-                <SelectTrigger className={FIELD_SELECT_TRIGGER_CLASS}>
-                  <SelectValue placeholder="Pilih jenis program" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="workshop">Workshop</SelectItem>
-                  <SelectItem value="online_class">Kelas Online</SelectItem>
-                  <SelectItem value="content_class">Content Class</SelectItem>
-                  <SelectItem value="branding_class">Branding Class</SelectItem>
-                  <SelectItem value="mentoring">Mentoring</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
           <div>
@@ -751,7 +825,7 @@ export default function WorkshopForm({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Workshop Public Speaking & Storytelling"
-              className="h-11 rounded-[10px] border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3.5 text-sm font-bold text-text-primary placeholder:font-normal placeholder:text-text-muted focus-visible:border-zinc-900 dark:focus-visible:border-zinc-300 focus-visible:ring-2 focus-visible:ring-zinc-900/10"
+              className={FIELD_INPUT_CLASS}
             />
             {effectiveSlug && (
               <p className="text-[11px] text-text-muted mt-1.5 font-mono truncate">
@@ -760,27 +834,52 @@ export default function WorkshopForm({
             )}
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="ws-program-type" className={FIELD_LABEL_CLASS}>Jenis Program</Label>
+              <select id="ws-program-type" value={eventType} onChange={(e) => setEventType(e.target.value)}
+                className={`w-full border ${FIELD_INPUT_CLASS}`}>
+                {!PROGRAM_TYPE_LABELS[eventType] && <option value={eventType}>{eventType}</option>}
+                {Object.entries(PROGRAM_TYPE_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="ws-delivery-mode" className={FIELD_LABEL_CLASS}>Moda Pelaksanaan</Label>
+              <select
+                id="ws-delivery-mode"
+                value={registration.delivery_mode}
+                onChange={(e) => patchReg({ delivery_mode: e.target.value === "online" ? "online" : "offline" })}
+                className={`w-full border ${FIELD_INPUT_CLASS}`}
+              >
+                <option value="offline">Tatap Muka</option>
+                <option value="online">Online</option>
+              </select>
+            </div>
+          </div>
+
           <div>
-            <Label htmlFor="ws-summary" className={FIELD_LABEL_CLASS}>
-              Ringkasan Singkat
+            <Label id="ws-description-label" className={FIELD_LABEL_CLASS}>
+              Deskripsi Workshop
             </Label>
-            <Textarea
-              id="ws-summary"
-              rows={3}
-              value={registration.summary}
-              onChange={(e) => patchReg({ summary: e.target.value })}
-              placeholder="Tulis ringkasan singkat yang menjelaskan topik dan manfaat utama kelas ini..."
-              className={`${FIELD_TEXTAREA_CLASS} min-h-[84px] resize-none`}
+            <WorkshopTextEditor
+              id="ws-description"
+              labelId="ws-description-label"
+              text={descriptionText}
+              html={description.html}
+              onChange={updateDescription}
+              placeholder="Tulis topik, manfaat, dan kegiatan selama workshop."
             />
+            <p className="mt-1.5 text-xs text-text-muted">
+              Ketik <kbd>-</kbd> untuk poin, <kbd>1.</kbd> untuk nomor, atau <kbd>##</kbd> untuk subjudul, lalu tekan spasi.
+            </p>
           </div>
         </section>
 
         {/* 2. Jadwal & Lokasi (Stacked Display Block) */}
         <section className="space-y-4 pt-2 border-t border-border-default/70">
           <div className="flex items-center gap-2.5 pb-2.5 border-b border-border-default/70">
-            <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-              2
-            </span>
             <h2 className="text-sm font-bold text-text-primary tracking-tight">
               Tanggal, Waktu & Lokasi
             </h2>
@@ -799,19 +898,19 @@ export default function WorkshopForm({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                <div>
+                <div id="ws-event-date">
                   <Label className={FIELD_LABEL_CLASS}>
                     Tanggal Acara <span className="text-red-500">*</span>
                   </Label>
                   <DatePicker value={eventDate} onChange={setEventDate} />
                 </div>
-                <div>
+                <div id="ws-start-time">
                   <Label className={FIELD_LABEL_CLASS}>
                     Jam Mulai <span className="text-red-500">*</span>
                   </Label>
                   <TimePicker value={startTime} onChange={setStartTime} />
                 </div>
-                <div>
+                <div id="ws-end-time">
                   <Label className={FIELD_LABEL_CLASS}>Jam Selesai</Label>
                   <TimePicker value={endTime} onChange={setEndTime} />
                 </div>
@@ -1010,29 +1109,353 @@ export default function WorkshopForm({
 
                 <p className="text-[11px] text-text-muted mt-1.5">
                   {registration.delivery_mode === "online"
-                    ? "Tautan akses rapat dibagikan privat setelah pendaftaran terkonfirmasi. Gunakan opsi Tautan Rapat Privat di bawah jika ingin mengisinya sekarang."
+                    ? "Tautan akses rapat dibagikan privat setelah pendaftaran terkonfirmasi. Isi aksesnya di bagian Sebelum terbit."
                     : "Pilih dari database venue atau ketik nama lokasi baru secara manual."}
                 </p>
               </div>
+              {registration.delivery_mode === "offline" && (
+                <div className="space-y-3 border-t border-border-default pt-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="ws-maps" className="cursor-pointer text-xs font-semibold">
+                      Sertakan Google Maps
+                    </Label>
+                    <Switch id="ws-maps" checked={includeMaps} onCheckedChange={setIncludeMaps} />
+                  </div>
+                  {includeMaps && (
+                    <WorkshopMapPicker
+                      value={mapPoint}
+                      venue={location.trim()}
+                      needsConfirmation={needsMapConfirmation}
+                      onChange={(point) => {
+                        setMapPoint(point);
+                        setPointVenue(location.trim());
+                      }}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </section>
 
-        {/* Pembicara */}
+        {/* Tiket & Kuota */}
         <section className="space-y-4 pt-2 border-t border-border-default/70">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-border-default/70">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border-default/70">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-                3
-              </span>
               <h2 className="text-sm font-bold text-text-primary tracking-tight">
-                Pembicara
+                Tiket & Kuota
               </h2>
-              <span className="px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-border-default text-[11px] font-bold text-text-primary tabular-nums">
-                {registration.speakers.length}
-              </span>
             </div>
 
+            {separateCapacity && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor="ws-capacity"
+                  className="text-[11px] font-semibold text-text-secondary whitespace-nowrap"
+                >
+                  Kapasitas Total <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="ws-capacity"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={capacity || ""}
+                  onChange={(e) => setCapacity(parseDigitsToInt(e.target.value))}
+                  placeholder="0"
+                  className={`${FIELD_INPUT_CLASS} w-20 tabular-nums`}
+                />
+              </div>
+              <span className="text-[11px] text-text-secondary tabular-nums">
+                Kuota dialokasikan <strong className="text-text-primary">{totalTicketQuota} / {capacity}</strong>
+              </span>
+            </div>}
+            <Button type="button" variant="outline" size="sm" aria-expanded={ticketSettingsOpen}
+              onClick={() => setTicketSettingsOpen((open) => !open)}>Atur tiket</Button>
+          </div>
+
+          {quotaExceeded && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FFF0F0] dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-[#DC2626] dark:text-red-300 text-xs font-medium">
+              <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
+              <span>
+                Total kuota tiket ({totalTicketQuota}) melebihi kapasitas acara ({capacity}).
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {registration.ticket_types.map((ticket, idx) => {
+              const priceError = getTicketPriceError(ticket, globalFeeSettings);
+              const fee = priceError ? 0 : calculateDynamicFee(ticket.price, globalFeeSettings, ticket).feeAmount;
+              return (
+              <div
+                key={ticket.id || idx}
+                className="p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50 space-y-3"
+              >
+                <div className={`grid grid-cols-2 gap-3 ${ticketSettingsOpen ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.25fr)]" : ""}`}>
+                  <div hidden={!ticketSettingsOpen} className="col-span-2 lg:col-span-1">
+                    <Label htmlFor={`ws-ticket-${idx}`} className={FIELD_LABEL_CLASS}>Nama Tiket</Label>
+                    <Input
+                      id={`ws-ticket-${idx}`}
+                      type="text"
+                      value={ticket.name}
+                      onChange={(e) =>
+                        updateTicket(idx, { name: e.target.value })
+                      }
+                      placeholder="Umum"
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <Label htmlFor={`ws-price-${idx}`} className={FIELD_LABEL_CLASS}>
+                      Harga Tiket
+                    </Label>
+                    <InputGroup className={FIELD_INPUT_CLASS + " px-0"}>
+                      <InputGroupAddon aria-hidden="true" className="ps-3 text-xs">Rp</InputGroupAddon>
+                      <InputGroupInput
+                        id={`ws-price-${idx}`}
+                        aria-describedby={`ws-price-hint-${idx}`}
+                        aria-invalid={Boolean(priceError)}
+                        type="text"
+                        inputMode="numeric"
+                        value={priceDrafts[idx] ?? (ticket.price ? ticket.price.toLocaleString("id-ID") : "")}
+                        onChange={(e) => updatePrice(e, idx)}
+                        placeholder="0"
+                        className="h-full min-w-0 pe-3 text-xs tabular-nums md:text-xs"
+                      />
+                    </InputGroup>
+                    <p id={`ws-price-hint-${idx}`} className={`mt-1 text-[11px] ${priceError ? "text-red-700 dark:text-red-300" : "text-text-muted"}`}>
+                      {priceError || "Rp 0 untuk tiket gratis"}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <Label htmlFor={`ws-quota-${idx}`} className={FIELD_LABEL_CLASS}>Kuota</Label>
+                    <Input
+                      id={`ws-quota-${idx}`}
+                      type="text"
+                      inputMode="numeric"
+                      value={ticket.quota || ""}
+                      onChange={(e) =>
+                        updateTicket(idx, {
+                          quota: parseDigitsToInt(e.target.value),
+                        })
+                      }
+                      placeholder="0"
+                      className={`${FIELD_INPUT_CLASS} tabular-nums`}
+                    />
+                  </div>
+                  <div hidden={!ticketSettingsOpen} className={ticketSettingsOpen ? "col-span-2 flex items-start gap-1.5 lg:col-span-1" : ""}>
+                    <div className="flex-1 min-w-0">
+                      <Label htmlFor={`ws-audience-${idx}`} className={FIELD_LABEL_CLASS}>
+                        Syarat Peserta
+                      </Label>
+                      <Select
+                        value={ticket.audience}
+                        onValueChange={(val) =>
+                          updateTicket(idx, {
+                            audience: val as TicketAudience,
+                          })
+                        }
+                      >
+                        <SelectTrigger id={`ws-audience-${idx}`} className={FIELD_SELECT_TRIGGER_CLASS}>
+                          <SelectValue placeholder="Pilih syarat" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="public">Umum</SelectItem>
+                          <SelectItem value="member">Khusus Member</SelectItem>
+                          <SelectItem value="invite">Undangan</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {registration.ticket_types.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Hapus kategori tiket"
+                        onClick={() => removeTicket(idx)}
+                        className="mt-[22px] h-10 w-10 rounded-[10px] border-zinc-300 dark:border-zinc-700 text-red-500 hover:bg-red-500/10 hover:text-red-600 shrink-0 cursor-pointer"
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {!ticketSettingsOpen && fee > 0 && (
+                  <p className="text-xs text-text-muted">Biaya admin {formatRupiahDisplay(fee)} · Total {formatRupiahDisplay(ticket.price + fee)}</p>
+                )}
+                {ticketSettingsOpen && ticket.price > 0 && (
+                  <ItemFeeSelector
+                    compact
+                    globalSettings={globalFeeSettings}
+                    samplePrice={ticket.price}
+                    label={`Biaya Admin Tiket "${ticket.name || "Umum"}"`}
+                    value={{
+                      fee_mode:
+                        ticket.fee_mode === "custom" ? "custom" : "global",
+                      fee_type:
+                        ticket.fee_type === "percentage"
+                          ? "percentage"
+                          : "flat",
+                      fee_value:
+                        ticket.fee_value !== undefined &&
+                        ticket.fee_value !== null
+                          ? String(ticket.fee_value)
+                          : "1000",
+                    }}
+                    onChange={(nextFee) =>
+                      updateTicket(idx, {
+                        fee_mode: nextFee.fee_mode,
+                        fee_type:
+                          nextFee.fee_mode === "custom"
+                            ? nextFee.fee_type
+                            : null,
+                        fee_value:
+                          nextFee.fee_mode === "custom"
+                            ? Number(
+                                String(nextFee.fee_value).replace(",", ".")
+                              ) || 0
+                            : null,
+                      })
+                    }
+                  />
+                )}
+              </div>
+              );
+            })}
+          </div>
+
+          {ticketSettingsOpen && <button
+            type="button"
+            onClick={addTicket}
+            className="w-full py-2.5 border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-text-secondary hover:text-text-primary hover:border-zinc-900 dark:hover:border-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 rounded-xl font-semibold flex justify-center items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>Tambah Kategori Tiket</span>
+          </button>}
+
+        </section>
+
+        <section className="space-y-4 border-t border-border-default pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" aria-expanded={openSections.publish}
+              onClick={() => toggleOptionalSection("publish")}>Sebelum terbit</Button>
+            <Button type="button" variant="ghost" onClick={checkPublication}>Periksa syarat terbit</Button>
+          </div>
+          {openSections.publish && <div className="space-y-4">
+            <div id="ws-poster" tabIndex={-1} className="space-y-3 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50">
+              <AdminImageUpload
+                variant="banner"
+                target="portfolio"
+                cropAspect={4 / 3}
+                cropAspectLabel="4:3 Landscape"
+                maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
+                label="Poster Acara (4:3)"
+                value={registration.poster_url}
+                onChange={(file) => patchReg({ poster_url: stageImage(registration.poster_url, file) })}
+              />
+              <div>
+                <Label htmlFor="ws-poster-alt" className={FIELD_LABEL_CLASS}>Teks alternatif poster</Label>
+                <Input id="ws-poster-alt" value={posterAlt} className={FIELD_INPUT_CLASS}
+                  onChange={(event) => {
+                    setPosterAltEdited(true);
+                    patchReg({ poster_alt: event.target.value });
+                  }} />
+              </div>
+            </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="ws-refund" className={FIELD_LABEL_CLASS}>
+                      Kebijakan Batal & Refund
+                    </Label>
+                    <Input
+                      id="ws-refund"
+                      type="text"
+                      value={registration.refund_policy}
+                      onChange={(e) =>
+                        patchReg({ refund_policy: e.target.value })
+                      }
+                      placeholder="Tiket berbayar yang sudah dibeli tidak dapat dibatalkan atau direfund."
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="ws-contact" className={FIELD_LABEL_CLASS}>
+                      Nomor Telepon Bantuan
+                    </Label>
+                    <Input
+                      id="ws-contact"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={registration.support_contact}
+                      onChange={(e) =>
+                        patchReg({ support_contact: e.target.value })
+                      }
+                      placeholder="+62 812 3456 7890"
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+            {registration.delivery_mode === "online" && (
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold">Akses privat peserta</legend>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <Label htmlFor="ws-meet-url" className={FIELD_LABEL_CLASS}>
+                        Tautan Rapat (Zoom / Meet)
+                      </Label>
+                      <Input
+                        id="ws-meet-url"
+                        type="url"
+                        value={registration.private_access.meeting_url || ""}
+                        onChange={(e) =>
+                          patchReg({
+                            private_access: {
+                              ...registration.private_access,
+                              meeting_url: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://us02web.zoom.us/j/..."
+                        className={FIELD_INPUT_CLASS}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="ws-meet-note" className={FIELD_LABEL_CLASS}>
+                        Passcode / Instruksi Masuk
+                      </Label>
+                      <Input
+                        id="ws-meet-note"
+                        type="text"
+                        value={
+                          registration.private_access.access_instructions || ""
+                        }
+                        onChange={(e) =>
+                          patchReg({
+                            private_access: {
+                              ...registration.private_access,
+                              access_instructions: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="Passcode atau catatan masuk ruang rapat"
+                        className={FIELD_INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+              </fieldset>
+            )}
+          </div>}
+        </section>
+
+        <section className="space-y-4">
+          <Button type="button" variant="outline" size="sm" aria-expanded={openSections.speakers}
+            onClick={() => toggleOptionalSection("speakers")}>
+            Pembicara ({registration.speakers.length})
+          </Button>
+          {openSections.speakers && <div className="space-y-3">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               {mentors.length > 0 ? (
                 <div className="w-full sm:w-56">
@@ -1078,7 +1501,6 @@ export default function WorkshopForm({
                 <span>Pembicara Luar</span>
               </Button>
             </div>
-          </div>
 
           {registration.speakers.length === 0 ? (
             <div className="py-6 px-4 text-center rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-900/30">
@@ -1214,220 +1636,7 @@ export default function WorkshopForm({
               })}
             </div>
           )}
-        </section>
-
-        {/* Tiket & Kuota */}
-        <section className="space-y-4 pt-2 border-t border-border-default/70">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border-default/70">
-            <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-lg bg-zinc-900 text-[#fff19c] dark:bg-[#A3E85A] dark:text-zinc-950 flex items-center justify-center font-bold text-xs tabular-nums">
-                4
-              </span>
-              <h2 className="text-sm font-bold text-text-primary tracking-tight">
-                Tiket & Kuota
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                <Label
-                  htmlFor="ws-capacity"
-                  className="text-[11px] font-semibold text-text-secondary whitespace-nowrap"
-                >
-                  Kapasitas Total <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="ws-capacity"
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  value={capacity === 0 ? "0" : String(capacity)}
-                  onChange={(e) => setCapacity(parseDigitsToInt(e.target.value))}
-                  placeholder="0"
-                  className="w-20 h-8 rounded-lg border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-2.5 text-xs font-bold text-center tabular-nums"
-                />
-              </div>
-              <span className="text-[11px] text-text-secondary tabular-nums">
-                ({totalTicketQuota}/{capacity})
-              </span>
-            </div>
-          </div>
-
-          {quotaExceeded && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FFF0F0] dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-[#DC2626] dark:text-red-300 text-xs font-medium">
-              <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
-              <span>
-                Total kuota tiket ({totalTicketQuota}) melebihi kapasitas acara ({capacity}).
-              </span>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            {registration.ticket_types.map((ticket, idx) => (
-              <div
-                key={ticket.id || idx}
-                className="p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50 space-y-3"
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-4">
-                    <Label className={FIELD_LABEL_CLASS}>Nama Tiket</Label>
-                    <Input
-                      type="text"
-                      value={ticket.name}
-                      onChange={(e) =>
-                        updateTicket(idx, { name: e.target.value })
-                      }
-                      placeholder="Umum"
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <Label className={FIELD_LABEL_CLASS}>
-                      Harga (Kosong = Gratis)
-                    </Label>
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatRupiahDisplay(ticket.price)}
-                      onChange={(e) =>
-                        updateTicket(idx, {
-                          price: parseDigitsToInt(e.target.value),
-                        })
-                      }
-                      placeholder="Rp 0 (Gratis)"
-                      className={`${FIELD_INPUT_CLASS} tabular-nums`}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label className={FIELD_LABEL_CLASS}>Kuota</Label>
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      value={ticket.quota === 0 ? "0" : String(ticket.quota)}
-                      onChange={(e) =>
-                        updateTicket(idx, {
-                          quota: parseDigitsToInt(e.target.value),
-                        })
-                      }
-                      placeholder="0"
-                      className={`${FIELD_INPUT_CLASS} tabular-nums`}
-                    />
-                  </div>
-                  <div className="sm:col-span-3 flex items-end gap-1.5">
-                    <div className="flex-1 min-w-0">
-                      <Label className={FIELD_LABEL_CLASS}>
-                        Syarat Peserta
-                      </Label>
-                      <Select
-                        value={ticket.audience}
-                        onValueChange={(val) =>
-                          updateTicket(idx, {
-                            audience: val as TicketAudience,
-                          })
-                        }
-                      >
-                        <SelectTrigger className={FIELD_SELECT_TRIGGER_CLASS}>
-                          <SelectValue placeholder="Pilih syarat" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="public">Umum</SelectItem>
-                          <SelectItem value="member">Khusus Member</SelectItem>
-                          <SelectItem value="invite">Undangan</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {registration.ticket_types.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        aria-label="Hapus kategori tiket"
-                        onClick={() => removeTicket(idx)}
-                        className="h-10 w-10 rounded-[10px] border-zinc-300 dark:border-zinc-700 text-red-500 hover:bg-red-500/10 hover:text-red-600 shrink-0 cursor-pointer"
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {ticket.price > 0 && (
-                  <ItemFeeSelector
-                    compact
-                    globalSettings={globalFeeSettings}
-                    samplePrice={ticket.price}
-                    label={`Biaya Admin Tiket "${ticket.name || "Umum"}"`}
-                    value={{
-                      fee_mode:
-                        ticket.fee_mode === "custom" ? "custom" : "global",
-                      fee_type:
-                        ticket.fee_type === "percentage"
-                          ? "percentage"
-                          : "flat",
-                      fee_value:
-                        ticket.fee_value !== undefined &&
-                        ticket.fee_value !== null
-                          ? String(ticket.fee_value)
-                          : "1000",
-                    }}
-                    onChange={(nextFee) =>
-                      updateTicket(idx, {
-                        fee_mode: nextFee.fee_mode,
-                        fee_type:
-                          nextFee.fee_mode === "custom"
-                            ? nextFee.fee_type
-                            : null,
-                        fee_value:
-                          nextFee.fee_mode === "custom"
-                            ? Number(
-                                String(nextFee.fee_value).replace(",", ".")
-                              ) || 0
-                            : null,
-                      })
-                    }
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={addTicket}
-            className="w-full py-2.5 border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-text-secondary hover:text-text-primary hover:border-zinc-900 dark:hover:border-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 rounded-xl font-semibold flex justify-center items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus size={14} aria-hidden="true" />
-            <span>Tambah Kategori Tiket</span>
-          </button>
-
-          {/* Membership Switch Card */}
-          <div
-            className={`flex items-center justify-between gap-4 p-4 rounded-2xl border transition-colors ${
-              registration.includes_membership
-                ? "bg-[#fff19c]/25 border-amber-400/60 dark:bg-[#A3E85A]/10 dark:border-[#A3E85A]/30"
-                : "bg-zinc-50/80 dark:bg-zinc-900/40 border-zinc-200/90 dark:border-zinc-800"
-            }`}
-          >
-            <div className="space-y-0.5">
-              <Label
-                htmlFor="ws-membership-switch"
-                className="text-xs font-bold text-text-primary cursor-pointer"
-              >
-                Termasuk membership Panggung Kreator
-              </Label>
-              <p className="text-[11px] text-text-secondary">
-                Peserta non-member otomatis menjadi member setelah pendaftaran terkonfirmasi.
-              </p>
-            </div>
-            <Switch
-              id="ws-membership-switch"
-              checked={registration.includes_membership}
-              onCheckedChange={(checked) =>
-                patchReg({ includes_membership: checked })
-              }
-              className="cursor-pointer shrink-0"
-            />
-          </div>
+          </div>}
         </section>
 
         {/* Pengaturan Opsional Lainnya (Progressive Disclosure) */}
@@ -1442,7 +1651,7 @@ export default function WorkshopForm({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {optionalChips.map((chip) => {
+            {optionalChips.filter((chip) => chip.key !== "access" || registration.delivery_mode === "offline").map((chip) => {
               const isOpen = openSections[chip.key];
               return (
                 <button
@@ -1473,7 +1682,7 @@ export default function WorkshopForm({
               <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider">
-                    Poin Manfaat (1 poin per baris)
+                    Poin Manfaat
                   </h4>
                   <button
                     type="button"
@@ -1483,92 +1692,49 @@ export default function WorkshopForm({
                     Sembunyikan
                   </button>
                 </div>
-                <Textarea
-                  rows={3}
-                  value={registration.benefitsText}
-                  onChange={(e) => patchReg({ benefitsText: e.target.value })}
-                  placeholder={
-                    "Latihan panggung langsung\nUmpan balik dari mentor\nMateri PDF siap pakai"
-                  }
-                  className={FIELD_TEXTAREA_CLASS}
-                />
+                <ul className="space-y-2">
+                  {benefits.map((benefit, idx) => (
+                    <li key={idx} className="flex items-center gap-2">
+                      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-text-muted" />
+                      <Input
+                        aria-label={`Poin manfaat ${idx + 1}`}
+                        value={benefit}
+                        placeholder="Misalnya umpan balik dari mentor"
+                        onChange={(e) => patchReg({
+                          benefitsText: benefits.map((item, i) => i === idx ? e.target.value : item).join("\n"),
+                        })}
+                        className={FIELD_INPUT_CLASS}
+                      />
+                      {(benefit || benefits.length > 1) && (
+                        <Button type="button" variant="ghost" size="icon" aria-label={`Hapus poin manfaat ${idx + 1}`}
+                          onClick={() => patchReg({ benefitsText: benefits.filter((_, i) => i !== idx).join("\n") })}>
+                          <Trash2 size={14} aria-hidden="true" />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <Button type="button" variant="outline" size="sm"
+                  onClick={() => patchReg({ benefitsText: [...benefits, ""].join("\n") })}>
+                  <Plus size={14} aria-hidden="true" /> Tambah Poin
+                </Button>
               </div>
             )}
 
-            {/* Petunjuk Lokasi / Akses Privat Online */}
-            {openSections.access && (
-              <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-text-primary uppercase tracking-wider">
-                    {registration.delivery_mode === "online"
-                      ? "Tautan Rapat Privat (Hanya Peserta Terkonfirmasi)"
-                      : "Petunjuk Lokasi / Alamat Lengkap"}
-                  </h4>
-                  <button
-                    type="button"
-                    onClick={() => toggleOptionalSection("access")}
-                    className="text-[11px] font-semibold text-text-muted hover:text-text-primary cursor-pointer"
-                  >
-                    Sembunyikan
-                  </button>
-                </div>
-
-                {registration.delivery_mode === "offline" ? (
-                  <Textarea
-                    rows={2}
-                    value={registration.location_instructions}
-                    onChange={(e) =>
-                      patchReg({ location_instructions: e.target.value })
-                    }
+            {registration.delivery_mode === "offline" && openSections.access && (
+              <div className="space-y-2">
+                <Label id="ws-location-notes-label" className={FIELD_LABEL_CLASS}>Petunjuk lokasi</Label>
+                  <WorkshopTextEditor
+                    id="ws-location-notes"
+                    labelId="ws-location-notes-label"
+                    text={registration.location_instructions}
+                    html={registration.options.workshop?.locationHtml}
+                    onChange={(text, html) => patchReg({
+                      location_instructions: text,
+                      options: { ...registration.options, workshop: { ...registration.options.workshop, locationHtml: html } },
+                    })}
                     placeholder="Contoh: Lantai 2 ruang auditorium, parkir tersedia di basement"
-                    className={FIELD_TEXTAREA_CLASS}
                   />
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <Label htmlFor="ws-meet-url" className={FIELD_LABEL_CLASS}>
-                        Tautan Rapat (Zoom / Meet)
-                      </Label>
-                      <Input
-                        id="ws-meet-url"
-                        type="url"
-                        value={registration.private_access.meeting_url || ""}
-                        onChange={(e) =>
-                          patchReg({
-                            private_access: {
-                              ...registration.private_access,
-                              meeting_url: e.target.value,
-                            },
-                          })
-                        }
-                        placeholder="https://us02web.zoom.us/j/..."
-                        className={FIELD_INPUT_CLASS}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="ws-meet-note" className={FIELD_LABEL_CLASS}>
-                        Passcode / Instruksi Masuk
-                      </Label>
-                      <Input
-                        id="ws-meet-note"
-                        type="text"
-                        value={
-                          registration.private_access.access_instructions || ""
-                        }
-                        onChange={(e) =>
-                          patchReg({
-                            private_access: {
-                              ...registration.private_access,
-                              access_instructions: e.target.value,
-                            },
-                          })
-                        }
-                        placeholder="Passcode atau catatan masuk ruang rapat"
-                        className={FIELD_INPUT_CLASS}
-                      />
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -1587,86 +1753,19 @@ export default function WorkshopForm({
                     Sembunyikan
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="ws-open-at" className={FIELD_LABEL_CLASS}>
-                      Pendaftaran Dibuka
-                    </Label>
-                    <Input
-                      id="ws-open-at"
-                      type="datetime-local"
-                      value={registration.registration_opens_at}
-                      onChange={(e) =>
-                        patchReg({ registration_opens_at: e.target.value })
-                      }
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="ws-close-at" className={FIELD_LABEL_CLASS}>
-                      Pendaftaran Ditutup
-                    </Label>
-                    <Input
-                      id="ws-close-at"
-                      type="datetime-local"
-                      value={registration.registration_closes_at}
-                      onChange={(e) =>
-                        patchReg({ registration_closes_at: e.target.value })
-                      }
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Kebijakan Refund & Kontak Bantuan */}
-            {openSections.support && (
-              <div className="p-4 rounded-2xl border border-amber-300/60 dark:border-amber-800/50 bg-[#FFFDF5] dark:bg-amber-950/20 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-300">
-                    <Info size={13} aria-hidden="true" />
-                    <span>Kebijakan Refund & Kontak Bantuan</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleOptionalSection("support")}
-                    className="text-[11px] font-semibold text-text-muted hover:text-text-primary cursor-pointer"
-                  >
-                    Sembunyikan
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="ws-refund" className={FIELD_LABEL_CLASS}>
-                      Kebijakan Batal & Refund
-                    </Label>
-                    <Input
-                      id="ws-refund"
-                      type="text"
-                      value={registration.refund_policy}
-                      onChange={(e) =>
-                        patchReg({ refund_policy: e.target.value })
-                      }
-                      placeholder="Tiket berbayar yang sudah dibeli tidak dapat dibatalkan atau direfund."
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="ws-contact" className={FIELD_LABEL_CLASS}>
-                      Kontak Bantuan
-                    </Label>
-                    <Input
-                      id="ws-contact"
-                      type="text"
-                      value={registration.support_contact}
-                      onChange={(e) =>
-                        patchReg({ support_contact: e.target.value })
-                      }
-                      placeholder="WhatsApp admin atau email bantuan"
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <RegistrationDateTime
+                    id="ws-registration-opens"
+                    label="Pendaftaran Dibuka"
+                    value={registration.registration_opens_at}
+                    onChange={(value) => patchReg({ registration_opens_at: value })}
+                  />
+                  <RegistrationDateTime
+                    id="ws-registration-closes"
+                    label="Pendaftaran Ditutup"
+                    value={registration.registration_closes_at}
+                    onChange={(value) => patchReg({ registration_closes_at: value })}
+                  />
                 </div>
               </div>
             )}
@@ -1718,6 +1817,37 @@ export default function WorkshopForm({
               </div>
             )}
           </div>
+          <details className="space-y-3">
+            <summary className="cursor-pointer text-xs font-semibold">Membership peserta</summary>
+          {/* Membership Switch Card */}
+          <div
+            className={`flex items-center justify-between gap-4 p-4 rounded-2xl border transition-colors ${
+              registration.includes_membership
+                ? "bg-[#fff19c]/25 border-amber-400/60 dark:bg-[#A3E85A]/10 dark:border-[#A3E85A]/30"
+                : "bg-zinc-50/80 dark:bg-zinc-900/40 border-zinc-200/90 dark:border-zinc-800"
+            }`}
+          >
+            <div className="space-y-0.5">
+              <Label
+                htmlFor="ws-membership-switch"
+                className="text-xs font-bold text-text-primary cursor-pointer"
+              >
+                Termasuk membership Panggung Kreator
+              </Label>
+              <p className="text-[11px] text-text-secondary">
+                Peserta non-member otomatis menjadi member setelah pendaftaran terkonfirmasi.
+              </p>
+            </div>
+            <Switch
+              id="ws-membership-switch"
+              checked={registration.includes_membership}
+              onCheckedChange={(checked) =>
+                patchReg({ includes_membership: checked })
+              }
+              className="cursor-pointer shrink-0"
+            />
+          </div>
+          </details>
         </section>
 
         {/* Action Footer */}
@@ -1815,9 +1945,8 @@ export default function WorkshopForm({
             </h3>
 
             {registration.summary && (
-              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed whitespace-pre-line">
-                {registration.summary}
-              </p>
+              <WorkshopFormattedText text={registration.summary} html={registration.options.workshop?.summaryHtml}
+                className="text-xs sm:text-sm text-text-secondary leading-relaxed" />
             )}
           </div>
 
@@ -1848,11 +1977,17 @@ export default function WorkshopForm({
                       ? "Platform TBA"
                       : "Lokasi TBA")}
                 </p>
-                <p className="text-[11px] text-text-secondary">
-                  {registration.delivery_mode === "online"
-                    ? "Tautan akses dibagikan setelah pendaftaran."
-                    : registration.location_instructions || "Acara tatap muka"}
-                </p>
+                {registration.delivery_mode === "online" ? (
+                  <p className="text-[11px] text-text-secondary">Tautan akses dibagikan setelah pendaftaran.</p>
+                ) : (
+                  <WorkshopFormattedText text={registration.location_instructions || "Acara tatap muka"}
+                    html={registration.options.workshop?.locationHtml} className="text-[11px] text-text-secondary" />
+                )}
+                {mapsUrl && (
+                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex font-semibold underline underline-offset-4">
+                    Buka di Google Maps
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -1864,9 +1999,8 @@ export default function WorkshopForm({
               <h4 className="text-sm font-bold text-text-primary">
                 Tentang Acara
               </h4>
-              <p className="text-xs text-text-secondary whitespace-pre-line leading-relaxed">
-                {registration.full_description}
-              </p>
+              <WorkshopFormattedText text={registration.full_description} html={registration.options.workshop?.descriptionHtml}
+                className="text-xs text-text-secondary leading-relaxed" />
             </div>
           )}
 

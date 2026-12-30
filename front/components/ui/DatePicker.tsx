@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 interface DatePickerProps {
+  "aria-label"?: string;
   value?: string; // YYYY-MM-DD
   onChange?: (value: string) => void;
   placeholder?: string;
@@ -21,7 +22,12 @@ const MONTH_NAMES = [
 
 const WEEKDAY_NAMES = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
+function parseDateOnly(value: string) {
+  return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+}
+
 export const DatePicker = memo(function DatePicker({
+  "aria-label": ariaLabel,
   value,
   onChange,
   placeholder = "Pilih tanggal",
@@ -33,7 +39,7 @@ export const DatePicker = memo(function DatePicker({
   const [view, setView] = useState<"calendar" | "year-month">("calendar");
 
   // Parse initial date value
-  const initialDate = value ? new Date(value) : null;
+  const initialDate = value ? parseDateOnly(value) : null;
   const [selectedDate, setSelectedDate] = useState<Date | null>(
     initialDate && !isNaN(initialDate.getTime()) ? initialDate : null
   );
@@ -46,7 +52,7 @@ export const DatePicker = memo(function DatePicker({
   // Sync state if value prop changes
   useEffect(() => {
     if (value) {
-      const parsed = new Date(value);
+      const parsed = parseDateOnly(value);
       if (!isNaN(parsed.getTime())) {
         setSelectedDate(parsed);
         setCurrentMonth(parsed);
@@ -58,7 +64,7 @@ export const DatePicker = memo(function DatePicker({
 
   const parseDate = (d?: Date | string) => {
     if (!d) return null;
-    const parsed = typeof d === "string" ? new Date(d) : d;
+    const parsed = typeof d === "string" ? parseDateOnly(d) : d;
     return isNaN(parsed.getTime()) ? null : parsed;
   };
 
@@ -234,6 +240,7 @@ export const DatePicker = memo(function DatePicker({
       <PopoverTrigger asChild>
         <button
           type="button"
+          aria-label={ariaLabel && `${ariaLabel}, ${selectedDate ? formatDisplayDate(selectedDate) : placeholder}`}
           translate="no"
           className={cn(
             "flex h-12 w-full items-center rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm text-[#2c2c2c] transition-all hover:border-gray-300 focus:outline-none dark:bg-zinc-900 dark:border-zinc-800 dark:text-white font-bold notranslate",

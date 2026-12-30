@@ -23,6 +23,8 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { getPublicPagesVisibilitySettingsAction } from "@/lib/actions/settings-actions";
 import { PageUnavailableNotice } from "@/components/community/PageUnavailableNotice";
+import { WorkshopFormattedText } from "@/components/WorkshopFormattedText";
+import { mergeWorkshopText, workshopExcerpt } from "@/lib/events/workshop-details";
 import { RegistrationForm } from "./RegistrationForm";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +46,7 @@ export async function generateMetadata({
   return publicPageMetadata(
     `/acara/${event.slug}`,
     event.title,
-    event.summary || `Detail acara ${event.title} dari Panggung Kreator.`
+    workshopExcerpt(event.summary || event.fullDescription || `Detail acara ${event.title} dari Panggung Kreator.`)
   );
 }
 
@@ -79,6 +81,7 @@ export default async function AcaraDetailPublicPage({
   if (!event) {
     notFound();
   }
+  const description = mergeWorkshopText(event.summary ?? "", event.fullDescription ?? "", event.workshopText);
 
   let currentMember: {
     id: string;
@@ -184,11 +187,6 @@ export default async function AcaraDetailPublicPage({
               {event.title}
             </h1>
 
-            {event.summary && (
-              <p className="text-base sm:text-lg opacity-85 leading-relaxed whitespace-pre-line">
-                {event.summary}
-              </p>
-            )}
           </header>
 
           {/* Schedule & Location Box */}
@@ -215,7 +213,12 @@ export default async function AcaraDetailPublicPage({
               </p>
               <p className="text-sm font-bold">{event.location}</p>
               {event.deliveryMode === "offline" && event.locationInstructions && (
-                <p className="text-xs opacity-75">{event.locationInstructions}</p>
+                <WorkshopFormattedText text={event.locationInstructions} html={event.workshopText?.locationHtml} className="text-xs opacity-75" />
+              )}
+              {event.googleMapsUrl && (
+                <a href={event.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4">
+                  <MapPin size={13} aria-hidden="true" /> Buka di Google Maps
+                </a>
               )}
               {event.deliveryMode === "online" && (
                 <p className="text-xs opacity-75">
@@ -246,14 +249,16 @@ export default async function AcaraDetailPublicPage({
           )}
 
           {/* Full Description */}
-          {event.fullDescription && event.fullDescription.trim() !== event.summary?.trim() && (
+          {description.text && (
             <section className="space-y-3">
               <h2 className="font-mono text-xs uppercase tracking-[0.22em] font-bold">
                 Tentang Acara Ini
               </h2>
-              <div className="text-sm sm:text-base leading-relaxed opacity-85 whitespace-pre-line">
-                {event.fullDescription}
-              </div>
+              <WorkshopFormattedText
+                text={description.text}
+                html={description.html}
+                className="text-sm sm:text-base leading-relaxed opacity-85"
+              />
             </section>
           )}
 

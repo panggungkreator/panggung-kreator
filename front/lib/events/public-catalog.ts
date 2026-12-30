@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { googleMapsUrl, type WorkshopDetails } from "./workshop-details";
 import type {
   DeliveryMode,
   EventRegistrationStatus,
@@ -29,11 +30,13 @@ export const PUBLIC_EVENT_SETTINGS_COLUMNS = [
   "registration_closes_at",
   "includes_membership",
   "allow_public_checkout",
+  "options",
 ].join(", ");
 
 export const PUBLIC_EVENT_PARENT_COLUMNS = [
   "id",
   "title",
+  "description",
   "event_type",
   "event_date",
   "start_time",
@@ -78,6 +81,8 @@ export interface PublicEventCatalogItem {
   endTime: string | null;
   location: string;
   locationInstructions: string | null;
+  googleMapsUrl?: string | null;
+  workshopText?: Pick<WorkshopDetails, "summaryHtml" | "descriptionHtml" | "locationHtml" | "singleDescription">;
   capacity: number;
   posterUrl: string | null;
   posterAlt: string | null;
@@ -137,6 +142,7 @@ export function mapPublicEventRow(
   const ev = rawEvent as Record<string, unknown> | null | undefined;
   if (!ev || ev.is_published !== true) return null;
 
+  const details = (row.options as { workshop?: WorkshopDetails } | null)?.workshop;
   return {
     eventId: String(ev.id),
     slug: String(row.slug),
@@ -151,6 +157,13 @@ export function mapPublicEventRow(
     locationInstructions: row.location_instructions
       ? String(row.location_instructions)
       : null,
+    googleMapsUrl: row.delivery_mode === "offline" ? googleMapsUrl(details?.coordinates) : null,
+    workshopText: details && {
+      summaryHtml: details.summaryHtml,
+      descriptionHtml: details.descriptionHtml,
+      locationHtml: details.locationHtml,
+      singleDescription: details.singleDescription,
+    },
     capacity: Number(ev.capacity) || 0,
     posterUrl: row.poster_url ? String(row.poster_url) : null,
     posterAlt: row.poster_alt ? String(row.poster_alt) : null,
@@ -158,7 +171,8 @@ export function mapPublicEventRow(
     benefits: Array.isArray(row.benefits)
       ? row.benefits.map((b) => String(b)).filter(Boolean)
       : [],
-    fullDescription: row.full_description ? String(row.full_description) : null,
+    fullDescription: row.full_description ? String(row.full_description)
+      : !row.summary && ev.description ? String(ev.description) : null,
     speakers: Array.isArray(row.speakers) ? (row.speakers as EventSpeaker[]) : [],
     supportContact: row.support_contact ? String(row.support_contact) : null,
     refundPolicy: row.refund_policy ? String(row.refund_policy) : null,

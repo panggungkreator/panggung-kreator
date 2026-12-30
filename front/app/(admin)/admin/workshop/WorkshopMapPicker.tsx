@@ -36,6 +36,12 @@ export function WorkshopMapPicker({ value, onChange, venue = "", needsConfirmati
   const showMap = Boolean(search && mapsKey && !failed);
 
   useEffect(() => {
+    if (!showMap || map) return;
+    const timer = window.setTimeout(() => setFailed(true), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [showMap, map]);
+
+  useEffect(() => {
     if (!showMap) return;
     const globals = window as Window & { gm_authFailure?: () => void };
     const previous = globals.gm_authFailure;

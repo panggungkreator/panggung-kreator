@@ -8,6 +8,7 @@ export interface WorkshopDetails {
   summaryHtml?: string | null;
   descriptionHtml?: string | null;
   locationHtml?: string | null;
+  singleDescription?: boolean;
 }
 
 export function formatTicketInput(raw: string, caret: number) {
@@ -59,4 +60,25 @@ export function safeWorkshopHtml(html: unknown) {
   return html.split(/(<\/?(?:b|i|strong|em|s|code|div|p|h2|h3|blockquote|ul|ol|li|br|hr)>|<ol start="\d+">)/gi).map(
     (part, index) => index % 2 ? part : part.replaceAll("<", "&lt;").replaceAll(">", "&gt;")
   ).join("");
+}
+
+export function mergeWorkshopText(summary: string, detail: string, formats?: WorkshopDetails) {
+  const intro = summary.trim();
+  const body = detail.trim();
+  const introHtml = safeWorkshopHtml(formats?.summaryHtml);
+  const bodyHtml = safeWorkshopHtml(formats?.descriptionHtml);
+  if (formats?.singleDescription && body) return { text: body, html: bodyHtml };
+  if (!intro) return { text: body, html: bodyHtml };
+  if (!body || intro === body) return { text: intro, html: bodyHtml && body ? bodyHtml : introHtml };
+  const text = `${intro}\n\n${body}`;
+  if (!introHtml && !bodyHtml) return { text, html: null };
+  const plainBlock = (value: string) => value.split(/\r?\n/).map((line) =>
+    `<p>${line.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</p>`
+  ).join("");
+  return { text, html: (introHtml ?? plainBlock(intro)) + (bodyHtml ?? plainBlock(body)) };
+}
+
+export function workshopExcerpt(text: string) {
+  const characters = [...text.trim().replace(/\s+/g, " ")];
+  return characters.length <= 160 ? characters.join("") : `${characters.slice(0, 159).join("").trimEnd()}…`;
 }

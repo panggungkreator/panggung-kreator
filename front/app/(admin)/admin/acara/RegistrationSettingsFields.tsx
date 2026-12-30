@@ -18,7 +18,7 @@ import {
   DEFAULT_OPERATIONAL_OPTIONS,
   generateEventSlug,
   type DeliveryMode,
-  type EventOperationalOptions,
+  type EventRegistrationOptions,
   type EventPrivateAccessInput,
   type EventSpeaker,
   type TicketAudience,
@@ -53,7 +53,7 @@ export interface RegistrationFormState {
   multiTicket: boolean;
   ticket_types: TicketTypeInput[];
   private_access: EventPrivateAccessInput;
-  options: EventOperationalOptions;
+  options: EventRegistrationOptions;
 }
 
 export function createInitialRegistrationState(
@@ -82,7 +82,7 @@ export function createInitialRegistrationState(
     const speakersArr = Array.isArray(s.speakers) ? (s.speakers as EventSpeaker[]) : [];
     const opts =
       s.options && typeof s.options === "object"
-        ? { ...DEFAULT_OPERATIONAL_OPTIONS, ...(s.options as Partial<EventOperationalOptions>) }
+        ? { ...DEFAULT_OPERATIONAL_OPTIONS, ...(s.options as Partial<EventRegistrationOptions>) }
         : { ...DEFAULT_OPERATIONAL_OPTIONS };
 
     const activeTickets: TicketTypeInput[] =
@@ -201,7 +201,7 @@ export function buildRegistrationPayload(
       return {
         ...t,
         name: t.name.trim() || "Umum",
-        price: Math.max(0, Math.round(Number(t.price) || 0)),
+        price: t.price,
         quota: Math.max(1, Math.round(Number(t.quota) || 1)),
         sort_order: idx,
         ...normalizedFee,
@@ -469,7 +469,10 @@ export function RegistrationSettingsFields({
             <input
               type="text"
               value={value.summary}
-              onChange={(e) => patch({ summary: e.target.value })}
+              onChange={(e) => patch({
+                summary: e.target.value,
+                  options: { ...value.options, workshop: { ...value.options.workshop, summaryHtml: null, singleDescription: undefined } },
+              })}
               placeholder="Satu kalimat utama yang menjelaskan manfaat kelas ini"
               className="w-full h-10 px-3.5 text-xs rounded-xl border border-border-default bg-bg-well/50 text-text-primary focus:outline-none focus:border-text-primary"
             />
@@ -495,7 +498,10 @@ export function RegistrationSettingsFields({
               <textarea
                 rows={4}
                 value={value.full_description}
-                onChange={(e) => patch({ full_description: e.target.value })}
+                onChange={(e) => patch({
+                  full_description: e.target.value,
+                  options: { ...value.options, workshop: { ...value.options.workshop, descriptionHtml: null, singleDescription: undefined } },
+                })}
                 placeholder="Detail kurikulum, target peserta, dan alur sesi..."
                 className="w-full p-3 text-xs rounded-xl border border-border-default bg-bg-well/50 text-text-primary focus:outline-none focus:border-text-primary"
               />
@@ -511,7 +517,10 @@ export function RegistrationSettingsFields({
               <textarea
                 rows={2}
                 value={value.location_instructions}
-                onChange={(e) => patch({ location_instructions: e.target.value })}
+                onChange={(e) => patch({
+                  location_instructions: e.target.value,
+                  options: { ...value.options, workshop: { ...value.options.workshop, locationHtml: null } },
+                })}
                 placeholder="Mis. Lantai 2 ruang auditorium, parkir tersedia di basement"
                 className="w-full p-3 text-xs rounded-xl border border-border-default bg-bg-well/50 text-text-primary focus:outline-none focus:border-text-primary"
               />
