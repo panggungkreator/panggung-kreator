@@ -96,7 +96,6 @@ export function RegistrationForm({
 
       const reserveRes = await reserveAndCheckoutEventOrderAction({
         registrationId: draftRes.registrationId,
-        eventSlug,
       });
 
       if (!reserveRes.success || !reserveRes.orderId) {

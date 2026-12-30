@@ -14,7 +14,6 @@ import { ticketAmountFits } from "@/lib/events/workshop-details";
 
 export async function reserveAndCheckoutEventOrderAction(input: {
   registrationId: string;
-  eventSlug: string;
   requestKey?: string;
 }) {
   const supabaseAdmin = createServiceRoleClient();
@@ -76,17 +75,21 @@ export async function reserveAndCheckoutEventOrderAction(input: {
   };
 
   // Terbitkan magic token sekali pakai agar tamu dapat membuka halaman pesanan
-  const magicToken = await issueOrderMagicToken(
-    reserved.order_id,
-    input.registrationId
-  );
+  let magicToken: string | undefined;
+  try {
+    magicToken = await issueOrderMagicToken(reserved.order_id, input.registrationId);
+  } catch (error) {
+    console.error("[reserveAndCheckoutEventOrderAction] Gagal menyimpan tautan akses:", error);
+  }
 
   if (reserved.order_status === "free" || reserved.total_amount === 0) {
     // Jalankan pemenuhan membership (jika enroll) & pengiriman konfirmasi email
-    await processMembershipFulfillment(reserved.order_id).catch(() => {});
-    await processConfirmationDelivery(reserved.order_id, input.eventSlug).catch(
-      () => {}
-    );
+    await Promise.all([
+      processMembershipFulfillment(reserved.order_id).catch(() => {}),
+      processConfirmationDelivery(reserved.order_id).catch((error) => {
+        console.error("[reserveAndCheckoutEventOrderAction] Gagal mengirim email tiket:", error);
+      }),
+    ]);
 
     return {
       success: true,
@@ -126,8 +129,8 @@ export async function reserveAndCheckoutEventOrderAction(input: {
  */
 export async function pollEventOrderStatusAction(orderId: string) {
   if (!orderId) return { status: "not_found" as const };
-  const result = await checkEventPayment(orderId, "polling");
-  return result;
+  const { status, checkedProvider, reason } = await checkEventPayment(orderId, "polling");
+  return { status, checkedProvider, reason };
 }
 
 /**
@@ -142,6 +145,9 @@ export async function adminRecheckEventOrderAction(
     return { success: false, error: "Akses ditolak." };
   }
 
+  const { data: order, error } = await createServiceRoleClient().from("event_orders")
+    .select("id").eq("id", orderId).eq("event_id", eventId).maybeSingle();
+  if (error || !order) return { success: false, error: "Pesanan tidak ditemukan pada acara ini." };
   const result = await checkEventPayment(orderId, "manual");
   revalidatePath(`/admin/acara/${eventId}`);
   revalidatePath(`/admin/workshop/${eventId}`);

@@ -151,7 +151,16 @@ export function EventParticipants({
         toast.error(res.error || "Gagal cek ulang ke Mayar.");
         return;
       }
-      toast.success(`Status terbaru: ${res.result?.status || "diperbarui"}`);
+      const delivery = res.result?.delivery;
+      if (delivery?.error && delivery.sent) {
+        toast.warning(delivery.error);
+      } else if (delivery?.error) {
+        toast.error(delivery.error);
+      } else if (delivery?.sent) {
+        toast.success("Email tiket sudah terkirim.");
+      } else {
+        toast.success(`Status terbaru: ${res.result?.status || "diperbarui"}`);
+      }
       router.refresh();
     } finally {
       setBusyId(null);
@@ -351,7 +360,7 @@ export function EventParticipants({
                           </button>
                         )}
                         {row.orderId &&
-                          (row.orderStatus === "pending" || row.orderStatus === "review") && (
+                          (["pending", "review", "paid", "free"].includes(row.orderStatus ?? "")) && (
                             <button
                               type="button"
                               disabled={busyId === row.orderId}
@@ -359,7 +368,7 @@ export function EventParticipants({
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-default hover:bg-bg-well text-[11px] font-semibold cursor-pointer"
                             >
                               <RefreshCw size={11} />
-                              <span>Cek Mayar</span>
+                              <span>{row.orderStatus === "paid" || row.orderStatus === "free" ? "Coba lagi pengiriman tiket" : "Cek Mayar"}</span>
                             </button>
                           )}
                         {row.orderId && row.membershipStatus === "retry" && (

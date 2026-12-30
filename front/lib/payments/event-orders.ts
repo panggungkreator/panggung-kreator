@@ -3,6 +3,7 @@ import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { createQrisInvoice, getTransaction } from "@/lib/mayar/invoice";
 import { processMembershipFulfillment } from "@/lib/events/fulfillment";
+import { processConfirmationDelivery } from "@/lib/events/delivery";
 
 export interface EventInvoiceResult {
   success: boolean;
@@ -21,11 +22,23 @@ export interface EventPaymentCheckResult {
     | "free"
     | "pending"
     | "expired"
+    | "cancelled"
+    | "refunded"
     | "review"
     | "failed"
     | "not_found";
   checkedProvider: boolean;
   reason?: string;
+  delivery?: Awaited<ReturnType<typeof processConfirmationDelivery>>;
+}
+
+async function deliverConfirmedTicket(orderId: string) {
+  try {
+    return await processConfirmationDelivery(orderId);
+  } catch (error) {
+    console.error("[checkEventPayment] Pengiriman tiket gagal:", error);
+    return { sent: false, error: "Pengiriman email tiket belum dapat diproses." };
+  }
 }
 
 /**
@@ -230,6 +243,9 @@ export async function checkEventPayment(
   }
 
   if (order.status === "paid" || order.status === "free") {
+    return { status: order.status, checkedProvider: false, delivery: await deliverConfirmedTicket(order.id) };
+  }
+  if (order.status === "refunded" || order.status === "cancelled") {
     return { status: order.status, checkedProvider: false };
   }
 
@@ -309,10 +325,13 @@ export async function checkEventPayment(
 
       if (rpcStatus === "confirmed" || rpcStatus === "already_confirmed") {
         // Jalankan pemenuhan membership (jika enroll) secara terpisah — gagalnya aktivasi tidak membatalkan tiket
-        await processMembershipFulfillment(order.id).catch((err) => {
-          console.error("[checkEventPayment] fulfillment warning:", err);
-        });
-        return { status: "paid", checkedProvider: true };
+        const [, delivery] = await Promise.all([
+          processMembershipFulfillment(order.id).catch((err) => {
+            console.error("[checkEventPayment] fulfillment warning:", err);
+          }),
+          deliverConfirmedTicket(order.id),
+        ]);
+        return { status: "paid", checkedProvider: true, delivery };
       }
 
       if (rpcStatus === "amount_mismatch" || rpcStatus === "late_payment_review") {
