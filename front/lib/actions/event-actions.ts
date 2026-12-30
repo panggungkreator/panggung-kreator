@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { checkPermission } from "@/lib/check-permission";
 import { getDevClient, syncDualOperation } from "@/lib/supabase/dual-sync";
 import { revalidatePath } from "next/cache";
+import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
 import {
   normalizeItemFeeOverride,
 } from "@/lib/payments/fee-config";
@@ -21,10 +22,11 @@ import {
 import {
   DEFAULT_OPERATIONAL_OPTIONS,
   generateEventSlug,
+  getTicketPriceError,
   validatePublication,
   type DeliveryMode,
   type EventCustomQuestion,
-  type EventOperationalOptions,
+  type EventRegistrationOptions,
   type EventPrivateAccessInput,
   type EventRegistrationStatus,
   type EventSpeaker,
@@ -48,7 +50,7 @@ export interface EventRegistrationPayload {
   registration_closes_at?: string | null;
   includes_membership?: boolean;
   terms_version?: string;
-  options?: Partial<EventOperationalOptions>;
+  options?: Partial<EventRegistrationOptions>;
   ticket_types: TicketTypeInput[];
   private_access?: EventPrivateAccessInput | null;
 }
@@ -119,6 +121,16 @@ async function resolveUniqueSlug(
   }
 
   return `${base}-${Date.now().toString(36).slice(-4)}`;
+}
+
+async function validateRegistrationPrices(reg?: EventRegistrationPayload | null) {
+  if (!reg?.ticket_types?.length) return null;
+  const settings = await getPaymentFeeSettingsAction();
+  for (const [index, ticket] of reg.ticket_types.entries()) {
+    const error = getTicketPriceError(ticket, settings);
+    if (error) return `Tiket "${ticket.name || index + 1}": ${error}`;
+  }
+  return null;
 }
 
 async function upsertLocalRegistrationConfig(
@@ -211,7 +223,7 @@ async function upsertLocalRegistrationConfig(
     const row = {
       event_id: eventId,
       name: t.name.trim() || "Umum",
-      price: Math.max(0, Math.round(Number(t.price) || 0)),
+      price: t.price,
       quota: Math.max(1, Math.round(Number(t.quota) || 1)),
       sales_start_at: t.sales_start_at || null,
       sales_end_at: t.sales_end_at || null,
@@ -361,6 +373,8 @@ export async function createEventAction(data: EventFormData) {
   }
 
   const isTicketed = Boolean(data.registration_enabled);
+  const priceError = isTicketed ? await validateRegistrationPrices(data.registration) : null;
+  if (priceError) return { success: false, error: priceError };
 
   try {
     const { eventId, payload } = await writeEventCreate({
@@ -454,6 +468,8 @@ export async function updateEventAction(id: string, data: EventFormData) {
 
   const existingTicketed = await hasEventRegistrationSettings(getDevClient(), id);
   const isTicketed = Boolean(data.registration_enabled) || existingTicketed;
+  const priceError = isTicketed ? await validateRegistrationPrices(data.registration) : null;
+  if (priceError) return { success: false, error: priceError };
 
   try {
     const { payload } = await writeEventUpdate(id, {
@@ -609,7 +625,7 @@ export async function publishTicketedEventAction(eventId: string) {
           valid_until: privateRes.data.valid_until,
         }
       : null,
-  });
+  }, new Date(), await getPaymentFeeSettingsAction());
 
   if (validationErrors.length > 0) {
     return {

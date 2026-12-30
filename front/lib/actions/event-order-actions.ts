@@ -10,6 +10,7 @@ import { processMembershipFulfillment } from "@/lib/events/fulfillment";
 import { issueOrderMagicToken, processConfirmationDelivery } from "@/lib/events/delivery";
 import { getPaymentFeeSettingsAction } from "@/lib/actions/settings-actions";
 import { calculateDynamicFee } from "@/lib/payments/fee-config";
+import { ticketAmountFits } from "@/lib/events/workshop-details";
 
 export async function reserveAndCheckoutEventOrderAction(input: {
   registrationId: string;
@@ -39,16 +40,11 @@ export async function reserveAndCheckoutEventOrderAction(input: {
       getPaymentFeeSettingsAction(),
     ]);
 
-    if (ticketRow && Number(ticketRow.price) > 0) {
-      feeAmount = calculateDynamicFee(
-        Number(ticketRow.price),
-        globalFeeSettings,
-        {
-          fee_mode: ticketRow.fee_mode,
-          fee_type: ticketRow.fee_type,
-          fee_value: ticketRow.fee_value,
-        }
-      ).feeAmount;
+    if (!ticketRow) return { success: false, error: "Kategori tiket tidak tersedia." };
+    const price = ticketRow.price;
+    feeAmount = calculateDynamicFee(price, globalFeeSettings, ticketRow).feeAmount;
+    if (!ticketAmountFits(price, feeAmount)) {
+      return { success: false, error: "Harga tiket beserta biaya admin berada di luar batas rupiah." };
     }
   }
 

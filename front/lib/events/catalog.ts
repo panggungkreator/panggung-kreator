@@ -1,3 +1,6 @@
+import { ticketAmountFits, type WorkshopDetails } from "./workshop-details";
+import { calculateDynamicFee, type GlobalPaymentFeeSettings } from "@/lib/payments/fee-config";
+
 export type DeliveryMode = "offline" | "online";
 
 export type EventRegistrationStatus =
@@ -31,6 +34,10 @@ export interface EventOperationalOptions {
   certificate: boolean;
   voucher: boolean;
   waitlist: boolean;
+}
+
+export interface EventRegistrationOptions extends EventOperationalOptions {
+  workshop?: WorkshopDetails;
 }
 
 export const DEFAULT_OPERATIONAL_OPTIONS: EventOperationalOptions = {
@@ -161,9 +168,20 @@ export function containsPrivateMeetingUrl(text?: string | null): boolean {
   return PRIVATE_MEETING_URL_PATTERNS.some((pattern) => pattern.test(text));
 }
 
+export function getTicketPriceError(ticket: TicketTypeInput, globalFeeSettings?: GlobalPaymentFeeSettings) {
+  if (!Number.isSafeInteger(ticket.price) || ticket.price < 0) {
+    return "Harga harus berupa rupiah bulat dan tidak negatif.";
+  }
+  const { feeAmount } = calculateDynamicFee(ticket.price, globalFeeSettings, ticket);
+  return ticketAmountFits(ticket.price, feeAmount)
+    ? null
+    : "Harga beserta biaya admin maksimal Rp 2.147.483.647.";
+}
+
 export function validatePublication(
   input: PublicationValidationInput,
-  now: Date = new Date()
+  now: Date = new Date(),
+  globalFeeSettings?: GlobalPaymentFeeSettings
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
@@ -361,10 +379,11 @@ export function validatePublication(
         message: `Nama kategori tiket #${idx + 1} wajib diisi.`,
       });
     }
-    if (!Number.isInteger(ticket.price) || ticket.price < 0) {
+    const priceError = getTicketPriceError(ticket, globalFeeSettings);
+    if (priceError) {
       errors.push({
         field: `ticket_types.${idx}.price`,
-        message: `Harga tiket "${ticket.name || idx + 1}" harus rupiah bulat ≥ 0.`,
+        message: `Tiket "${ticket.name || idx + 1}": ${priceError}`,
       });
     }
     if (!Number.isInteger(ticket.quota) || ticket.quota <= 0) {

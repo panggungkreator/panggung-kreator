@@ -1,0 +1,52 @@
+export interface WorkshopCoordinates {
+  latitude: number;
+  longitude: number;
+}
+
+export interface WorkshopDetails {
+  coordinates?: WorkshopCoordinates | null;
+  summaryHtml?: string | null;
+  descriptionHtml?: string | null;
+  locationHtml?: string | null;
+}
+
+export function formatTicketInput(raw: string, caret: number) {
+  const digits = raw.replace(/\D/g, "");
+  const price = Number(digits);
+  if (!/^(?:Rp\s*)?(?:\d+|\d{1,3}(?:\.\d{3})+)?$/i.test(raw.trim()) ||
+      !Number.isSafeInteger(price)) {
+    return { display: raw, caret, price: NaN };
+  }
+
+  const display = digits ? price.toLocaleString("id-ID") : "";
+  const digitsOnRight = raw.slice(caret).replace(/\D/g, "").length;
+  let position = display.length;
+  let remaining = digitsOnRight;
+  while (position > 0 && remaining > 0) {
+    position--;
+    if (display[position] !== ".") remaining--;
+  }
+  if (display[position - 1] === ".") position--;
+  return { display, caret: position, price };
+}
+
+export function ticketAmountFits(price: number, fee: number) {
+  return Number.isSafeInteger(price) && price >= 0 &&
+    Number.isSafeInteger(fee) && fee >= 0 && price + fee <= 2_147_483_647;
+}
+
+export function googleMapsUrl(coordinates?: WorkshopCoordinates | null) {
+  if (!coordinates) return null;
+  const { latitude, longitude } = coordinates;
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+      !Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+}
+
+export function safeWorkshopHtml(html: unknown) {
+  if (typeof html !== "string" || !html) return null;
+  // Allow plain formatting tags and the numeric starting value on an ordered list.
+  return html.split(/(<\/?(?:b|i|strong|em|s|code|div|p|h2|h3|blockquote|ul|ol|li|br|hr)>|<ol start="\d+">)/gi).map(
+    (part, index) => index % 2 ? part : part.replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  ).join("");
+}
