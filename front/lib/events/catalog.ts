@@ -430,3 +430,26 @@ export function validatePublication(
 
   return errors;
 }
+
+export function formatWibSchedule(
+  eventDate: string,
+  startTime: string,
+  endTime?: string | null
+): string {
+  const dateObj = new Date(`${eventDate}T00:00:00+07:00`);
+  const formattedDate = Number.isNaN(dateObj.getTime())
+    ? eventDate
+    : dateObj.toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      });
+
+  const start = startTime ? startTime.slice(0, 5) : "";
+  const end = endTime && endTime !== "selesai" ? endTime.slice(0, 5) : null;
+  const timePart = start ? `${start}${end ? `–${end}` : "–Selesai"} WIB` : "";
+
+  return timePart ? `${formattedDate} · ${timePart}` : formattedDate;
+}

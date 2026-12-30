@@ -14,6 +14,8 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { verifyOrderAccess } from "@/lib/events/delivery";
+import { isActiveTicket } from "@/lib/events/workshop-ticket";
+import { WorkshopTicket } from "@/components/WorkshopTicket";
 import { formatRupiah, formatWibSchedule } from "@/lib/events/public-catalog";
 import { resolveMembershipGroupInvite } from "@/lib/payments/membership-whatsapp";
 import { OrderStatusClient } from "./OrderStatusClient";
@@ -114,7 +116,7 @@ export default async function EventOrderProtectedPage({
       .maybeSingle(),
     supabaseAdmin
       .from("event_registration_settings")
-      .select("slug, delivery_mode, status, location_instructions, support_contact")
+      .select("slug, delivery_mode, status, location_instructions, support_contact, poster_url, poster_alt")
       .eq("event_id", order.event_id)
       .maybeSingle(),
     supabaseAdmin
@@ -150,6 +152,8 @@ export default async function EventOrderProtectedPage({
     (order.status === "paid" || order.status === "free") &&
     ticketEnt?.status === "granted";
   const isEventCancelled = settings?.status === "cancelled";
+  const ticketCode = ticketEnt?.ticket_code;
+  const activeTicket = isActiveTicket(order.status, reg?.status, ticketEnt?.status, settings?.status, ticketCode);
 
   return (
     <div className="min-h-[75vh] bg-white dark:bg-[#2c2c2c] text-[#2c2c2c] dark:text-white px-6 py-12">
@@ -207,13 +211,21 @@ export default async function EventOrderProtectedPage({
               <p className="font-bold mt-0.5">
                 {ticket?.name || "Umum"} · {formatRupiah(order.total_amount)}
               </p>
-              {ticketEnt?.ticket_code && (
-                <p className="font-mono font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
-                  Kode Tiket: {ticketEnt.ticket_code}
-                </p>
-              )}
             </div>
           </div>
+
+          {activeTicket && ev && reg && (
+            <WorkshopTicket preview={false} data={{
+              eventTitle: ev.title,
+              posterUrl: settings?.poster_url ?? null,
+              posterAlt: settings?.poster_alt || ev.title,
+              scheduleWib: formatWibSchedule(ev.event_date, ev.start_time, ev.end_time),
+              locationLabel: ev.location,
+              participantName: reg.full_name,
+              ticketName: ticket?.name || "Umum",
+              ticketCode,
+            }} />
+          )}
 
           {/* Status Tiket & Akses Online/Offline */}
           {isConfirmed && !isEventCancelled && (
@@ -255,9 +267,7 @@ export default async function EventOrderProtectedPage({
                   {settings?.location_instructions && (
                     <p className="opacity-85">{settings.location_instructions}</p>
                   )}
-                  <p className="opacity-75">
-                    Tunjukkan kode tiket <strong>{ticketEnt?.ticket_code}</strong> saat check-in di lokasi.
-                  </p>
+                  {activeTicket && <p className="opacity-75">Tunjukkan QR atau kode tiket saat check-in di lokasi.</p>}
                 </div>
               )}
             </div>

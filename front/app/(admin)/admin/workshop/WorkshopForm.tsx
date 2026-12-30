@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,7 +16,6 @@ import {
   MapPin,
   Pencil,
   Check,
-  Info,
   Building2,
   ChevronDown,
   X,
@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { WorkshopFormattedText } from "@/components/WorkshopFormattedText";
+import { WorkshopTicket } from "@/components/WorkshopTicket";
 import { WorkshopTextEditor } from "./WorkshopTextEditor";
 import { WorkshopMapPicker } from "./WorkshopMapPicker";
 import { formatTicketInput, googleMapsUrl, mergeWorkshopText, workshopExcerpt, type WorkshopCoordinates } from "@/lib/events/workshop-details";
@@ -59,6 +59,7 @@ import {
   type GlobalPaymentFeeSettings,
 } from "@/lib/payments/fee-config";
 import {
+  formatWibSchedule,
   generateEventSlug,
   getTicketPriceError,
   validatePublication,
@@ -338,7 +339,8 @@ export default function WorkshopForm({
   const [globalFeeSettings, setGlobalFeeSettings] =
     useState<GlobalPaymentFeeSettings>(DEFAULT_PAYMENT_FEE_SETTINGS);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewRole, setPreviewRole] = useState<"guest" | "member">("guest");
+  const [previewMode, setPreviewMode] = useState<"ticket" | "poster">("ticket");
+  const [previewCategory, setPreviewCategory] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const draftImages = useRef(new Map<string, File>());
 
@@ -584,6 +586,11 @@ export default function WorkshopForm({
     });
   };
 
+  const closePreview = (editPoster = false) => {
+    setPreviewOpen(false);
+    focusField(editPoster ? "ws-poster" : "ws-preview", editPoster ? "button" : undefined);
+  };
+
   const checkPublication = () => {
     const issues = validatePublication({
       ...registrationPayload(),
@@ -743,15 +750,6 @@ export default function WorkshopForm({
       ? `/admin/workshop/${initialEvent.id}`
       : "/admin/workshop";
 
-  const formattedDatePreview = eventDate
-    ? new Date(eventDate).toLocaleDateString("id-ID", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      })
-    : "Tanggal belum diatur";
-
   const optionalChips: { key: OptionalSectionKey; label: string }[] = [
     { key: "benefits", label: "Poin Manfaat" },
     { key: "access", label: "Petunjuk lokasi" },
@@ -783,7 +781,12 @@ export default function WorkshopForm({
         <Button
           type="button"
           variant="outline"
-          onClick={() => setPreviewOpen(true)}
+          id="ws-preview"
+          onClick={() => {
+            if (!registration.ticket_types[previewCategory]) setPreviewCategory(0);
+            setPreviewOpen(true);
+            focusField(`ws-preview-${previewMode}`);
+          }}
           className="h-9 px-4 rounded-full border-zinc-300 dark:border-zinc-700 bg-bg-card hover:bg-bg-well text-xs font-semibold text-text-primary cursor-pointer shrink-0"
         >
           <Eye size={14} aria-hidden="true" />
@@ -1886,207 +1889,55 @@ export default function WorkshopForm({
         </div>
       </div>
 
-      {/* Preview Modal (mirroring the reference event layout) */}
       <Modal
         isOpen={previewOpen}
-        onClose={() => setPreviewOpen(false)}
-        title="Pratinjau Halaman Acara"
+        onClose={() => closePreview()}
+        title="Pratinjau Workshop"
         subtitle={effectiveSlug ? `/acara/${effectiveSlug}` : "Draf Workshop"}
-        maxWidth="max-w-2xl"
+        maxWidth="max-w-lg"
       >
-        <div className="space-y-5 pb-2">
-          <div className="inline-flex p-1 rounded-[10px] bg-zinc-100 dark:bg-zinc-900 border border-border-default">
-            {(
-              [
-                ["guest", "Tampilan Tamu"],
-                ["member", "Tampilan Member"],
-              ] as const
-            ).map(([role, label]) => (
-              <button
-                key={role}
-                type="button"
-                onClick={() => setPreviewRole(role)}
-                className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer ${
-                  previewRole === role
-                    ? "bg-white dark:bg-zinc-800 text-text-primary border border-border-default/60"
-                    : "text-text-secondary hover:text-text-primary"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {registration.poster_url && (
-            <div className="rounded-2xl border border-border-default overflow-hidden aspect-[4/3] bg-bg-well">
-              <img
-                src={registration.poster_url}
-                alt={registration.poster_alt || title || "Poster workshop"}
-                width={1600}
-                height={1200}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          )}
-
-          {/* Badges + Title + Summary */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-bg-well border border-border-default text-[11px] font-semibold text-text-primary">
-                {registration.delivery_mode === "online" ? "Online" : "Offline"}
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-bg-well border border-border-default text-[11px] font-medium text-text-secondary">
-                {PROGRAM_TYPE_LABELS[eventType] || "Workshop"}
-              </span>
-            </div>
-
-            <h3 className="text-xl font-bold tracking-tight text-text-primary">
-              {title || "Judul Workshop Belum Diisi"}
-            </h3>
-
-            {registration.summary && (
-              <WorkshopFormattedText text={registration.summary} html={registration.options.workshop?.summaryHtml}
-                className="text-xs sm:text-sm text-text-secondary leading-relaxed" />
-            )}
-          </div>
-
-          {/* 2-Box Date & Location Card */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 rounded-2xl border border-border-default divide-y sm:divide-y-0 sm:divide-x divide-border-default bg-bg-well/30">
-            <div className="p-3.5 flex items-start gap-2.5">
-              <Calendar size={15} className="text-text-muted mt-0.5 shrink-0" />
-              <div className="text-xs tabular-nums">
-                <span className="text-[11px] text-text-muted block">
-                  Tanggal & Waktu
-                </span>
-                <p className="font-bold text-text-primary mt-0.5">
-                  {formattedDatePreview}
-                </p>
-                <p className="text-text-secondary">
-                  {startTime || "--:--"}
-                  {endTime ? ` - ${endTime}` : ""} WIB
-                </p>
-              </div>
-            </div>
-            <div className="p-3.5 flex items-start gap-2.5">
-              <MapPin size={15} className="text-text-muted mt-0.5 shrink-0" />
-              <div className="text-xs">
-                <span className="text-[11px] text-text-muted block">Lokasi</span>
-                <p className="font-bold text-text-primary mt-0.5">
-                  {location ||
-                    (registration.delivery_mode === "online"
-                      ? "Platform TBA"
-                      : "Lokasi TBA")}
-                </p>
-                {registration.delivery_mode === "online" ? (
-                  <p className="text-[11px] text-text-secondary">Tautan akses dibagikan setelah pendaftaran.</p>
-                ) : (
-                  <WorkshopFormattedText text={registration.location_instructions || "Acara tatap muka"}
-                    html={registration.options.workshop?.locationHtml} className="text-[11px] text-text-secondary" />
-                )}
-                {mapsUrl && (
-                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex font-semibold underline underline-offset-4">
-                    Buka di Google Maps
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* About this event */}
-          {registration.full_description &&
-            registration.full_description.trim() !== registration.summary.trim() && (
-            <div className="space-y-1.5">
-              <h4 className="text-sm font-bold text-text-primary">
-                Tentang Acara
-              </h4>
-              <WorkshopFormattedText text={registration.full_description} html={registration.options.workshop?.descriptionHtml}
-                className="text-xs text-text-secondary leading-relaxed" />
-            </div>
-          )}
-
-          {/* Speakers 2-col grid */}
-          {registration.speakers.length > 0 && (
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold text-text-primary">
-                  Pembicara
-                </h4>
-                <span className="px-2 py-0.5 rounded-md bg-bg-well text-[11px] font-bold text-text-secondary tabular-nums">
-                  {registration.speakers.length}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {registration.speakers.map((sp, i) => (
-                  <div
-                    key={i}
-                    className="p-3.5 rounded-2xl border border-border-default bg-bg-card space-y-2.5"
-                  >
-                    {sp.photo_url ? (
-                      <img
-                        src={sp.photo_url}
-                        alt={sp.name || "Pembicara"}
-                        width={48}
-                        height={48}
-                        className="w-12 h-12 rounded-xl object-cover"
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-[#EEF0FF] dark:bg-zinc-800 text-[#4338CA] dark:text-[#fff19c] flex items-center justify-center text-sm font-bold">
-                        {getInitials(sp.name || "P")}
-                      </div>
-                    )}
-                    <div>
-                      <p className="text-xs font-bold text-text-primary">
-                        {sp.name || "Pembicara"}
-                      </p>
-                      <p className="text-[11px] text-text-secondary">
-                        {sp.role || "-"}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Tickets */}
-          <div className="space-y-2.5 p-4 rounded-2xl border border-border-default bg-bg-well/30">
-            <h4 className="text-sm font-bold text-text-primary">Tiket</h4>
-            {registration.ticket_types.map((t, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between p-3 rounded-xl border border-border-default bg-bg-card text-xs"
-              >
-                <div>
-                  <p className="font-semibold text-text-primary">
-                    {t.name || "Umum"}
-                  </p>
-                  <p className="text-[11px] text-text-muted tabular-nums">
-                    Kuota: {t.quota} · {t.audience}
-                  </p>
-                </div>
-                <p className="font-bold text-text-primary tabular-nums">
-                  {t.price === 0 ? "Gratis" : formatRupiahDisplay(t.price)}
-                </p>
-              </div>
-            ))}
-
-            {registration.includes_membership && (
-              <div className="p-3 rounded-xl bg-[#EDFFF4] dark:bg-emerald-950/40 text-[#15803D] dark:text-emerald-300 text-xs">
-                <strong>Termasuk membership:</strong>{" "}
-                {previewRole === "guest"
-                  ? "Peserta non-member otomatis menjadi member Panggung Kreator setelah konfirmasi."
-                  : "Akun member Anda sudah aktif."}
-              </div>
-            )}
-
-            {registration.refund_policy && (
-              <div className="p-3 rounded-xl bg-[#FFFDF5] dark:bg-amber-950/30 border border-amber-300/60 dark:border-amber-800/50 text-amber-900 dark:text-amber-300 text-[11px] flex items-start gap-2">
-                <Info size={13} className="shrink-0 mt-0.5" />
-                <span>{registration.refund_policy}</span>
-              </div>
-            )}
-          </div>
+        <div className="flex gap-2" role="group" aria-label="Jenis pratinjau">
+          <Button type="button" id="ws-preview-ticket" aria-pressed={previewMode === "ticket"}
+            variant={previewMode === "ticket" ? "default" : "outline"} onClick={() => setPreviewMode("ticket")}>Tiket</Button>
+          <Button type="button" id="ws-preview-poster" aria-pressed={previewMode === "poster"}
+            variant={previewMode === "poster" ? "default" : "outline"} onClick={() => setPreviewMode("poster")}>Poster</Button>
         </div>
+        {previewMode === "ticket" ? (
+          <>
+            {registration.ticket_types.length > 1 && (
+              <div>
+                <Label htmlFor="ws-preview-category">Kategori pratinjau</Label>
+                <select id="ws-preview-category" className={`w-full border ${FIELD_INPUT_CLASS}`}
+                  value={previewCategory} onChange={(event) => setPreviewCategory(Number(event.target.value))}>
+                  {registration.ticket_types.map((ticket, index) => (
+                    <option key={ticket.id || index} value={index}>{ticket.name || `Kategori ${index + 1}`}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <WorkshopTicket preview data={{
+              eventTitle: title.trim() || "Judul workshop",
+              posterUrl: registration.poster_url || null,
+              posterAlt: posterAlt || "Poster workshop",
+              scheduleWib: eventDate && startTime ? formatWibSchedule(eventDate, startTime, endTime) : "Jadwal belum diatur",
+              locationLabel: location.trim() || (registration.delivery_mode === "online" ? "Platform belum diatur" : "Lokasi belum diatur"),
+              participantName: "",
+              ticketName: registration.ticket_types[previewCategory]?.name || "Umum",
+              ticketCode: "",
+            }} />
+          </>
+        ) : (
+          <div className="space-y-3">
+            {registration.poster_url ? (
+              <Image unoptimized src={registration.poster_url} alt={posterAlt || "Poster workshop"} width={800} height={600}
+                className="aspect-[4/3] w-full rounded-xl bg-bg-well object-contain" />
+            ) : <p className="rounded-xl bg-bg-well p-6 text-center text-sm text-text-muted">Belum ada poster</p>}
+            <Button type="button" variant="outline" onClick={() => {
+              setOpenSections((prev) => ({ ...prev, publish: true }));
+              closePreview(true);
+            }}>{registration.poster_url ? "Edit poster" : "Tambahkan poster"}</Button>
+          </div>
+        )}
       </Modal>
     </form>
   );
