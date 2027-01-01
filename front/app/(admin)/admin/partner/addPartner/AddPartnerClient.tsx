@@ -15,7 +15,6 @@ import {
   X,
   Image as ImageIcon,
   Upload,
-  Trash2,
   FileText,
   Globe,
   Phone,
@@ -23,10 +22,32 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { compressImage } from "@/lib/file-compress";
+import { compressImageLossless } from "@/lib/utils/image-compress";
+import { deleteStorageFile } from "@/lib/supabase/storage-cleanup";
+import { STANDARD_IMAGE_MAX_SIZE_MB } from "@/components/admin/AdminImageUpload";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { savePartnerAction } from "@/lib/actions/partner-actions";
 import { toast } from "sonner";
+
+const FIELD_INPUT_CLASS =
+  "w-full h-11 rounded-[10px] border border-zinc-300/90 bg-white px-3.5 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus-visible:border-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-950/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus-visible:border-white dark:focus-visible:ring-white/20 transition-colors";
+
+const FIELD_LABEL_CLASS =
+  "mb-2 block text-xs font-semibold text-zinc-800 dark:text-zinc-200";
+
+const ALLOWED_LOGO_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/svg+xml",
+];
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function InstagramIcon({ size = 14, className = "" }: { size?: number; className?: string }) {
   return (
@@ -137,10 +158,14 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
   const [isActive, setIsActive] = useState(initialPartner?.is_active ?? true);
 
   // Logo upload & compression states
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
   const [existingLogo, setExistingLogo] = useState<string>(initialPartner?.logo_url || "");
   const [newLogoFile, setNewLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>(initialPartner?.logo_url || "");
   const [isCompressingLogo, setIsCompressingLogo] = useState(false);
+  const [isDraggingLogo, setIsDraggingLogo] = useState(false);
+  const [logoMeta, setLogoMeta] = useState<string>("");
+  const [logoError, setLogoError] = useState<string>("");
 
   // Collapsible additional details accordion state (default open if any additional field is filled in edit mode)
   const hasInitialDetails = Boolean(
@@ -171,31 +196,91 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
     };
   }, [logoPreview]);
 
-  // Handle logo file selection with automatic compression
-  const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const file = e.target.files[0];
-      if (!file.type.startsWith("image/")) {
-        toast.error("File yang dipilih harus berupa gambar.");
-        return;
+  // Process selected or dropped logo file with visually-lossless compression
+  const processLogoFile = async (file: File | undefined) => {
+    if (!file) return;
+    setLogoError("");
+
+    if (!ALLOWED_LOGO_TYPES.includes(file.type)) {
+      const msg = "File harus berupa gambar PNG, JPG, WebP, atau SVG.";
+      setLogoError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const maxBytes = STANDARD_IMAGE_MAX_SIZE_MB * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const msg = `Ukuran file maksimal ${STANDARD_IMAGE_MAX_SIZE_MB}MB (file Anda ${formatFileSize(file.size)}).`;
+      setLogoError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setIsCompressingLogo(true);
+    try {
+      const result = await compressImageLossless(file, {
+        maxWidth: 1600,
+        maxHeight: 1600,
+        quality: 0.92,
+      });
+
+      // Pertahankan file asli jika hasil kompresi lebih besar
+      const finalFile =
+        result.file.size <= file.size ? result.file : file;
+
+      if (finalFile.size > maxBytes) {
+        throw new Error(`Ukuran hasil gambar melebihi batas ${STANDARD_IMAGE_MAX_SIZE_MB}MB.`);
       }
 
-      setIsCompressingLogo(true);
-      try {
-        // Compress image using canvas pipeline (max 1000x1000 for logo/avatar with quality 0.8)
-        const compressed = await compressImage(file, 1000, 1000, 0.82);
-        setNewLogoFile(compressed);
-        const previewUrl = URL.createObjectURL(compressed);
-        setLogoPreview(previewUrl);
-        toast.success(`Logo siap diunggah (${Math.round(compressed.size / 1024)} KB)`);
-      } catch (err) {
-        console.error("Gagal mengompresi logo:", err);
-        setNewLogoFile(file);
-        setLogoPreview(URL.createObjectURL(file));
-      } finally {
-        setIsCompressingLogo(false);
-      }
+      const formatLabel =
+        finalFile.type === "image/webp"
+          ? "WebP"
+          : finalFile.type === "image/svg+xml"
+            ? "SVG"
+            : "Asli";
+      const savedText =
+        finalFile.size < file.size
+          ? ` · hemat ${Math.max(1, Math.round((1 - finalFile.size / file.size) * 100))}%`
+          : "";
+
+      setNewLogoFile(finalFile);
+      setLogoPreview(URL.createObjectURL(finalFile));
+      setLogoMeta(`${formatFileSize(finalFile.size)} · ${formatLabel}${savedText}`);
+      toast.success(`Logo siap diunggah (${formatFileSize(finalFile.size)} · ${formatLabel})`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal memproses logo.";
+      setLogoError(msg);
+      toast.error(msg);
+    } finally {
+      setIsCompressingLogo(false);
     }
+  };
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    void processLogoFile(file);
+  };
+
+  const handleLogoDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isCompressingLogo) setIsDraggingLogo(true);
+  };
+
+  const handleLogoDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingLogo(false);
+  };
+
+  const handleLogoDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingLogo(false);
+    if (isCompressingLogo) return;
+    const file = e.dataTransfer.files?.[0];
+    void processLogoFile(file);
   };
 
   const handleRemoveLogo = () => {
@@ -205,6 +290,8 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
     setNewLogoFile(null);
     setLogoPreview("");
     setExistingLogo("");
+    setLogoMeta("");
+    setLogoError("");
   };
 
   // Dynamic Venue selection states (when category is Kafe / Venue)
@@ -291,19 +378,20 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
 
     setIsSubmitting(true);
 
+    const supabase = createClient();
+    let uploadedLogoUrl = "";
+
     try {
       let finalLogoUrl = existingLogo;
 
-      // 1. Upload new logo to Supabase Storage 'partners' bucket with compression
+      // 1. Unggah logo baru terlebih dahulu (jangan hapus logo lama sebelum simpan DB berhasil)
       if (newLogoFile) {
-        const supabase = createClient();
-        const ext = newLogoFile.name.split(".").pop() || "webp";
+        const ext = newLogoFile.name.split(".").pop()?.toLowerCase() || "webp";
         const fileName = `partner_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-        const filePath = `${fileName}`;
 
         const { error: uploadError } = await supabase.storage
           .from("partners")
-          .upload(filePath, newLogoFile, {
+          .upload(fileName, newLogoFile, {
             cacheControl: "3600",
             upsert: false,
             contentType: newLogoFile.type || "image/webp",
@@ -316,32 +404,11 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
 
         const {
           data: { publicUrl },
-        } = supabase.storage.from("partners").getPublicUrl(filePath);
+        } = supabase.storage.from("partners").getPublicUrl(fileName);
 
+        uploadedLogoUrl = publicUrl;
         finalLogoUrl = publicUrl;
-
-        // Clean up old logo if editing and replaced
-        if (initialPartner?.logo_url && initialPartner.logo_url !== finalLogoUrl) {
-          try {
-            const oldPath = initialPartner.logo_url.split("/public/partners/")[1];
-            if (oldPath) {
-              await supabase.storage.from("partners").remove([decodeURIComponent(oldPath)]);
-            }
-          } catch (e) {
-            console.warn("Gagal membersihkan logo lama:", e);
-          }
-        }
-      } else if (!existingLogo && initialPartner?.logo_url) {
-        // If logo was removed
-        try {
-          const supabase = createClient();
-          const oldPath = initialPartner.logo_url.split("/public/partners/")[1];
-          if (oldPath) {
-            await supabase.storage.from("partners").remove([decodeURIComponent(oldPath)]);
-          }
-        } catch (e) {
-          console.warn("Gagal menghapus logo lama:", e);
-        }
+      } else if (!existingLogo) {
         finalLogoUrl = "";
       }
 
@@ -362,7 +429,16 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
       );
 
       if (!res.success) {
+        // Jika simpan DB gagal, bersihkan unggahan baru dan pertahankan logo lama
+        if (uploadedLogoUrl) {
+          await deleteStorageFile(supabase, uploadedLogoUrl);
+        }
         throw new Error(res.error || "Gagal menyimpan data partner.");
+      }
+
+      // 3. Setelah simpan DB berhasil, bersihkan logo lama yang sudah diganti atau dilepas
+      if (initialPartner?.logo_url && initialPartner.logo_url !== finalLogoUrl) {
+        await deleteStorageFile(supabase, initialPartner.logo_url);
       }
 
       toast.success(
@@ -370,9 +446,9 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
       );
       router.push("/admin/partner");
       router.refresh();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      const msg = err.message || "Terjadi kesalahan.";
+      const msg = err instanceof Error ? err.message : "Terjadi kesalahan.";
       setFormError(msg);
       toast.error("Gagal menyimpan partner: " + msg);
     } finally {
@@ -381,57 +457,68 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
   };
 
   return (
-    <div className="space-y-6 pb-28 md:pb-12 text-zinc-800 dark:text-zinc-200">
+    <div className="mx-auto max-w-2xl space-y-5 pb-24 md:pb-12 text-zinc-950 dark:text-zinc-50">
       {/* ═══ TOP HEADER ═══ */}
-      <div className="flex items-center justify-between border-b border-border-default/60 pb-4">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/admin/partner"
-            className="w-9 h-9 rounded-full border border-border-default flex items-center justify-center hover:bg-bg-well text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0"
+            aria-label="Kembali ke Daftar Partner"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:outline-white"
             title="Kembali ke Daftar Partner"
           >
             <ArrowLeft size={16} />
           </Link>
-          <div>
-            <span className="text-[9px] uppercase tracking-[0.25em] font-bold text-text-muted">
+          <div className="min-w-0">
+            <span className="text-[9px] uppercase tracking-[0.25em] font-bold text-zinc-500 dark:text-zinc-400">
               [ KOMUNITAS ]
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary mt-0.5">
+            <h1 className="truncate text-lg font-bold tracking-tight text-zinc-950 sm:text-2xl dark:text-white">
               {initialPartner ? "Edit Partner & Kolaborator" : "Tambah Partner Baru"}
             </h1>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Kelola informasi profil kemitraan, kontak perwakilan, dan kanal promosi.
-            </p>
           </div>
         </div>
 
-        <div>
-          {initialPartner ? (
-            <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono">
-              Mode: Edit
-            </span>
-          ) : (
-            <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
-              Mode: Baru
-            </span>
-          )}
-        </div>
+        <span className="shrink-0 rounded-full bg-zinc-950 px-3 py-1 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">
+          {initialPartner ? "Mode Edit" : "Baru"}
+        </span>
       </div>
 
       {/* ═══ FORM CONTAINER ═══ */}
-      <div className="bg-transparent sm:bg-card border-0 sm:border border-border-default/70 rounded-none sm:rounded-3xl p-1 sm:p-8 shadow-none sm:shadow-xs">
+      <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:rounded-3xl sm:p-7 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50">
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Logo / Avatar Partner Upload (Sesuai Gaya AddGalleryClient & Dicompress) */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <label className="block text-[11px] font-semibold text-text-secondary">
+          {/* Logo / Avatar Partner Upload (Drag & Drop + Visually-Lossless WebP) */}
+          <div className="rounded-2xl border border-zinc-200/90 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/50 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                 Logo / Avatar Partner
               </label>
-              <span className="text-[10px] text-text-muted">(Opsional)</span>
+              <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                {logoMeta || `Opsional · Maks. ${STANDARD_IMAGE_MAX_SIZE_MB}MB`}
+              </span>
             </div>
 
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              onChange={handleLogoChange}
+              className="sr-only"
+              disabled={isCompressingLogo}
+            />
+
             {logoPreview ? (
-              <div className="relative rounded-2xl overflow-hidden border border-border-default aspect-video max-w-md bg-bg-card flex items-center justify-center p-4">
+              <div
+                onDragOver={handleLogoDragOver}
+                onDragEnter={handleLogoDragOver}
+                onDragLeave={handleLogoDragLeave}
+                onDrop={handleLogoDrop}
+                className={`relative rounded-xl overflow-hidden border h-44 w-full bg-white dark:bg-zinc-950 flex items-center justify-center p-4 transition-colors ${
+                  isDraggingLogo
+                    ? "border-2 border-zinc-950 bg-zinc-100/80 dark:border-white dark:bg-zinc-900"
+                    : "border-zinc-300/90 dark:border-zinc-700"
+                }`}
+              >
                 <img
                   src={logoPreview}
                   alt="Preview Logo"
@@ -442,58 +529,104 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                     <Loader2 className="w-6 h-6 animate-spin" />
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={handleRemoveLogo}
-                  className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-red-600 text-white rounded-full transition-colors cursor-pointer"
-                  title="Hapus logo"
-                >
-                  <X size={14} />
-                </button>
+                {isDraggingLogo && !isCompressingLogo && (
+                  <div className="absolute inset-0 bg-zinc-950/70 flex items-center justify-center text-white text-xs font-bold">
+                    Lepaskan gambar untuk mengganti logo
+                  </div>
+                )}
+                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isCompressingLogo}
+                    onClick={() => logoInputRef.current?.click()}
+                    className="h-8 px-3 rounded-lg bg-zinc-950/85 hover:bg-zinc-950 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Upload size={12} aria-hidden="true" />
+                    <span>Ganti</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isCompressingLogo}
+                    onClick={handleRemoveLogo}
+                    aria-label="Hapus logo"
+                    className="h-8 w-8 bg-zinc-950/85 hover:bg-red-600 text-white rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                    title="Hapus logo"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+                {logoMeta && (
+                  <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-zinc-950/80 text-white text-[10px] font-medium tabular-nums">
+                    {logoMeta}
+                  </span>
+                )}
               </div>
             ) : (
-              <label className="border-2 border-dashed border-border-default bg-bg-well/40 hover:bg-bg-well/70 rounded-2xl p-6 flex flex-col items-center justify-center space-y-2 cursor-pointer transition-all max-w-md relative">
-                {isCompressingLogo ? (
-                  <div className="flex flex-col items-center justify-center py-2 text-text-muted">
-                    <Loader2 className="w-8 h-8 animate-spin text-text-primary mb-1" />
-                    <p className="text-xs font-bold text-text-primary">Mengompresi Logo...</p>
-                  </div>
-                ) : (
-                  <>
-                    <ImageIcon className="w-8 h-8 text-text-muted" />
-                    <p className="text-xs font-bold text-text-primary text-center">
-                      Pilih Logo / Gambar Partner
-                    </p>
-                    <p className="text-[10px] text-text-muted text-center">
-                      Mendukung PNG, JPG, WEBP (Otomatis Dicompress High Quality)
-                    </p>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  onChange={handleLogoChange}
-                  className="hidden"
+              <div
+                onDragOver={handleLogoDragOver}
+                onDragEnter={handleLogoDragOver}
+                onDragLeave={handleLogoDragLeave}
+                onDrop={handleLogoDrop}
+              >
+                <button
+                  type="button"
                   disabled={isCompressingLogo}
-                />
-              </label>
+                  onClick={() => logoInputRef.current?.click()}
+                  className={`w-full border-2 border-dashed rounded-xl px-4 py-7 flex flex-col items-center justify-center space-y-1.5 cursor-pointer transition-colors disabled:opacity-50 ${
+                    isDraggingLogo
+                      ? "border-zinc-950 bg-zinc-100 dark:border-white dark:bg-zinc-800/80"
+                      : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:border-zinc-950 dark:hover:border-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/60"
+                  }`}
+                >
+                  {isCompressingLogo ? (
+                    <div className="flex flex-col items-center justify-center py-1 text-zinc-600 dark:text-zinc-400">
+                      <Loader2 className="w-7 h-7 animate-spin text-zinc-950 dark:text-white mb-1" />
+                      <p className="text-xs font-semibold text-zinc-950 dark:text-white">
+                        Mengoptimalkan ukuran logo...
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {isDraggingLogo ? (
+                        <Upload className="w-7 h-7 text-zinc-950 dark:text-white" aria-hidden="true" />
+                      ) : (
+                        <ImageIcon className="w-7 h-7 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
+                      )}
+                      <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50 text-center">
+                        {isDraggingLogo
+                          ? "Lepaskan logo di sini"
+                          : "Seret & lepas (drag & drop) logo ke sini, atau klik untuk pilih"}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 text-center">
+                        PNG, JPG, WebP, SVG · Maks. {STANDARD_IMAGE_MAX_SIZE_MB}MB · Kompresi WebP kualitas tinggi tanpa turunkan detail
+                      </p>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
+            {logoError && (
+              <p className="text-[11px] font-medium text-[#DC2626] dark:text-red-400">
+                {logoError}
+              </p>
             )}
           </div>
 
-          {/* Detail Profil Partner: Kategori & Nama Utama (Block ke Bawah) */}
+          {/* Detail Profil Partner: Kategori & Nama Utama */}
           <div className="space-y-4">
-            {/* Kategori / Tipe (Urutan Pertama) */}
+            {/* Kategori / Tipe */}
             <div>
-              <label className="block text-[11px] font-semibold text-text-secondary mb-1.5">
+              <label className={FIELD_LABEL_CLASS}>
                 Kategori Partner <span className="text-red-500">*</span>
               </label>
               <Select value={type} onValueChange={setType}>
-                <SelectTrigger className="w-full sm:w-72 h-10 rounded-xl border-border-default bg-bg-well/50 text-xs font-medium">
+                <SelectTrigger className={FIELD_INPUT_CLASS}>
                   <SelectValue placeholder="Pilih Kategori" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl">
+                <SelectContent className="rounded-xl">
                   {PARTNER_TYPES.map((t) => (
-                    <SelectItem key={t.value} value={t.value} className="text-xs">
+                    <SelectItem key={t.value} value={t.value} className="text-sm">
                       {t.label}
                     </SelectItem>
                   ))}
@@ -501,13 +634,13 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
               </Select>
             </div>
 
-            {/* Nama Partner (Urutan Kedua - Dinamis dengan Opsi Venue jika kategori Kafe / Venue) */}
+            {/* Nama Partner (Dinamis dengan Opsi Venue jika kategori Kafe / Venue) */}
             <div
               className={type === "kafe" ? "relative" : ""}
               ref={venueContainerRef}
             >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label className="block text-[11px] font-semibold text-text-secondary">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label className="block text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                   Nama Partner {type === "kafe" ? "/ Tempat / Venue" : ""} <span className="text-red-500">*</span>
                 </label>
 
@@ -515,12 +648,12 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                 {type === "kafe" && (
                   <>
                     {matchedVenue ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 font-semibold select-none">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#15803D] dark:text-emerald-300 bg-[#EDFFF4] dark:bg-emerald-950/60 px-2 py-0.5 rounded-md select-none">
                         <Building2 className="w-3 h-3 shrink-0" />
                         <span>Dari Tabel Venue</span>
                       </span>
                     ) : name.trim() ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20 font-semibold select-none">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#EA580C] dark:text-orange-300 bg-[#FFF4EE] dark:bg-orange-950/60 px-2 py-0.5 rounded-md select-none">
                         <Sparkles className="w-3 h-3 shrink-0" />
                         <span>Input Baru (Auto-Save ke Venue)</span>
                       </span>
@@ -531,7 +664,7 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
 
               <div className="relative flex items-center">
                 {type === "kafe" && (
-                  <Building2 className="absolute left-3.5 w-3.5 h-3.5 text-text-muted pointer-events-none" />
+                  <Building2 className="absolute left-3.5 w-4 h-4 text-zinc-500 dark:text-zinc-400 pointer-events-none" />
                 )}
                 <input
                   type="text"
@@ -549,11 +682,10 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                       ? "Ketik nama tempat/kafe baru atau pilih dari daftar venue..."
                       : "Contoh: Nama Perusahaan / Komunitas / Kampus"
                   }
-                  className={`w-full h-10 px-3.5 text-xs font-medium rounded-xl border border-border-default bg-bg-well/50 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-text-primary transition-colors ${type === "kafe" ? "pl-9 pr-14" : ""
-                    }`}
+                  className={`${FIELD_INPUT_CLASS} ${type === "kafe" ? "pl-10 pr-16" : ""}`}
                 />
                 {type === "kafe" && (
-                  <div className="absolute right-2.5 flex items-center gap-1">
+                  <div className="absolute right-2 flex items-center gap-0.5">
                     {name && (
                       <button
                         type="button"
@@ -561,21 +693,20 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                           setName("");
                           setIsVenueDropdownOpen(true);
                         }}
-                        className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-well transition-colors cursor-pointer"
+                        className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                         title="Bersihkan"
                       >
-                        <X className="w-3 h-3" />
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => setIsVenueDropdownOpen(!isVenueDropdownOpen)}
-                      className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-bg-well transition-colors cursor-pointer"
+                      className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                       title="Lihat pilihan venue"
                     >
                       <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${isVenueDropdownOpen ? "rotate-180" : ""
-                          }`}
+                        className={`w-3.5 h-3.5 transition-transform duration-150 ${isVenueDropdownOpen ? "rotate-180" : ""}`}
                       />
                     </button>
                   </div>
@@ -584,10 +715,10 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
 
               {/* Suggestions / Options Dropdown untuk Venue */}
               {type === "kafe" && isVenueDropdownOpen && (
-                <div className="absolute left-0 right-0 top-[62px] z-50 bg-white dark:bg-[#18181b] border border-border-default rounded-2xl shadow-xl overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
-                  <div className="px-3.5 py-2 border-b border-border-default/50 bg-bg-well/50 flex items-center justify-between text-[10px] font-mono text-text-muted uppercase tracking-wider">
-                    <span>Pilihan dari Tabel Venue ({filteredVenues.length} Tersedia)</span>
-                    <span className="text-[9px] text-text-secondary">Pilih atau Ketik Manual</span>
+                <div className="absolute left-0 right-0 top-[74px] z-50 bg-white dark:bg-zinc-950 border border-zinc-300/90 dark:border-zinc-700 rounded-2xl shadow-lg overflow-hidden animate-in fade-in-50 zoom-in-95 duration-150">
+                  <div className="px-3.5 py-2 border-b border-zinc-200/90 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 flex items-center justify-between text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
+                    <span>Daftar Venue Tersimpan ({filteredVenues.length})</span>
+                    <span>Pilih atau Ketik Manual</span>
                   </div>
 
                   <div className="max-h-52 overflow-y-auto p-1.5 space-y-0.5 scrollbar-thin">
@@ -599,40 +730,37 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                           type="button"
                           onClick={() => handleSelectVenue(v)}
                           className={`w-full flex items-start gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer group ${isSelected
-                            ? "bg-bg-well font-bold text-text-primary"
-                            : "text-text-secondary hover:bg-bg-well hover:text-text-primary"
+                            ? "bg-zinc-100 dark:bg-zinc-800 font-bold text-zinc-950 dark:text-white"
+                            : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white"
                             }`}
                         >
-                          <Building2 className="w-4 h-4 shrink-0 mt-0.5 text-text-muted group-hover:text-text-primary transition-colors" />
+                          <Building2 className="w-4 h-4 shrink-0 mt-0.5 text-zinc-500 group-hover:text-zinc-950 dark:group-hover:text-white transition-colors" />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-text-primary truncate">
+                              <span className="font-semibold text-zinc-950 dark:text-zinc-50 truncate">
                                 {v.name}
                               </span>
-                              <span className="text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-                                Venue
-                              </span>
                               {v.city && (
-                                <span className="text-[10px] text-text-muted">
+                                <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
                                   • {v.city}
                                 </span>
                               )}
                             </div>
                             {v.address && (
-                              <p className="text-[11px] text-text-muted truncate mt-0.5">
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                                 {v.address}
                               </p>
                             )}
                           </div>
                           {isSelected && (
-                            <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                            <Check className="w-4 h-4 text-zinc-950 dark:text-white shrink-0 mt-0.5" />
                           )}
                         </button>
                       );
                     })}
 
                     {filteredVenues.length === 0 && !name.trim() && (
-                      <div className="px-3 py-4 text-center text-xs text-text-muted">
+                      <div className="px-3 py-4 text-center text-xs text-zinc-500">
                         Belum ada venue terdaftar di tabel venue.
                       </div>
                     )}
@@ -642,15 +770,15 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                       <button
                         type="button"
                         onClick={() => setIsVenueDropdownOpen(false)}
-                        className="w-full flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 text-text-primary transition-colors cursor-pointer mt-1"
+                        className="w-full flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs bg-[#FFF4EE] dark:bg-orange-950/40 text-[#EA580C] dark:text-orange-300 transition-colors cursor-pointer mt-1"
                       >
-                        <Plus className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                        <Plus className="w-4 h-4 shrink-0 mt-0.5" />
                         <div className="flex-1 min-w-0">
-                          <p className="font-bold text-amber-700 dark:text-amber-300">
-                            Gunakan input manual: &quot;{name}&quot;
+                          <p className="font-semibold">
+                            Gunakan lokasi baru: &quot;{name}&quot;
                           </p>
-                          <p className="text-[10px] text-text-muted font-mono mt-0.5">
-                            ✓ Otomatis tersimpan ke tabel venue saat partner disimpan
+                          <p className="text-[10px] opacity-80 mt-0.5">
+                            Otomatis tersimpan ke tabel venue saat partner disimpan
                           </p>
                         </div>
                       </button>
@@ -662,80 +790,76 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
           </div>
 
           {/* ═══ COLLAPSIBLE / ACCORDION: DETAIL & INFORMASI TAMBAHAN (OPSIONAL) ═══ */}
-          <div className="rounded-2xl border border-border-default/80 overflow-hidden bg-bg-well/20 transition-colors">
+          <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 overflow-hidden bg-zinc-50/90 dark:bg-zinc-900/50 transition-colors">
             <button
               type="button"
               onClick={() => setIsDetailsOpen(!isDetailsOpen)}
-              className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-bg-well/50 transition-colors cursor-pointer group"
+              className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-zinc-100/80 dark:hover:bg-zinc-900 transition-colors cursor-pointer group"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-bg-well border border-border-default/60 flex items-center justify-center text-text-muted group-hover:text-text-primary transition-colors">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="size-9 shrink-0 rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 flex items-center justify-center">
                   <FileText className="w-4 h-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-zinc-950 dark:text-white tracking-tight">
                       Informasi Tambahan & Kontak
                     </span>
                     {hasActiveDetails ? (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
                         {filledCount} Terisi
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-mono text-text-muted bg-bg-well border border-border-default/60">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium text-zinc-600 dark:text-zinc-400 bg-white dark:bg-zinc-950 border border-zinc-300/90 dark:border-zinc-700">
                         Opsional
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] text-text-muted mt-0.5">
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-0.5 truncate">
                     Deskripsi kemitraan, nomor WhatsApp, Instagram & website
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border-default/60 bg-bg-card text-[11px] text-text-secondary font-medium group-hover:text-text-primary group-hover:border-border-default transition-all">
-                <span>{isDetailsOpen ? "Sembunyikan" : "Lengkapi Detail"}</span>
+              <div className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-semibold text-zinc-900 dark:text-zinc-100 group-hover:border-zinc-950 dark:group-hover:border-zinc-400 transition-colors">
+                <span>{isDetailsOpen ? "Tutup" : "Lengkapi"}</span>
                 {isDetailsOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-text-muted group-hover:text-text-primary transition-colors" />
+                  <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-text-muted group-hover:text-text-primary transition-colors" />
+                  <ChevronDown className="w-3.5 h-3.5" />
                 )}
               </div>
             </button>
 
             {isDetailsOpen && (
-              <div className="p-4 sm:p-5 pt-3 border-t border-border-default/60 space-y-5 animate-in fade-in-50 duration-150">
+              <div className="p-4 pt-4 border-t border-zinc-200/90 dark:border-zinc-800 space-y-5 animate-in fade-in-50 duration-150">
                 {/* 1. Deskripsi & Catatan */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-text-primary uppercase tracking-wider flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-text-muted" />
-                      <span>Deskripsi & Catatan Kemitraan</span>
-                    </label>
-                    <span className="text-[10px] text-text-muted">Opsional</span>
-                  </div>
+                <div>
+                  <label className={FIELD_LABEL_CLASS}>
+                    Deskripsi & Catatan Kemitraan
+                  </label>
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Bidang usaha, bentuk kolaborasi, benefit sponsor, fasilitas venue..."
                     rows={3}
-                    className="w-full p-3.5 text-xs rounded-xl border border-border-default bg-bg-card text-text-primary placeholder:text-text-muted focus:outline-none focus:border-text-primary leading-relaxed"
+                    className="w-full p-3.5 text-sm font-medium rounded-[10px] border border-zinc-300/90 bg-white text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus-visible:border-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-950/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus-visible:border-white dark:focus-visible:ring-white/20 leading-relaxed"
                   />
-                  <p className="text-[10px] text-text-muted">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1.5">
                     Ditampilkan pada ringkasan detail partner dan arsip profil kolaborasi.
                   </p>
                 </div>
 
-                {/* 3. Kontak & Kanal Sosial */}
-                <div className="space-y-3 pt-2 border-t border-border-default/50">
-                  <span className="text-[11px] font-bold text-text-secondary uppercase tracking-wider block">
+                {/* 2. Kontak & Kanal Sosial */}
+                <div className="space-y-3 pt-3 border-t border-zinc-200/80 dark:border-zinc-800">
+                  <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 block">
                     Kontak & Tautan Sosial
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Contact Person */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-text-secondary mb-1.5 flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5 text-text-muted" />
+                      <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                        <User className="w-3.5 h-3.5 text-zinc-500" />
                         <span>Nama Contact Person</span>
                       </label>
                       <input
@@ -743,14 +867,14 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                         value={contactPerson}
                         onChange={(e) => setContactPerson(e.target.value)}
                         placeholder="Contoh: Rian Pratama"
-                        className="w-full h-10 px-3.5 text-xs font-medium rounded-xl border border-border-default bg-bg-well/50 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-text-primary transition-all"
+                        className={FIELD_INPUT_CLASS}
                       />
                     </div>
 
                     {/* WA */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-text-secondary mb-1.5 flex items-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5 text-text-muted" />
+                      <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                        <Phone className="w-3.5 h-3.5 text-zinc-500" />
                         <span>Nomor WhatsApp</span>
                       </label>
                       <input
@@ -758,14 +882,14 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                         value={contactWa}
                         onChange={(e) => setContactWa(formatPhone(e.target.value))}
                         placeholder="0812-3456-7890"
-                        className="w-full h-10 px-3.5 text-xs font-medium font-mono rounded-xl border border-border-default bg-bg-well/50 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-text-primary transition-all"
+                        className={`${FIELD_INPUT_CLASS} font-mono`}
                       />
                     </div>
 
                     {/* Instagram */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-text-secondary mb-1.5 flex items-center gap-1.5">
-                        <InstagramIcon size={14} className="text-text-muted" />
+                      <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                        <InstagramIcon size={14} className="text-zinc-500" />
                         <span>Akun Instagram</span>
                       </label>
                       <input
@@ -774,14 +898,14 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                         onChange={(e) => setInstagramUrl(e.target.value)}
                         onBlur={() => setInstagramUrl(formatInstagram(instagramUrl))}
                         placeholder="@partner.official"
-                        className="w-full h-10 px-3.5 text-xs font-medium font-mono rounded-xl border border-border-default bg-bg-well/50 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-text-primary transition-all"
+                        className={`${FIELD_INPUT_CLASS} font-mono`}
                       />
                     </div>
 
                     {/* Website */}
                     <div>
-                      <label className="block text-[11px] font-semibold text-text-secondary mb-1.5 flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-text-muted" />
+                      <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                        <Globe className="w-3.5 h-3.5 text-zinc-500" />
                         <span>Tautan Website</span>
                       </label>
                       <input
@@ -789,7 +913,7 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
                         value={websiteUrl}
                         onChange={(e) => setWebsiteUrl(e.target.value)}
                         placeholder="https://partner.co.id"
-                        className="w-full h-10 px-3.5 text-xs font-medium rounded-xl border border-border-default bg-bg-well/50 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-text-primary transition-all"
+                        className={FIELD_INPUT_CLASS}
                       />
                     </div>
                   </div>
@@ -798,38 +922,51 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
             )}
           </div>
 
-          {/* Status Aktif */}
-          <div className="flex items-center gap-3 pt-2 border-t border-border-default/40">
-            <input
-              type="checkbox"
+          {/* Status Aktif (Switch Monokrom) */}
+          <div
+            className={`flex items-center justify-between gap-4 rounded-xl border p-4 transition-colors ${
+              isActive
+                ? "border-zinc-950 bg-white dark:border-white dark:bg-zinc-950"
+                : "border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900/60"
+            }`}
+          >
+            <div className="space-y-0.5">
+              <label
+                htmlFor="isActive"
+                className="cursor-pointer text-sm font-bold text-zinc-950 dark:text-zinc-50 block"
+              >
+                Aktifkan partner ini
+              </label>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                Dapat ditampilkan di landing page & arsip kolaborasi.
+              </p>
+            </div>
+            <Switch
               id="isActive"
               checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="w-4 h-4 rounded text-zinc-900 focus:ring-0 cursor-pointer"
+              onCheckedChange={setIsActive}
+              className="shrink-0 cursor-pointer data-checked:bg-zinc-950 data-unchecked:bg-zinc-400 dark:data-checked:bg-white dark:data-unchecked:bg-zinc-600"
             />
-            <label
-              htmlFor="isActive"
-              className="text-xs font-bold text-text-primary cursor-pointer select-none"
-            >
-              Aktifkan partner ini (Dapat ditampilkan di landing page & arsip)
-            </label>
           </div>
 
           {/* Error Message */}
           {formError && (
-            <div className="p-3.5 bg-red-500/10 border border-red-500/30 text-red-500 rounded-xl text-xs font-semibold flex items-center gap-2">
+            <div
+              role="alert"
+              className="p-3.5 bg-[#FFF0F0] dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-[#DC2626] dark:text-red-300 rounded-xl text-xs font-medium flex items-center gap-2"
+            >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
 
           {/* Submit Action Buttons */}
-          <div className="flex items-center gap-3 pt-4 border-t border-border-default/60">
+          <div className="flex items-center justify-end gap-3 pt-5 border-t border-zinc-200/90 dark:border-zinc-800">
             <Link href="/admin/partner" className="flex-1 sm:flex-initial">
               <button
                 type="button"
                 disabled={isSubmitting}
-                className="w-full sm:w-32 h-10 rounded-xl border border-border-default text-xs font-bold text-text-secondary hover:bg-bg-well hover:text-text-primary transition-all cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-32 h-11 rounded-[10px] border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -837,7 +974,7 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 sm:flex-initial sm:w-44 h-10 rounded-xl bg-text-primary text-bg-card hover:opacity-90 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+              className="flex-1 sm:flex-initial sm:w-44 h-11 rounded-[10px] bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

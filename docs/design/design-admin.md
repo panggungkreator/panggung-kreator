@@ -53,9 +53,9 @@ Tipografi: Inter (`--font-title`) / Plus Jakarta Sans, tanpa serif. Aktifkan `ta
 | Judul section | 16–18px, 600 |
 | Header tabel | `text-xs font-semibold` |
 | Isi tabel | 13px, 400–600 |
-| Label form | `text-[11px] font-semibold text-text-secondary` |
+| Label form | `text-xs font-semibold text-zinc-800 dark:text-zinc-200` |
 
-Radius: kartu 16px (mobile `rounded-3xl`), kartu chart 20px, input & tombol form `rounded-xl`, tombol header & search `rounded-full`, badge status 12px, modal `rounded-[24px]` (mobile `rounded-none`).
+Radius: kartu 16px (mobile `rounded-3xl`), kartu chart 20px, input & tombol form `rounded-[10px]`, tombol header & search `rounded-full`, badge status 12px, modal `rounded-[24px]` (mobile `rounded-none`).
 
 Elevasi: 0 default; `0 4px 12px rgba(0,0,0,.06)` popover; `0 20px 60px rgba(0,0,0,.10)` modal. Kartu memakai border **atau** shadow, tidak keduanya.
 
@@ -99,7 +99,7 @@ Mobile (< lg): sidebar jadi drawer, tabel jadi kartu, aksi di floating dock bawa
 | C-37 | Floating action dock | `AcaraListClient.tsx` (referensi) | `fixed bottom-6 inset-x-0`, kapsul `bg-zinc-900/95 backdrop-blur-xl rounded-full`; kiri ikon `w-9 h-9` (sort, filter, QR), kanan tombol putih `+ Tambah` |
 | C-38 | Pagination | `components/admin/AdminPagination.tsx` | `← Sebelumnya · Hal X dari Y · Selanjutnya →` + "Menampilkan A–B dari C". Limit dari `system_settings.pagination_limit` |
 | C-39 | Filter chips | popover di atas dock | Pill 1-tap `px-2.5 py-1 rounded-full text-[11px]`, bukan `<Select>` bertingkat; dot aktif `#fff19c` |
-| C-40 | Form CRUD | `components/admin/PackageForm.tsx` (referensi) | Wrapper `sm:rounded-3xl sm:p-8 sm:border` (mobile transparan); grid `grid-cols-1 sm:grid-cols-2 gap-4`; field `h-10 rounded-xl px-3.5 text-xs bg-bg-well/50 border`; wajib ditandai `*` merah; footer `border-t pt-4`, Batal `sm:w-32`, Simpan `sm:w-44` |
+| C-40 | Form CRUD | `app/(admin)/admin/workshop/WorkshopForm.tsx` (referensi) | Standar form monokrom kontras tinggi (tidak pucat), detail lengkap di §4.1 |
 | C-41 | Status badge | `components/ui/badge.tsx` + warna §2 | `rounded-xl px-2.5 py-1 text-[11px] font-medium` |
 | C-42 | Modal admin | `components/ui/Modal.tsx` (+ `ModalSection`), `DeleteConfirmDialog.tsx`, `Modal-Confirmation.tsx` | Header ikon 40px + judul + subjudul; `ModalSection` eyebrow 10px; mobile `rounded-none border-0` |
 | C-43 | Chart dashboard | `components/admin/dashboard/Charts/*`, `Insights/*` | Recharts; bar hitam + abu, label sumbu 10px, tanpa label Y luar |
@@ -112,6 +112,30 @@ Mobile (< lg): sidebar jadi drawer, tabel jadi kartu, aksi di floating dock bawa
 | C-50 | Matriks role | `roles/page.tsx`, `admins/*` | Baris = halaman (`privilege_items`), kolom = aksi; checkbox per sel |
 | C-51 | Log & aktivitas | `logs/LogsClient.tsx`, `aktivitas/AktivitasClient.tsx` | Daftar kronologis: admin, aksi, modul, waktu; detail diff `old_data`/`new_data` |
 | C-52 | Inbox feedback | `feedback/FeedbackClient.tsx` | Kartu kritik/saran/ide, label anonim, hapus |
+
+### 4.1 Standar Form CRUD (C-40)
+
+Referensi utama: `/admin/workshop/create` (`app/(admin)/admin/workshop/WorkshopForm.tsx`). Semua form tambah/edit di `/admin` wajib mengikuti gaya **monokrom hitam-putih kontras tinggi** (tidak pucat/abu-abu pudar) dan ukuran wadah yang proporsional:
+
+1. **Lebar wadah proporsional (tanpa ruang kosong berlebih).**
+   - Form ringkas / 1 kolom utama (mis. Partner, Venue): `mx-auto max-w-2xl space-y-5`.
+   - Form kompleks / multi-seksi (mis. Workshop): `mx-auto max-w-4xl space-y-5`.
+   - Jangan melebarkan kartu form full-width (`w-full` tanpa `max-w-*`) jika isi field hanya memakai sebagian lebar. Dropzone gambar, `<Select>`, dan input di dalam wadah wajib mengisi lebar penuh (`w-full`) atau grid rapi tanpa menyisakan ruang kosong di sisi kanan.
+2. **Permukaan & kontras hitam-putih tegas.**
+   - Kartu form utama: `rounded-2xl sm:rounded-3xl border border-zinc-200/90 bg-white p-4 sm:p-8 text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50`.
+   - Sub-blok / panel kelompok field (upload, jadwal, akordeon opsional): `rounded-2xl border border-zinc-200/90 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/50`.
+   - Live summary / status bar (opsional untuk form kompleks): `rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3.5 text-white dark:bg-zinc-900` dengan pill status `bg-white text-zinc-950 font-bold`.
+3. **Input & label (hindari gaya pucat `bg-bg-well/50`).**
+   - Input, select, dan textarea memakai latar putih solid dengan border tegas: `h-11 rounded-[10px] border border-zinc-300/90 bg-white px-3.5 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus-visible:border-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-950/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus-visible:border-white dark:focus-visible:ring-white/20`.
+   - Label field: `mb-2 block text-xs font-semibold text-zinc-800 dark:text-zinc-200`, wajib ditandai `*` merah (`text-red-500`).
+4. **Header seksi & penomoran.**
+   - Form multi-seksi memakai badge nomor bulat hitam `flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-bold text-white tabular-nums dark:bg-white dark:text-zinc-950` dengan pemisah `border-b border-zinc-200/90 pb-3 dark:border-zinc-800`.
+5. **Kontrol, tombol & toggle monokrom.**
+   - Tombol utama & aksi inline: hitam solid `border-zinc-950 bg-zinc-950 text-white hover:bg-zinc-800 dark:border-white dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200` (`h-11 rounded-[10px] text-sm font-bold` untuk submit, `h-9 rounded-lg text-xs font-semibold` untuk aksi inline, `h-10 rounded-full` untuk aksi header).
+   - Tombol Batal: `h-11 sm:w-32 rounded-[10px] border border-zinc-300 bg-white text-xs font-bold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300`.
+   - Segmented control & chip opsi: wadah `bg-zinc-100 border-zinc-200/90 p-1 rounded-xl`, state aktif hitam solid `bg-zinc-950 text-white dark:bg-white dark:text-zinc-950`.
+   - Status aktif/opsi biner: pakai kartu `Switch` monokrom (`data-checked:bg-zinc-950 data-unchecked:bg-zinc-400 dark:data-checked:bg-white dark:data-unchecked:bg-zinc-600`) dengan border `border-zinc-950 bg-white` saat aktif dan `border-zinc-300 bg-zinc-50` saat nonaktif — hindari checkbox biru bawaan browser.
+   - Alert error: `rounded-xl border border-red-200 bg-[#FFF0F0] p-3.5 text-xs font-medium text-[#DC2626] dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300`.
 
 ---
 
