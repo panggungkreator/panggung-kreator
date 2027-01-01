@@ -269,3 +269,200 @@ export async function ensureVenueExistsAction(locationStr: string) {
   return { success: true, venue: devResult };
 }
 
+export interface GeocodeResult {
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
+function extractCoordsFromMapsUrl(rawUrl: string): { latitude: number; longitude: number } | null {
+  const patterns = [
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+    /[?&](?:q|ll|query)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+  ];
+  for (const pattern of patterns) {
+    const match = rawUrl.match(pattern);
+    if (match) {
+      const latitude = Number(match[1]);
+      const longitude = Number(match[2]);
+      if (
+        Number.isFinite(latitude) &&
+        Math.abs(latitude) <= 90 &&
+        Number.isFinite(longitude) &&
+        Math.abs(longitude) <= 180
+      ) {
+        return { latitude, longitude };
+      }
+    }
+  }
+  return null;
+}
+
+export async function geocodeLocationAction(query: string): Promise<{
+  success: boolean;
+  results: GeocodeResult[];
+  error?: string;
+}> {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return { success: false, results: [], error: "Masukkan nama tempat atau alamat terlebih dahulu." };
+  }
+
+  const cookieStore = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return cookieStore.get(name)?.value;
+        },
+      },
+    }
+  );
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) {
+    return { success: false, results: [], error: "Tidak diotorisasi." };
+  }
+
+  // 1. Jika admin menempel tautan Google Maps (termasuk shortlink maps.app.goo.gl)
+  if (/^https?:\/\//i.test(trimmed)) {
+    let targetUrl = trimmed;
+    let directCoords = extractCoordsFromMapsUrl(targetUrl);
+    if (!directCoords) {
+      try {
+        const res = await fetch(targetUrl, {
+          method: "GET",
+          redirect: "follow",
+          headers: { "User-Agent": "PanggungKreatorAdmin/1.0" },
+        });
+        targetUrl = res.url || targetUrl;
+        directCoords = extractCoordsFromMapsUrl(targetUrl);
+      } catch {
+        // lanjut fallback
+      }
+    }
+    if (directCoords) {
+      const placeMatch = targetUrl.match(/\/maps\/place\/([^/]+)/);
+      const decodedName = placeMatch
+        ? decodeURIComponent(placeMatch[1].replace(/\+/g, " "))
+        : "Titik Google Maps";
+      return {
+        success: true,
+        results: [
+          {
+            name: decodedName,
+            address: `${directCoords.latitude.toFixed(6)}, ${directCoords.longitude.toFixed(6)}`,
+            latitude: directCoords.latitude,
+            longitude: directCoords.longitude,
+          },
+        ],
+      };
+    }
+  }
+
+  // 2. Gunakan Google Geocoding API jika key tersedia
+  const googleKey =
+    process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  if (googleKey) {
+    try {
+      const gRes = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(trimmed)}&region=id&language=id&key=${encodeURIComponent(googleKey)}`,
+        { cache: "no-store" }
+      );
+      if (gRes.ok) {
+        const gData = (await gRes.json()) as {
+          status?: string;
+          results?: Array<{
+            formatted_address?: string;
+            geometry?: { location?: { lat?: number; lng?: number } };
+          }>;
+        };
+        if (gData.status === "OK" && Array.isArray(gData.results) && gData.results.length > 0) {
+          const results: GeocodeResult[] = gData.results
+            .slice(0, 5)
+            .filter(
+              (item) =>
+                typeof item.geometry?.location?.lat === "number" &&
+                typeof item.geometry?.location?.lng === "number"
+            )
+            .map((item) => {
+              const formatted = item.formatted_address || trimmed;
+              const shortName = formatted.split(",")[0]?.trim() || trimmed;
+              return {
+                name: shortName,
+                address: formatted,
+                latitude: item.geometry!.location!.lat!,
+                longitude: item.geometry!.location!.lng!,
+              };
+            });
+          if (results.length > 0) {
+            return { success: true, results };
+          }
+        }
+      }
+    } catch {
+      // fallback ke Nominatim
+    }
+  }
+
+  // 3. Fallback OpenStreetMap Nominatim (gratis, tanpa API key)
+  try {
+    const nomRes = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=id&limit=5&q=${encodeURIComponent(trimmed)}`,
+      {
+        cache: "no-store",
+        headers: {
+          "User-Agent": "PanggungKreatorAdmin/1.0 (https://panggungkreator.id)",
+          "Accept-Language": "id,en;q=0.8",
+        },
+      }
+    );
+
+    if (!nomRes.ok) {
+      return {
+        success: false,
+        results: [],
+        error: "Layanan pencarian lokasi sedang sibuk. Coba lagi beberapa saat.",
+      };
+    }
+
+    const nomData = (await nomRes.json()) as Array<{
+      name?: string;
+      display_name?: string;
+      lat?: string;
+      lon?: string;
+    }>;
+
+    const results: GeocodeResult[] = nomData
+      .map((item) => {
+        const latitude = Number(item.lat);
+        const longitude = Number(item.lon);
+        const display = item.display_name || trimmed;
+        const name = (item.name && item.name.trim()) || display.split(",")[0]?.trim() || trimmed;
+        return { name, address: display, latitude, longitude };
+      })
+      .filter((item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
+
+    if (results.length === 0) {
+      return {
+        success: false,
+        results: [],
+        error: "Lokasi tidak ditemukan. Coba tambahkan nama jalan atau kota (mis. Bandung).",
+      };
+    }
+
+    return { success: true, results };
+  } catch {
+    return {
+      success: false,
+      results: [],
+      error: "Gagal terhubung ke layanan peta. Periksa koneksi internet lalu coba lagi.",
+    };
+  }
+}
+

@@ -62,7 +62,6 @@ import {
   formatWibSchedule,
   generateEventSlug,
   getTicketPriceError,
-  validatePublication,
   type EventSpeaker,
   type TicketAudience,
   type TicketTypeInput,
@@ -134,13 +133,16 @@ const PROGRAM_TYPE_LABELS: Record<string, string> = {
 };
 
 const FIELD_INPUT_CLASS =
-  "h-10 rounded-[10px] border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 text-xs md:text-xs font-medium text-text-primary placeholder:text-text-muted focus-visible:border-zinc-900 dark:focus-visible:border-zinc-300 focus-visible:ring-2 focus-visible:ring-zinc-900/10 dark:focus-visible:ring-white/15";
-
-const FIELD_SELECT_TRIGGER_CLASS =
-  "h-10 rounded-[10px] border-zinc-300/90 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 px-3 text-xs font-medium text-text-primary focus:border-zinc-900 dark:focus:border-zinc-300";
+  "h-11 rounded-[10px] border-zinc-300/90 bg-white px-3.5 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus-visible:border-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-950/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus-visible:border-white dark:focus-visible:ring-white/20";
 
 const FIELD_LABEL_CLASS =
-  "text-[11px] font-semibold text-text-secondary mb-1.5";
+  "mb-2 block text-xs font-semibold text-zinc-800 dark:text-zinc-200";
+
+const SECTION_BADGE_CLASS =
+  "flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-bold text-white tabular-nums dark:bg-white dark:text-zinc-950";
+
+const BLACK_BUTTON_CLASS =
+  "cursor-pointer border-zinc-950 bg-zinc-950 text-white hover:border-zinc-800 hover:bg-zinc-800 hover:text-white focus-visible:ring-zinc-950/30 dark:border-white dark:bg-white dark:text-zinc-950 dark:hover:border-zinc-200 dark:hover:bg-zinc-200 dark:hover:text-zinc-950 dark:focus-visible:ring-white/30";
 
 function formatRupiahDisplay(amount: number): string {
   if (!amount || amount <= 0) return "";
@@ -298,8 +300,7 @@ export default function WorkshopForm({
       enabled: true,
     };
   });
-  const [posterAltEdited, setPosterAltEdited] = useState(Boolean(registration.poster_alt));
-  const posterAlt = posterAltEdited ? registration.poster_alt : title.trim();
+  const posterAlt = title.trim() || registration.poster_alt || "";
   const [ticketSettingsOpen, setTicketSettingsOpen] = useState(() =>
     registration.ticket_types.length > 1 || registration.ticket_types.some((ticket) =>
       ticket.name !== "Umum" || ticket.audience !== "public" || ticket.fee_mode === "custom"
@@ -319,9 +320,7 @@ export default function WorkshopForm({
   const [mapPoint, setMapPoint] = useState<WorkshopCoordinates | null>(
     () => googleMapsUrl(storedCoordinates) ? storedCoordinates ?? null : null
   );
-  const [pointVenue, setPointVenue] = useState(location.trim());
-  const needsMapConfirmation = Boolean(mapPoint && pointVenue !== location.trim());
-  const coordinates = includeMaps && registration.delivery_mode === "offline" && !needsMapConfirmation
+  const coordinates = includeMaps && registration.delivery_mode === "offline"
     ? mapPoint : null;
   const mapsUrl = googleMapsUrl(coordinates);
 
@@ -445,6 +444,13 @@ export default function WorkshopForm({
     (sum, t) => sum + (Number(t.quota) || 0),
     0
   );
+  const minTicketPrice = useMemo(() => {
+    const validPrices = registration.ticket_types
+      .map((t) => Number(t.price))
+      .filter((p) => Number.isFinite(p) && p >= 0);
+    if (validPrices.length === 0) return 0;
+    return Math.min(...validPrices);
+  }, [registration.ticket_types]);
   const quotaExceeded = capacity > 0 && totalTicketQuota > capacity;
   const benefits = registration.benefitsText.split("\n");
 
@@ -590,43 +596,6 @@ export default function WorkshopForm({
     focusField(editPoster ? "ws-poster" : "ws-preview", editPoster ? "button" : undefined);
   };
 
-  const checkPublication = () => {
-    const issues = validatePublication({
-      ...registrationPayload(),
-      title, slug: effectiveSlug, event_date: eventDate, start_time: startTime, end_time: endTime,
-      location, capacity,
-    }, new Date(), globalFeeSettings);
-    const targets: Record<string, string> = {
-      title: "ws-title", slug: "ws-title", summary: "ws-description", full_description: "ws-description",
-      delivery_mode: "ws-delivery-mode", event_date: "ws-event-date", start_time: "ws-start-time",
-      end_time: "ws-end-time", location: "ws-location", capacity: separateCapacity ? "ws-capacity" : "ws-quota-0",
-      location_instructions: "ws-location-notes", poster_url: "ws-poster", poster_alt: "ws-poster-alt",
-      support_contact: "ws-contact", refund_policy: "ws-refund", private_access: "ws-meet-url",
-      registration_opens_at: "ws-registration-opens", registration_closes_at: "ws-registration-closes",
-    };
-    if (!issues.length) {
-      setError("");
-      toast.success("Syarat terbit lengkap. Simpan perubahan, lalu terbitkan dari detail workshop.");
-      return;
-    }
-    const fields = issues.map(({ field }) => field);
-    setOpenSections((prev) => ({
-      ...prev,
-      publish: prev.publish || fields.some((field) => ["poster_url", "poster_alt", "support_contact", "refund_policy", "private_access"].includes(field)),
-      access: prev.access || fields.includes("location_instructions"),
-      window: prev.window || fields.some((field) => field.startsWith("registration_")),
-      speakers: prev.speakers || fields.some((field) => field.startsWith("speakers.")),
-    }));
-    const first = issues[0];
-    const ticketField = /^ticket_types\.(\d+)\.(price|quota|name)$/.exec(first.field);
-    if (ticketField?.[2] === "name") setTicketSettingsOpen(true);
-    setError(first.message);
-    const target = ticketField
-      ? `ws-${ticketField[2] === "name" ? "ticket" : ticketField[2]}-${ticketField[1]}`
-      : targets[first.field];
-    if (target) focusField(target, ["ws-poster", "ws-event-date", "ws-start-time", "ws-end-time", "ws-registration-opens", "ws-registration-closes"].includes(target) ? "button" : undefined);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -665,9 +634,7 @@ export default function WorkshopForm({
     }
 
     if (registration.delivery_mode === "offline" && includeMaps && !mapsUrl) {
-      setError(needsMapConfirmation
-        ? "Pilih ulang atau konfirmasi titik Google Maps untuk venue baru."
-        : "Pilih atau tempel koordinat Google Maps yang valid.");
+      setError("Cari dan pilih titik lokasi Google Maps terlebih dahulu.");
       document.getElementById("ws-map-point")?.focus();
       return;
     }
@@ -753,67 +720,183 @@ export default function WorkshopForm({
     { key: "benefits", label: "Poin Manfaat" },
     { key: "access", label: "Petunjuk lokasi" },
     { key: "window", label: "Periode Pendaftaran" },
+    { key: "publish", label: "Kebijakan & Kontak" },
     { key: "operations", label: "Fitur Operasional" },
   ];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 max-w-4xl mx-auto pb-20">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-5 pb-20">
       {/* Top Header */}
-      <div className="flex items-center justify-between gap-3 pb-4 border-b border-border-default">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Link
             href={backHref}
             aria-label="Kembali ke daftar workshop"
-            className="w-9 h-9 rounded-full bg-bg-card border border-zinc-300 dark:border-zinc-700 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-bg-well transition-colors shrink-0"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white dark:focus-visible:outline-white"
           >
             <ArrowLeft size={16} aria-hidden="true" />
           </Link>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold tracking-tight text-text-primary sm:text-2xl">
+            <h1 className="truncate text-lg font-bold tracking-tight text-zinc-950 sm:text-2xl dark:text-white">
               {mode === "create"
-                ? "Buat Workshop"
-                : "Edit Workshop"}
+                ? "Buat Workshop / Kelas Baru"
+                : "Edit Workshop / Kelas"}
             </h1>
           </div>
         </div>
 
         <Button
           type="button"
-          variant="outline"
           id="ws-preview"
           onClick={() => {
             if (!registration.ticket_types[previewCategory]) setPreviewCategory(0);
             setPreviewOpen(true);
             focusField(`ws-preview-${previewMode}`);
           }}
-          className="h-9 px-4 rounded-full border-zinc-300 dark:border-zinc-700 bg-bg-card hover:bg-bg-well text-xs font-semibold text-text-primary cursor-pointer shrink-0"
+          className={`h-10 shrink-0 rounded-full px-4 text-xs font-semibold ${BLACK_BUTTON_CLASS}`}
         >
           <Eye size={14} aria-hidden="true" />
           <span>Pratinjau</span>
         </Button>
       </div>
 
-      {/* Single-Column Form Following Reference Event Structure */}
-      <div className="bg-transparent sm:bg-bg-card border-0 sm:border border-zinc-200/90 dark:border-zinc-800 p-1 sm:p-8 rounded-none sm:rounded-3xl space-y-8">
+      {/* Live Summary Bar (Monochrome) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3.5 text-white sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-white px-3 py-0.5 text-[11px] font-bold tracking-tight text-zinc-950">
+            {mode === "create"
+              ? "Draf Baru"
+              : initialEvent?.is_published
+                ? "Terbit"
+                : "Mode Edit"}
+          </span>
+          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-200">
+            {registration.delivery_mode === "online" ? "Online" : "Offline"}
+          </span>
+          <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+            {PROGRAM_TYPE_LABELS[eventType] || "Workshop"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-4 text-xs tabular-nums">
+          <div>
+            <span className="mr-1.5 text-zinc-400">Harga mulai:</span>
+            <span className="font-bold text-white">
+              {minTicketPrice === 0
+                ? "Gratis"
+                : formatRupiahDisplay(minTicketPrice)}
+            </span>
+          </div>
+          <div className="h-3.5 w-px bg-zinc-800" aria-hidden="true" />
+          <div>
+            <span className="mr-1.5 text-zinc-400">Kuota:</span>
+            <span
+              className={
+                quotaExceeded ? "font-bold text-red-400" : "font-bold text-white"
+              }
+            >
+              {totalTicketQuota} / {capacity} kursi
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Monochrome Form Surface */}
+      <div className="space-y-8 rounded-2xl border border-zinc-200/90 bg-white p-4 text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:rounded-3xl sm:p-8 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50">
         {error && (
           <div
             role="alert"
-            className="flex items-center gap-2 p-3.5 rounded-xl bg-[#FFF0F0] dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-[#DC2626] dark:text-red-300 text-xs font-medium"
+            className="flex items-center gap-2 rounded-xl border border-red-200 bg-[#FFF0F0] p-3.5 text-xs font-medium text-[#DC2626] dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
           >
             <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* 1. Poster & Identitas Acara */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border-default/70">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-sm font-bold text-text-primary tracking-tight">
-                Informasi Workshop
-              </h2>
+        {/* 1. Judul, Ringkasan & Poster */}
+        <section className="space-y-5">
+          <div className="flex items-center gap-2.5 border-b border-zinc-200/90 pb-3 dark:border-zinc-800">
+            <span className={SECTION_BADGE_CLASS} aria-hidden="true">1</span>
+            <h2 className="text-sm font-bold tracking-tight text-zinc-950 sm:text-base dark:text-white">
+              Judul, Ringkasan & Poster
+            </h2>
+          </div>
+
+          <div
+            id="ws-poster"
+            tabIndex={-1}
+            className="rounded-2xl border border-zinc-200/90 bg-zinc-50/70 p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900/50"
+          >
+            <AdminImageUpload
+              variant="banner"
+              target="portfolio"
+              cropAspect={4 / 3}
+              cropAspectLabel="4:3 Landscape"
+              maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
+              label="Poster Acara (4:3 Landscape · Opsional)"
+              value={registration.poster_url}
+              onChange={(file) => patchReg({ poster_url: stageImage(registration.poster_url, file) })}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+            <div className="sm:col-span-5">
+              <span id="ws-delivery-mode-label" className={FIELD_LABEL_CLASS}>
+                Moda Pelaksanaan <span className="text-red-500">*</span>
+              </span>
+              <div
+                id="ws-delivery-mode"
+                role="group"
+                aria-labelledby="ws-delivery-mode-label"
+                className="grid h-11 grid-cols-2 gap-1 rounded-xl border border-zinc-200/90 bg-zinc-100 p-1 dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                {(["offline", "online"] as const).map((m) => {
+                  const active = registration.delivery_mode === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => patchReg({ delivery_mode: m })}
+                      className={`flex h-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 dark:focus-visible:outline-white ${
+                        active
+                          ? "bg-zinc-950 text-white shadow-xs dark:bg-white dark:text-zinc-950"
+                          : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                      }`}
+                    >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-white dark:bg-zinc-950"
+                        />
+                      )}
+                      <span>{m === "offline" ? "Offline" : "Online"}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
+            <div className="sm:col-span-7">
+              <Label htmlFor="ws-program-type" className={FIELD_LABEL_CLASS}>
+                Jenis Program <span className="text-red-500">*</span>
+              </Label>
+              <Select value={eventType} onValueChange={setEventType}>
+                <SelectTrigger id="ws-program-type" className={`w-full ${FIELD_INPUT_CLASS}`}>
+                  <SelectValue placeholder="Pilih jenis program" />
+                </SelectTrigger>
+                <SelectContent>
+                  {!PROGRAM_TYPE_LABELS[eventType] && (
+                    <SelectItem value={eventType}>{eventType}</SelectItem>
+                  )}
+                  {Object.entries(PROGRAM_TYPE_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div>
@@ -830,35 +913,10 @@ export default function WorkshopForm({
               className={FIELD_INPUT_CLASS}
             />
             {effectiveSlug && (
-              <p className="text-[11px] text-text-muted mt-1.5 font-mono truncate">
+              <p className="mt-1.5 truncate font-mono text-[11px] text-text-muted">
                 /acara/{effectiveSlug}
               </p>
             )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="ws-program-type" className={FIELD_LABEL_CLASS}>Jenis Program</Label>
-              <select id="ws-program-type" value={eventType} onChange={(e) => setEventType(e.target.value)}
-                className={`w-full border ${FIELD_INPUT_CLASS}`}>
-                {!PROGRAM_TYPE_LABELS[eventType] && <option value={eventType}>{eventType}</option>}
-                {Object.entries(PROGRAM_TYPE_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <Label htmlFor="ws-delivery-mode" className={FIELD_LABEL_CLASS}>Moda Pelaksanaan</Label>
-              <select
-                id="ws-delivery-mode"
-                value={registration.delivery_mode}
-                onChange={(e) => patchReg({ delivery_mode: e.target.value === "online" ? "online" : "offline" })}
-                className={`w-full border ${FIELD_INPUT_CLASS}`}
-              >
-                <option value="offline">Tatap Muka</option>
-                <option value="online">Online</option>
-              </select>
-            </div>
           </div>
 
           <div>
@@ -880,9 +938,10 @@ export default function WorkshopForm({
         </section>
 
         {/* 2. Jadwal & Lokasi (Stacked Display Block) */}
-        <section className="space-y-4 pt-2 border-t border-border-default/70">
-          <div className="flex items-center gap-2.5 pb-2.5 border-b border-border-default/70">
-            <h2 className="text-sm font-bold text-text-primary tracking-tight">
+        <section className="space-y-4 border-t border-zinc-200/80 pt-6 dark:border-zinc-800">
+          <div className="flex items-center gap-2.5 border-b border-zinc-200/90 pb-3 dark:border-zinc-800">
+            <span className={SECTION_BADGE_CLASS} aria-hidden="true">2</span>
+            <h2 className="text-sm font-bold tracking-tight text-zinc-950 sm:text-base dark:text-white">
               Tanggal, Waktu & Lokasi
             </h2>
           </div>
@@ -1112,26 +1171,101 @@ export default function WorkshopForm({
 
                 <p className="text-[11px] text-text-muted mt-1.5">
                   {registration.delivery_mode === "online"
-                    ? "Tautan akses rapat dibagikan privat setelah pendaftaran terkonfirmasi. Isi aksesnya di bagian Sebelum terbit."
+                    ? "Nama platform tampil publik; tautan rapat di bawah hanya dibagikan privat ke peserta terkonfirmasi."
                     : "Pilih dari database venue atau ketik nama lokasi baru secara manual."}
                 </p>
               </div>
+              {registration.delivery_mode === "online" && (
+                <div className="grid grid-cols-1 gap-3 border-t border-border-default pt-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="ws-meet-url" className={FIELD_LABEL_CLASS}>
+                      Tautan Rapat (Zoom / Meet)
+                    </Label>
+                    <Input
+                      id="ws-meet-url"
+                      type="url"
+                      value={registration.private_access.meeting_url || ""}
+                      onChange={(e) =>
+                        patchReg({
+                          private_access: {
+                            ...registration.private_access,
+                            meeting_url: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="https://us02web.zoom.us/j/..."
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="ws-meet-note" className={FIELD_LABEL_CLASS}>
+                      Passcode / Instruksi Masuk
+                    </Label>
+                    <Input
+                      id="ws-meet-note"
+                      type="text"
+                      value={registration.private_access.access_instructions || ""}
+                      onChange={(e) =>
+                        patchReg({
+                          private_access: {
+                            ...registration.private_access,
+                            access_instructions: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="Passcode atau catatan masuk ruang rapat"
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+              )}
               {registration.delivery_mode === "offline" && (
                 <div className="space-y-3 border-t border-border-default pt-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <Label htmlFor="ws-maps" className="cursor-pointer text-xs font-semibold">
-                      Sertakan Google Maps
-                    </Label>
-                    <Switch id="ws-maps" checked={includeMaps} onCheckedChange={setIncludeMaps} />
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span id="ws-map-mode-label" className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                      Mode Peta Lokasi
+                    </span>
+                    <div
+                      role="group"
+                      aria-labelledby="ws-map-mode-label"
+                      className="grid h-10 w-full grid-cols-2 gap-1 rounded-xl border border-zinc-200/90 bg-zinc-100 p-1 sm:w-64 dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                      {([
+                        { id: false, label: "Lokasi Biasa" },
+                        { id: true, label: "Google Maps" },
+                      ] as const).map((option) => {
+                        const active = includeMaps === option.id;
+                        return (
+                          <button
+                            key={option.label}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setIncludeMaps(option.id)}
+                            className={`flex h-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 dark:focus-visible:outline-white ${
+                              active
+                                ? "bg-zinc-950 text-white shadow-xs dark:bg-white dark:text-zinc-950"
+                                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                            }`}
+                          >
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-white dark:bg-zinc-950"
+                              />
+                            )}
+                            <span>{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   {includeMaps && (
                     <WorkshopMapPicker
                       value={mapPoint}
                       venue={location.trim()}
-                      needsConfirmation={needsMapConfirmation}
-                      onChange={(point) => {
-                        setMapPoint(point);
-                        setPointVenue(location.trim());
+                      onChange={setMapPoint}
+                      onSelectLocationName={(name) => {
+                        if (!location.trim()) setLocation(name);
                       }}
                     />
                   )}
@@ -1141,11 +1275,12 @@ export default function WorkshopForm({
           </div>
         </section>
 
-        {/* Tiket & Kuota */}
-        <section className="space-y-4 pt-2 border-t border-border-default/70">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border-default/70">
+        {/* 3. Tiket & Kuota */}
+        <section className="space-y-4 border-t border-zinc-200/80 pt-6 dark:border-zinc-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/90 pb-3 dark:border-zinc-800">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-sm font-bold text-text-primary tracking-tight">
+              <span className={SECTION_BADGE_CLASS} aria-hidden="true">3</span>
+              <h2 className="text-sm font-bold tracking-tight text-zinc-950 sm:text-base dark:text-white">
                 Tiket & Kuota
               </h2>
             </div>
@@ -1173,8 +1308,15 @@ export default function WorkshopForm({
                 Kuota dialokasikan <strong className="text-text-primary">{totalTicketQuota} / {capacity}</strong>
               </span>
             </div>}
-            <Button type="button" variant="outline" size="sm" aria-expanded={ticketSettingsOpen}
-              onClick={() => setTicketSettingsOpen((open) => !open)}>Atur tiket</Button>
+            <Button
+              type="button"
+              size="sm"
+              aria-expanded={ticketSettingsOpen}
+              onClick={() => setTicketSettingsOpen((open) => !open)}
+              className={`h-9 rounded-lg px-3.5 text-xs font-semibold ${BLACK_BUTTON_CLASS}`}
+            >
+              Atur tiket
+            </Button>
           </div>
 
           {quotaExceeded && (
@@ -1260,7 +1402,7 @@ export default function WorkshopForm({
                           })
                         }
                       >
-                        <SelectTrigger id={`ws-audience-${idx}`} className={FIELD_SELECT_TRIGGER_CLASS}>
+                        <SelectTrigger id={`ws-audience-${idx}`} className={FIELD_INPUT_CLASS}>
                           <SelectValue placeholder="Pilih syarat" />
                         </SelectTrigger>
                         <SelectContent>
@@ -1332,7 +1474,7 @@ export default function WorkshopForm({
           {ticketSettingsOpen && <button
             type="button"
             onClick={addTicket}
-            className="w-full py-2.5 border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-text-secondary hover:text-text-primary hover:border-zinc-900 dark:hover:border-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 rounded-xl font-semibold flex justify-center items-center gap-1.5 transition-colors cursor-pointer"
+            className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition-colors ${BLACK_BUTTON_CLASS}`}
           >
             <Plus size={14} aria-hidden="true" />
             <span>Tambah Kategori Tiket</span>
@@ -1340,122 +1482,14 @@ export default function WorkshopForm({
 
         </section>
 
-        <section className="space-y-4 border-t border-border-default pt-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" aria-expanded={openSections.publish}
-              onClick={() => toggleOptionalSection("publish")}>Sebelum terbit</Button>
-            <Button type="button" variant="ghost" onClick={checkPublication}>Periksa syarat terbit</Button>
-          </div>
-          {openSections.publish && <div className="space-y-4">
-            <div id="ws-poster" tabIndex={-1} className="space-y-3 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50">
-              <AdminImageUpload
-                variant="banner"
-                target="portfolio"
-                cropAspect={4 / 3}
-                cropAspectLabel="4:3 Landscape"
-                maxSizeMB={STANDARD_IMAGE_MAX_SIZE_MB}
-                label="Poster Acara (4:3)"
-                value={registration.poster_url}
-                onChange={(file) => patchReg({ poster_url: stageImage(registration.poster_url, file) })}
-              />
-              <div>
-                <Label htmlFor="ws-poster-alt" className={FIELD_LABEL_CLASS}>Teks alternatif poster</Label>
-                <Input id="ws-poster-alt" value={posterAlt} className={FIELD_INPUT_CLASS}
-                  onChange={(event) => {
-                    setPosterAltEdited(true);
-                    patchReg({ poster_alt: event.target.value });
-                  }} />
-              </div>
-            </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="ws-refund" className={FIELD_LABEL_CLASS}>
-                      Kebijakan Batal & Refund
-                    </Label>
-                    <Input
-                      id="ws-refund"
-                      type="text"
-                      value={registration.refund_policy}
-                      onChange={(e) =>
-                        patchReg({ refund_policy: e.target.value })
-                      }
-                      placeholder="Tiket berbayar yang sudah dibeli tidak dapat dibatalkan atau direfund."
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="ws-contact" className={FIELD_LABEL_CLASS}>
-                      Nomor Telepon Bantuan
-                    </Label>
-                    <Input
-                      id="ws-contact"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      value={registration.support_contact}
-                      onChange={(e) =>
-                        patchReg({ support_contact: e.target.value })
-                      }
-                      placeholder="+62 812 3456 7890"
-                      className={FIELD_INPUT_CLASS}
-                    />
-                  </div>
-                </div>
-            {registration.delivery_mode === "online" && (
-              <fieldset className="space-y-2">
-                <legend className="text-xs font-semibold">Akses privat peserta</legend>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <Label htmlFor="ws-meet-url" className={FIELD_LABEL_CLASS}>
-                        Tautan Rapat (Zoom / Meet)
-                      </Label>
-                      <Input
-                        id="ws-meet-url"
-                        type="url"
-                        value={registration.private_access.meeting_url || ""}
-                        onChange={(e) =>
-                          patchReg({
-                            private_access: {
-                              ...registration.private_access,
-                              meeting_url: e.target.value,
-                            },
-                          })
-                        }
-                        placeholder="https://us02web.zoom.us/j/..."
-                        className={FIELD_INPUT_CLASS}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="ws-meet-note" className={FIELD_LABEL_CLASS}>
-                        Passcode / Instruksi Masuk
-                      </Label>
-                      <Input
-                        id="ws-meet-note"
-                        type="text"
-                        value={
-                          registration.private_access.access_instructions || ""
-                        }
-                        onChange={(e) =>
-                          patchReg({
-                            private_access: {
-                              ...registration.private_access,
-                              access_instructions: e.target.value,
-                            },
-                          })
-                        }
-                        placeholder="Passcode atau catatan masuk ruang rapat"
-                        className={FIELD_INPUT_CLASS}
-                      />
-                    </div>
-                  </div>
-              </fieldset>
-            )}
-          </div>}
-        </section>
-
         <section className="space-y-4">
-          <Button type="button" variant="outline" size="sm" aria-expanded={openSections.speakers}
-            onClick={() => toggleOptionalSection("speakers")}>
+          <Button
+            type="button"
+            size="sm"
+            aria-expanded={openSections.speakers}
+            onClick={() => toggleOptionalSection("speakers")}
+            className={`h-9 rounded-lg px-3.5 text-xs font-semibold ${BLACK_BUTTON_CLASS}`}
+          >
             Pembicara ({registration.speakers.length})
           </Button>
           {openSections.speakers && <div className="space-y-3">
@@ -1496,9 +1530,8 @@ export default function WorkshopForm({
 
               <Button
                 type="button"
-                variant="outline"
                 onClick={addExternalSpeaker}
-                className="h-9 px-3.5 rounded-[10px] border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950/60 hover:bg-bg-well text-xs font-semibold text-text-primary cursor-pointer shrink-0"
+                className={`h-9 shrink-0 rounded-[10px] px-3.5 text-xs font-semibold ${BLACK_BUTTON_CLASS}`}
               >
                 <UserPlus size={13} aria-hidden="true" />
                 <span>Pembicara Luar</span>
@@ -1642,15 +1675,12 @@ export default function WorkshopForm({
           </div>}
         </section>
 
-        {/* Pengaturan Opsional Lainnya (Progressive Disclosure) */}
-        <section className="space-y-4 pt-2 border-t border-border-default/70">
-          <div>
-            <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-              Pengaturan Tambahan (Opsional)
-            </h3>
-            <p className="text-[11px] text-text-muted mt-0.5">
-              Klik hanya bagian yang ingin dilengkapi sekarang.
-            </p>
+        <section className="space-y-4 border-t border-zinc-200/80 pt-6 dark:border-zinc-800">
+          <div className="flex items-center gap-2.5 border-b border-zinc-200/90 pb-3 dark:border-zinc-800">
+            <span className={SECTION_BADGE_CLASS} aria-hidden="true">4</span>
+            <h2 className="text-sm font-bold tracking-tight text-zinc-950 sm:text-base dark:text-white">
+              Pengaturan Tambahan
+            </h2>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -1669,7 +1699,7 @@ export default function WorkshopForm({
                   }`}
                 >
                   {isOpen ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#fff19c] dark:bg-zinc-900" />
+                    <Check size={13} aria-hidden="true" />
                   ) : (
                     <Plus size={13} aria-hidden="true" />
                   )}
@@ -1717,8 +1747,12 @@ export default function WorkshopForm({
                     </li>
                   ))}
                 </ul>
-                <Button type="button" variant="outline" size="sm"
-                  onClick={() => patchReg({ benefitsText: [...benefits, ""].join("\n") })}>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => patchReg({ benefitsText: [...benefits, ""].join("\n") })}
+                  className={`h-9 rounded-lg px-3.5 text-xs font-semibold ${BLACK_BUTTON_CLASS}`}
+                >
                   <Plus size={14} aria-hidden="true" /> Tambah Poin
                 </Button>
               </div>
@@ -1773,6 +1807,58 @@ export default function WorkshopForm({
               </div>
             )}
 
+            {/* Kebijakan & Kontak */}
+            {openSections.publish && (
+              <div className="space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50/90 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                    Kebijakan & Kontak Bantuan
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => toggleOptionalSection("publish")}
+                    className="cursor-pointer text-[11px] font-semibold text-text-muted hover:text-text-primary"
+                  >
+                    Sembunyikan
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="ws-refund" className={FIELD_LABEL_CLASS}>
+                      Kebijakan Batal & Refund
+                    </Label>
+                    <Input
+                      id="ws-refund"
+                      type="text"
+                      value={registration.refund_policy}
+                      onChange={(e) =>
+                        patchReg({ refund_policy: e.target.value })
+                      }
+                      placeholder="Tiket berbayar yang sudah dibeli tidak dapat dibatalkan atau direfund."
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="ws-contact" className={FIELD_LABEL_CLASS}>
+                      Nomor Telepon Bantuan
+                    </Label>
+                    <Input
+                      id="ws-contact"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={registration.support_contact}
+                      onChange={(e) =>
+                        patchReg({ support_contact: e.target.value })
+                      }
+                      placeholder="+62 812 3456 7890"
+                      className={FIELD_INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Fitur Operasional */}
             {openSections.operations && (
               <div className="p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/50 space-y-3">
@@ -1820,37 +1906,34 @@ export default function WorkshopForm({
               </div>
             )}
           </div>
-          <details className="space-y-3">
-            <summary className="cursor-pointer text-xs font-semibold">Membership peserta</summary>
-          {/* Membership Switch Card */}
           <div
-            className={`flex items-center justify-between gap-4 p-4 rounded-2xl border transition-colors ${
+            className={`flex items-center justify-between gap-4 rounded-xl border p-4 transition-colors ${
               registration.includes_membership
-                ? "bg-[#fff19c]/25 border-amber-400/60 dark:bg-[#A3E85A]/10 dark:border-[#A3E85A]/30"
-                : "bg-zinc-50/80 dark:bg-zinc-900/40 border-zinc-200/90 dark:border-zinc-800"
+                ? "border-zinc-950 bg-white dark:border-white dark:bg-zinc-950"
+                : "border-zinc-300 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950"
             }`}
           >
             <div className="space-y-0.5">
               <Label
                 htmlFor="ws-membership-switch"
-                className="text-xs font-bold text-text-primary cursor-pointer"
+                className="cursor-pointer text-sm font-bold text-zinc-950 dark:text-zinc-50"
               >
                 Termasuk membership Panggung Kreator
               </Label>
-              <p className="text-[11px] text-text-secondary">
+              <p id="ws-membership-help" className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
                 Peserta non-member otomatis menjadi member setelah pendaftaran terkonfirmasi.
               </p>
             </div>
             <Switch
               id="ws-membership-switch"
+              aria-describedby="ws-membership-help"
               checked={registration.includes_membership}
               onCheckedChange={(checked) =>
                 patchReg({ includes_membership: checked })
               }
-              className="cursor-pointer shrink-0"
+              className="shrink-0 cursor-pointer data-checked:bg-zinc-950 data-unchecked:bg-zinc-400 dark:data-checked:bg-white dark:data-unchecked:bg-zinc-600"
             />
           </div>
-          </details>
         </section>
 
         {/* Action Footer */}
@@ -1872,7 +1955,7 @@ export default function WorkshopForm({
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 sm:flex-initial sm:w-44 h-10 rounded-[10px] bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-[#A3E85A] dark:text-zinc-950 dark:hover:bg-[#A3E85A]/90 text-xs font-bold cursor-pointer disabled:opacity-50"
+              className="h-11 flex-1 cursor-pointer rounded-[10px] bg-zinc-950 text-sm font-bold text-white hover:bg-zinc-800 disabled:opacity-50 sm:w-44 sm:flex-initial dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               {isSubmitting ? (
                 <>
@@ -1932,10 +2015,9 @@ export default function WorkshopForm({
               <Image unoptimized src={registration.poster_url} alt={posterAlt || "Poster workshop"} width={800} height={600}
                 className="aspect-[4/3] w-full rounded-xl bg-bg-well object-contain" />
             ) : <p className="rounded-xl bg-bg-well p-6 text-center text-sm text-text-muted">Belum ada poster</p>}
-            <Button type="button" variant="outline" onClick={() => {
-              setOpenSections((prev) => ({ ...prev, publish: true }));
-              closePreview(true);
-            }}>{registration.poster_url ? "Edit poster" : "Tambahkan poster"}</Button>
+            <Button type="button" variant="outline" onClick={() => closePreview(true)}>
+              {registration.poster_url ? "Edit poster" : "Tambahkan poster"}
+            </Button>
           </div>
         )}
       </Modal>

@@ -1,186 +1,326 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import Script from "next/script";
-import { Button } from "@/components/ui/Button";
+import { useEffect, useRef, useState } from "react";
+import { Check, ExternalLink, Loader2, MapPin, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/label";
-import { googleMapsUrl, parseMapPoint, type WorkshopCoordinates } from "@/lib/events/workshop-details";
+import { geocodeLocationAction, type GeocodeResult } from "@/lib/actions/venue-actions";
+import { googleMapsUrl, type WorkshopCoordinates } from "@/lib/events/workshop-details";
 
-const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-const bandung = { lat: -6.9175, lng: 107.6191 };
+const DEFAULT_CENTER = { latitude: -6.9175, longitude: 107.6191 };
 
-function toMapPoint(point: WorkshopCoordinates | null) {
-  return point ? { lat: point.latitude, lng: point.longitude } : null;
-}
-
-export function WorkshopMapPicker({ value, onChange, venue = "", needsConfirmation = false }: {
+export function WorkshopMapPicker({
+  value,
+  onChange,
+  venue = "",
+  onSelectLocationName,
+}: {
   value: WorkshopCoordinates | null;
   onChange: (point: WorkshopCoordinates | null) => void;
   venue?: string;
-  needsConfirmation?: boolean;
+  onSelectLocationName?: (locationName: string) => void;
 }) {
-  const canvas = useRef<HTMLDivElement>(null);
-  const [typedPoint, setTypedPoint] = useState<string | null>(null);
-  const [search, setSearch] = useState<{ venue: string } | null>(null);
-  const [sdkReady, setSdkReady] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [searchMessage, setSearchMessage] = useState("");
-  const [map, setMap] = useState<google.maps.Map | null>(null);
-  const marker = useRef<google.maps.Circle | null>(null);
-  const pointVersion = useRef(0);
-  const currentPoint = useEffectEvent(() => value);
-  const selectPoint = useEffectEvent((point: google.maps.LatLng) => {
-    pointVersion.current++;
-    setTypedPoint(null);
-    onChange({ latitude: point.lat(), longitude: point.lng() });
-  });
-  const showMap = Boolean(search && mapsKey && !failed);
+  const [query, setQuery] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [selectedLabel, setSelectedLabel] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
+
+  const displayedQuery = query ?? venue;
 
   useEffect(() => {
-    if (!showMap || map) return;
-    const timer = window.setTimeout(() => setFailed(true), 15_000);
-    return () => window.clearTimeout(timer);
-  }, [showMap, map]);
-
-  useEffect(() => {
-    if (!showMap) return;
-    const globals = window as Window & { gm_authFailure?: () => void };
-    const previous = globals.gm_authFailure;
-    const onFailure = () => {
-      setFailed(true);
-      previous?.();
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
     };
-    globals.gm_authFailure = onFailure;
-    return () => { globals.gm_authFailure = previous; };
-  }, [showMap]);
-
-  useEffect(() => {
-    if (!showMap || !sdkReady || !canvas.current) return;
-    let active = true;
-    let listener: google.maps.MapsEventListener | undefined;
-    const element = canvas.current;
-    void (async () => {
-      const { Map, Circle } = await google.maps.importLibrary("maps") as google.maps.MapsLibrary;
-      if (!active) return;
-      const initial = toMapPoint(currentPoint());
-      const instance = new Map(element, {
-        center: initial ?? bandung,
-        zoom: initial ? 16 : 12,
-        gestureHandling: "cooperative",
-        streetViewControl: false,
-        mapTypeControl: false,
-      });
-      marker.current = new Circle({
-        map: instance, radius: 22, clickable: false, fillColor: "#1d4ed8",
-        fillOpacity: 0.8, strokeColor: "#fff", strokeWeight: 2,
-      });
-      listener = instance.addListener("click", (event: google.maps.MapMouseEvent) => {
-        if (event.latLng) selectPoint(event.latLng);
-      });
-      setMap(instance);
-    })().catch(() => { if (active) setFailed(true); });
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
-      active = false;
-      listener?.remove();
-      marker.current?.setMap(null);
-      marker.current = null;
-      element.replaceChildren();
+      document.removeEventListener("mousedown", handleClickOutside);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [showMap, sdkReady]);
+  }, []);
 
-  useEffect(() => {
-    if (!map || !marker.current) return;
-    const point = toMapPoint(value);
-    marker.current.setVisible(Boolean(point));
-    if (point) {
-      marker.current.setCenter(point);
-      map.panTo(point);
+  const runSearch = async (raw: string, autoPickSingle = false) => {
+    const trimmed = raw.trim();
+    if (trimmed.length < 3 && !/^https?:\/\//i.test(trimmed)) {
+      setSuggestions([]);
+      setDropdownOpen(false);
+      setIsSearching(false);
+      return;
     }
-  }, [map, value]);
 
-  useEffect(() => {
-    if (!showMap || !map || !search?.venue || search.venue !== venue) return;
-    let active = true;
-    const version = pointVersion.current;
-    void (async () => {
-      const { Geocoder } = await google.maps.importLibrary("geocoding") as google.maps.GeocodingLibrary;
-      if (!active) return;
-      const { results } = await new Geocoder().geocode({ address: search.venue, region: "id" });
-      if (active && pointVersion.current === version && results[0]) {
-        map.panTo(results[0].geometry.location);
-        map.setZoom(16);
+    const reqId = ++requestIdRef.current;
+    setIsSearching(true);
+    setErrorMessage("");
+
+    try {
+      const res = await geocodeLocationAction(trimmed);
+      if (reqId !== requestIdRef.current) return;
+
+      if (!res.success || res.results.length === 0) {
+        setSuggestions([]);
+        setDropdownOpen(false);
+        setErrorMessage(res.error || "Lokasi tidak ditemukan.");
+        return;
       }
-    })().catch(() => {
-      if (active && pointVersion.current === version) {
-        setSearchMessage("Lokasi tidak ditemukan. Geser peta atau tempel koordinat.");
+
+      if (autoPickSingle && res.results.length === 1) {
+        handlePickSuggestion(res.results[0]);
+        return;
       }
-    });
-    return () => { active = false; };
-  }, [map, search, showMap, venue]);
+
+      setSuggestions(res.results);
+      setActiveIndex(0);
+      setDropdownOpen(true);
+    } catch {
+      if (reqId !== requestIdRef.current) return;
+      setSuggestions([]);
+      setDropdownOpen(false);
+      setErrorMessage("Gagal mencari lokasi. Coba lagi.");
+    } finally {
+      if (reqId === requestIdRef.current) {
+        setIsSearching(false);
+      }
+    }
+  };
+
+  const handleInputChange = (nextValue: string) => {
+    setQuery(nextValue);
+    setErrorMessage("");
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+
+    const trimmed = nextValue.trim();
+    if (trimmed.length < 3 && !/^https?:\/\//i.test(trimmed)) {
+      requestIdRef.current++;
+      setSuggestions([]);
+      setDropdownOpen(false);
+      setIsSearching(false);
+      return;
+    }
+
+    setIsSearching(true);
+    debounceRef.current = setTimeout(() => {
+      void runSearch(trimmed, /^https?:\/\//i.test(trimmed));
+    }, 450);
+  };
+
+  const handlePickSuggestion = (item: GeocodeResult) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    requestIdRef.current++;
+    onChange({ latitude: item.latitude, longitude: item.longitude });
+    setSelectedLabel(item.address || item.name);
+    setQuery(item.name);
+    setSuggestions([]);
+    setDropdownOpen(false);
+    setActiveIndex(-1);
+    setIsSearching(false);
+    setErrorMessage("");
+    if (onSelectLocationName) {
+      onSelectLocationName(item.name);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" && dropdownOpen && suggestions.length > 0) {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % suggestions.length);
+    } else if (e.key === "ArrowUp" && dropdownOpen && suggestions.length > 0) {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev <= 0 ? suggestions.length - 1 : prev - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (dropdownOpen && activeIndex >= 0 && suggestions[activeIndex]) {
+        handlePickSuggestion(suggestions[activeIndex]);
+      } else {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        void runSearch(displayedQuery, true);
+      }
+    } else if (e.key === "Escape") {
+      setDropdownOpen(false);
+    }
+  };
 
   const mapsUrl = googleMapsUrl(value);
-  const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue || "Bandung")}`;
+  const embedUrl = value
+    ? `https://maps.google.com/maps?q=${value.latitude},${value.longitude}&z=16&output=embed`
+    : `https://maps.google.com/maps?q=${DEFAULT_CENTER.latitude},${DEFAULT_CENTER.longitude}&z=12&output=embed`;
+
   return (
-    <div className="space-y-3">
-      <div>
-        <Label htmlFor="ws-map-point">Titik Google Maps</Label>
-        <Input
-          id="ws-map-point"
-          value={typedPoint ?? (value ? `${value.latitude}, ${value.longitude}` : "")}
-          placeholder="-6.9175, 107.6191"
-          aria-describedby="ws-map-help"
-          aria-invalid={needsConfirmation || Boolean(typedPoint && !value)}
-          onChange={(event) => {
-            pointVersion.current++;
-            setTypedPoint(event.target.value);
-            onChange(parseMapPoint(event.target.value));
-          }}
-        />
-        <p id="ws-map-help" className="mt-1 text-xs text-text-muted">
-          Pilih satu titik di peta atau tempel pasangan koordinat dari Google Maps.
-        </p>
-      </div>
-      {needsConfirmation && value && (
-        <div className="flex flex-wrap items-center gap-2 text-xs" role="status">
-          Venue berubah. Pilih ulang titik atau konfirmasi titik sebelumnya.
-          <Button type="button" variant="outline" size="sm" onClick={() => onChange(value)}>
-            Pakai titik ini
-          </Button>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={() => {
-          setSearchMessage("");
-          setSearch({ venue });
-        }}>
-          Cari lokasi di peta
-        </Button>
-        <a href={searchUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline">
-          Cari venue di Google Maps
-        </a>
-        {mapsUrl && <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline">
-          Buka di Google Maps
-        </a>}
-      </div>
-      {showMap && (
-        <>
-          <Script
-            id="workshop-google-maps"
-            src={`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(mapsKey!)}&v=weekly`}
-            onReady={() => setSdkReady(true)}
-            onError={() => setFailed(true)}
+    <div ref={containerRef} className="space-y-3">
+      <div className="relative">
+        <Label
+          htmlFor="ws-map-point"
+          className="mb-2 block text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+        >
+          Cari Lokasi di Google Maps <span className="text-red-500">*</span>
+        </Label>
+
+        <div className="relative flex items-center">
+          <Search
+            size={15}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 text-zinc-400"
           />
-          <div ref={canvas} aria-label="Peta pemilih titik workshop" className="h-64 w-full rounded-xl bg-bg-well" />
-          {!map && <p role="status" className="text-xs text-text-muted">Memuat peta…</p>}
-        </>
-      )}
-      {search && (!mapsKey || failed) && (
-        <p role="status" className="text-xs text-text-muted">
-          Peta tidak tersedia. Buka Google Maps dan tempel koordinatnya di sini.
-        </p>
-      )}
-      {searchMessage && <p role="status" className="text-xs text-text-muted">{searchMessage}</p>}
+          <Input
+            id="ws-map-point"
+            type="text"
+            role="combobox"
+            aria-expanded={dropdownOpen && suggestions.length > 0}
+            aria-controls="ws-map-suggestions"
+            aria-autocomplete="list"
+            value={displayedQuery}
+            onFocus={() => {
+              if (suggestions.length > 0) {
+                setDropdownOpen(true);
+              } else if (displayedQuery.trim().length >= 3 && !value) {
+                void runSearch(displayedQuery);
+              }
+            }}
+            onChange={(e) => handleInputChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Ketik nama tempat atau alamat (mis. Gedung Sate Bandung)..."
+            className="h-11 rounded-[10px] border-zinc-300/90 bg-white pr-10 pl-10 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus-visible:border-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-950/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus-visible:border-white dark:focus-visible:ring-white/20"
+          />
+          <div className="absolute right-2.5 flex items-center">
+            {isSearching ? (
+              <Loader2
+                size={15}
+                className="animate-spin text-zinc-500"
+                aria-label="Mencari saran lokasi"
+              />
+            ) : displayedQuery ? (
+              <button
+                type="button"
+                aria-label="Hapus pencarian lokasi"
+                onClick={() => {
+                  setQuery("");
+                  setSuggestions([]);
+                  setDropdownOpen(false);
+                  setErrorMessage("");
+                }}
+                className="flex size-7 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-800 dark:hover:text-white"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {dropdownOpen && suggestions.length > 0 && (
+          <ul
+            id="ws-map-suggestions"
+            role="listbox"
+            className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-950"
+          >
+            {suggestions.map((item, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <li key={`${item.latitude}-${item.longitude}-${idx}`} role="option" aria-selected={isActive}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => handlePickSuggestion(item)}
+                    className={`flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors ${
+                      isActive
+                        ? "bg-zinc-100 dark:bg-zinc-900"
+                        : "hover:bg-zinc-50 dark:hover:bg-zinc-900/70"
+                    }`}
+                  >
+                    <MapPin
+                      size={15}
+                      className="mt-0.5 shrink-0 text-zinc-950 dark:text-white"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-zinc-950 dark:text-white">
+                        {item.name}
+                      </p>
+                      <p className="line-clamp-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {item.address}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {errorMessage && (
+          <p role="status" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+            {errorMessage}
+          </p>
+        )}
+      </div>
+
+      {/* Peta Google Maps selalu tampil di bawah input */}
+      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="relative bg-zinc-100 dark:bg-zinc-900">
+          <iframe
+            title="Peta lokasi Google Maps"
+            src={embedUrl}
+            width={640}
+            height={240}
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+            className="h-60 w-full border-0"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 px-3.5 py-2.5 dark:border-zinc-800">
+          {value && mapsUrl ? (
+            <>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950">
+                  <Check size={11} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-zinc-950 dark:text-white">
+                    {selectedLabel || venue || "Titik lokasi terpilih"}
+                  </p>
+                  <p className="font-mono text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
+                    {value.latitude.toFixed(6)}, {value.longitude.toFixed(6)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                >
+                  <span>Buka Maps</span>
+                  <ExternalLink size={11} aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Reset titik Google Maps"
+                  onClick={() => {
+                    onChange(null);
+                    setSelectedLabel("");
+                  }}
+                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Ketik nama tempat atau alamat di kolom atas, lalu pilih dari saran lokasi untuk menandai titik peta secara otomatis.
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
