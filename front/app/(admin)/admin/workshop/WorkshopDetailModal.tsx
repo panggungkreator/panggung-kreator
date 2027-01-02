@@ -24,6 +24,7 @@ import {
   toggleEventPublicCheckoutAction,
   updateTicketedEventStatusAction,
 } from "@/lib/actions/event-actions";
+import { getPublicSiteHref } from "@/lib/utils/url";
 import type { EventSpeaker } from "@/lib/events/catalog";
 import type { WorkshopPaymentMode } from "@/lib/events/workshop-details";
 import type { WorkshopParticipantPreview } from "./WorkshopParticipantsModal";
@@ -540,14 +541,15 @@ export function WorkshopDetailModal({
               )}
 
               {status !== "draft" && (
-                <Link
-                  href={`/acara/${rendered.slug}`}
+                <a
+                  href={getPublicSiteHref(`/acara/${rendered.slug}`)}
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 text-xs font-bold text-zinc-900 hover:bg-zinc-100 transition-colors dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                 >
                   <ExternalLink size={13} aria-hidden="true" />
                   <span>Lihat Halaman Publik</span>
-                </Link>
+                </a>
               )}
             </div>
           </div>

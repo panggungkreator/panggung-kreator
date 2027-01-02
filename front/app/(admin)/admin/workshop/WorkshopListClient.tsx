@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import AdminPagination from "@/components/admin/AdminPagination";
 import { publishTicketedEventAction } from "@/lib/actions/event-actions";
+import { getPublicSiteHref } from "@/lib/utils/url";
 import {
   WorkshopDetailModal,
   type WorkshopDetailModalItem,
@@ -462,15 +463,16 @@ export default function WorkshopListClient({
                           <span>Terbit</span>
                         </button>
                       ) : (
-                        <Link
-                          href={`/acara/${item.slug}`}
+                        <a
+                          href={getPublicSiteHref(`/acara/${item.slug}`)}
                           target="_blank"
+                          rel="noopener noreferrer"
                           title="Buka halaman publik"
                           aria-label={`Buka halaman publik ${item.title}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-950 text-white hover:bg-zinc-800 transition-colors dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                         >
                           <ExternalLink size={13} aria-hidden="true" />
-                        </Link>
+                        </a>
                       )}
                     </div>
                   </div>

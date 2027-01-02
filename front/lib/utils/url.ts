@@ -3,6 +3,18 @@ export const PUBLIC_SITE_URL = `https://www.${PUBLIC_ROOT_DOMAIN}`;
 export const DEFAULT_ADMIN_URL = `https://admin.${PUBLIC_ROOT_DOMAIN}`;
 
 /**
+ * Membangun URL halaman publik situs utama (https://panggungkreator.com/...).
+ * Saat dijalankan di localhost / IP lokal tetap memakai path relatif agar nyaman untuk pengembangan.
+ */
+export function getPublicSiteHref(path: string): string {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  if (typeof window !== "undefined" && isLocalOrIpHost(window.location.hostname)) {
+    return normalizedPath;
+  }
+  return `https://${PUBLIC_ROOT_DOMAIN}${normalizedPath}`;
+}
+
+/**
  * Helper terpusat untuk mendapatkan Public Origin URL secara akurat,
  * baik di lingkungan Localhost maupun Production di belakang Reverse Proxy (Nginx / Cloudflare / PM2 / Vercel).
  */
