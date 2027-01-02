@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { PartnerLogoImage } from "@/components/partners/PartnerLogoImage";
 import {
   resolveSafePartnerHref,
   type HomePartnerHighlight,
@@ -43,14 +44,18 @@ export function KolaborasiPartners({
           </h2>
         </div>
 
-        <ul className={styles.partnerStrip}>
+        <ul
+          className={styles.partnerStrip}
+          data-count={partners.length <= 3 ? String(partners.length) : "many"}
+        >
           {partners.map((partner) => {
             const safeHref = resolveSafePartnerHref(partner);
             const showLogo = Boolean(partner.logo_url && !failedLogos[partner.id]);
 
             const content = showLogo && partner.logo_url ? (
               <span className={styles.partnerLogoWrap}>
-                <img
+                <PartnerLogoImage
+                  key={partner.logo_url}
                   src={partner.logo_url}
                   alt={partner.name}
                   width={240}

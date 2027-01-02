@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { ArrowDown } from "lucide-react";
+import { PartnerLogoImage } from "@/components/partners/PartnerLogoImage";
 import type { HomePartnerHighlight } from "@/lib/events/home-agenda";
 import styles from "./home.module.css";
 
@@ -33,16 +33,19 @@ export function PartnerRosterSection({ partners }: PartnerRosterSectionProps) {
           </h2>
         </div>
 
-        <div className={styles.rosterStrip}>
+        <div
+          className={styles.rosterStrip}
+          data-count={partners.length <= 3 ? String(partners.length) : "many"}
+        >
           {partners.map((partner) => {
             const href = getPartnerHref(partner);
             const inner = partner.logo_url ? (
-              <Image
-                unoptimized
+              <PartnerLogoImage
+                key={partner.logo_url}
                 src={partner.logo_url}
                 alt={partner.name}
-                width={180}
-                height={72}
+                width={260}
+                height={96}
                 className={styles.rosterLogoImg}
               />
             ) : (

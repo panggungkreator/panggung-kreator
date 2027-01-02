@@ -46,6 +46,7 @@ export default async function PartnerPage() {
     name: p.name,
     type: p.type || "kafe",
     logo_url: p.logo_url || "",
+    logo_dark_white: typeof p.logo_dark_white === "boolean" ? p.logo_dark_white : null,
     website_url: p.website_url || "",
     instagram_url: p.instagram_url || "",
     contact_person: p.contact_person || "",

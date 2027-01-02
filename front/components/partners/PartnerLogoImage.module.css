@@ -1,0 +1,34 @@
+:global(.dark) .white {
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+:global(.dark) .detailed {
+  filter: saturate(8) grayscale(1) invert(1) contrast(1.4);
+  mix-blend-mode: screen;
+  opacity: 0.92;
+}
+
+:global(.dark) .darkBadge {
+  filter: grayscale(1) contrast(3);
+  mix-blend-mode: screen;
+  opacity: 0.92;
+}
+
+:global(.dark) .lightBackground {
+  filter: grayscale(1) invert(1) brightness(4) contrast(1.4);
+  mix-blend-mode: screen;
+  opacity: 0.92;
+}
+
+:global(.dark) .darkBackground {
+  filter: grayscale(1) brightness(2) contrast(3);
+  mix-blend-mode: screen;
+  opacity: 0.92;
+}
+
+:global(.dark) .darkBackground[src$="/partner_1798862332351_fel3l.webp"] {
+  clip-path: inset(9% 9% 15%);
+  scale: 1.6;
+  translate: 0 6%;
+}

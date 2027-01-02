@@ -2134,33 +2134,78 @@
 }
 
 .rosterStrip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: clamp(28px, 4.5vw, 56px);
+  --roster-line: rgba(15, 15, 15, 0.1);
+  --roster-cell: rgba(255, 255, 255, 0.72);
+  --roster-cell-hover: #ffffff;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 1px 0 0 1px;
+  max-width: 1120px;
+  margin-inline: auto;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--roster-line);
+  background: var(--roster-cell);
+}
+
+.rosterStrip[data-count="1"] {
+  grid-template-columns: minmax(260px, 380px);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.rosterStrip[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(240px, 360px));
+  width: fit-content;
+  max-width: 100%;
+}
+
+.rosterStrip[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 340px));
+  width: fit-content;
+  max-width: 100%;
+}
+
+:global(.dark) .homeRoot .rosterStrip {
+  --roster-line: rgba(255, 255, 255, 0.1);
+  --roster-cell: rgba(255, 255, 255, 0.025);
+  --roster-cell-hover: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+
+:global(.dark) .homeRoot .rosterLogoItem:hover .rosterLogoImg {
+  opacity: 1;
 }
 
 .rosterLogoItem {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
+  min-height: clamp(132px, 14vw, 172px);
+  padding: clamp(24px, 3vw, 38px) clamp(20px, 2.6vw, 34px);
+  margin: -1px 0 0 -1px;
+  border: 1px solid var(--roster-line);
+  background: var(--roster-cell);
   text-decoration: none;
+  transition: background-color 180ms ease;
+}
+
+.rosterLogoItem:hover {
+  background: var(--roster-cell-hover);
+}
+
+.rosterLogoItem:hover .rosterLogoImg {
+  transform: scale(1.03);
 }
 
 .rosterLogoImg {
-  height: clamp(54px, 6vw, 76px);
+  height: clamp(64px, 7vw, 90px);
   width: auto;
-  max-width: 210px;
+  max-width: min(100%, 260px);
   object-fit: contain;
-  mix-blend-mode: multiply;
-}
-
-:global(.dark) .homeRoot .rosterLogoImg {
-  mix-blend-mode: normal;
-  border-radius: 10px;
-  padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.94);
+  display: block;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .rosterWordmark {
@@ -3376,12 +3421,27 @@
   }
 
   .rosterStrip {
-    gap: 24px 32px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rosterStrip[data-count="1"] {
+    grid-template-columns: minmax(0, 320px);
+  }
+
+  .rosterStrip[data-count="2"],
+  .rosterStrip[data-count="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .rosterLogoItem {
+    min-height: 112px;
+    padding: 20px 16px;
   }
 
   .rosterLogoImg {
-    height: 68px;
-    max-width: 220px;
+    height: 56px;
+    max-width: 100%;
   }
 
   .collabActions {

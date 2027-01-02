@@ -14,6 +14,18 @@ export const PUBLIC_PARTNER_COLUMNS = [
   "name",
   "type",
   "logo_url",
+  "logo_dark_white",
+  "description",
+  "website_url",
+  "instagram_url",
+  "is_featured",
+].join(", ");
+
+export const PUBLIC_PARTNER_COLUMNS_LEGACY = [
+  "id",
+  "name",
+  "type",
+  "logo_url",
   "description",
   "website_url",
   "instagram_url",
@@ -27,6 +39,7 @@ export interface RawPartnerRow {
   name?: unknown;
   type?: unknown;
   logo_url?: unknown;
+  logo_dark_white?: unknown;
   description?: unknown;
   website_url?: unknown;
   instagram_url?: unknown;
@@ -71,6 +84,8 @@ export function mapPublicPartners(
           ? row.type.trim().toLowerCase()
           : "lainnya",
       logo_url: sanitizePartnerLogoUrl(row.logo_url),
+      logo_dark_white:
+        typeof row.logo_dark_white === "boolean" ? row.logo_dark_white : null,
       description,
       website_url: sanitizePartnerExternalUrl(row.website_url),
       instagram_url: sanitizePartnerInstagramUrl(row.instagram_url),
@@ -97,13 +112,25 @@ export async function listPublicPartners(
 ): Promise<PublicPartnersResult> {
   try {
     const supabase = injectedClient ?? (await createClient());
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("partners")
       .select(PUBLIC_PARTNER_COLUMNS)
       .eq("is_active", true)
-      .order("is_featured", { ascending: false })
       .order("order_index", { ascending: true })
+      .order("is_featured", { ascending: false })
       .limit(PUBLIC_PARTNERS_LIMIT);
+
+    if (error && /logo_dark_white/i.test(error.message)) {
+      const fallback = await supabase
+        .from("partners")
+        .select(PUBLIC_PARTNER_COLUMNS_LEGACY)
+        .eq("is_active", true)
+        .order("order_index", { ascending: true })
+        .order("is_featured", { ascending: false })
+        .limit(PUBLIC_PARTNERS_LIMIT);
+      data = fallback.data as typeof data;
+      error = fallback.error;
+    }
 
     if (error) {
       console.error("[listPublicPartners] query error:", error.message);

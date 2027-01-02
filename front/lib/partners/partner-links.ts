@@ -3,6 +3,7 @@ export interface HomePartnerHighlight {
   name: string;
   type: string;
   logo_url: string | null;
+  logo_dark_white?: boolean | null;
   description: string;
   website_url?: string | null;
   instagram_url?: string | null;

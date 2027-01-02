@@ -22,7 +22,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { compressImageLossless } from "@/lib/utils/image-compress";
+import {
+  addDarkBackgroundToLogo,
+  analyzeLogoVisual,
+  compressImageLossless,
+  invertImageToDark,
+} from "@/lib/utils/image-compress";
 import { deleteStorageFile } from "@/lib/supabase/storage-cleanup";
 import { STANDARD_IMAGE_MAX_SIZE_MB } from "@/components/admin/AdminImageUpload";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -74,6 +79,7 @@ interface Partner {
   name: string;
   type: string;
   logo_url?: string;
+  logo_dark_white?: boolean;
   website_url: string;
   instagram_url: string;
   contact_person: string;
@@ -157,12 +163,18 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
   const [description, setDescription] = useState(initialPartner?.description || "");
   const [isActive, setIsActive] = useState(initialPartner?.is_active ?? true);
 
-  // Logo upload & compression states
+  // Logo upload & compression states (1 file + CSS dark mode flag)
   const logoInputRef = React.useRef<HTMLInputElement>(null);
   const [existingLogo, setExistingLogo] = useState<string>(initialPartner?.logo_url || "");
+  const [originalLogoFile, setOriginalLogoFile] = useState<File | null>(null);
   const [newLogoFile, setNewLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>(initialPartner?.logo_url || "");
   const [isCompressingLogo, setIsCompressingLogo] = useState(false);
+  const [isTransformingLogo, setIsTransformingLogo] = useState(false);
+  const [logoTreatment, setLogoTreatment] = useState<"original" | "dark-bg" | "invert">("original");
+  const [logoDarkWhite, setLogoDarkWhite] = useState<boolean>(
+    initialPartner?.logo_dark_white !== false
+  );
   const [isDraggingLogo, setIsDraggingLogo] = useState(false);
   const [logoMeta, setLogoMeta] = useState<string>("");
   const [logoError, setLogoError] = useState<string>("");
@@ -196,7 +208,23 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
     };
   }, [logoPreview]);
 
-  // Process selected or dropped logo file with visually-lossless compression
+  const fetchExistingLogoAsFile = async (): Promise<File | null> => {
+    if (originalLogoFile) return originalLogoFile;
+    if (!existingLogo) return null;
+    const response = await fetch(existingLogo);
+    if (!response.ok) {
+      throw new Error("Gagal mengambil file logo yang tersimpan.");
+    }
+    const blob = await response.blob();
+    const ext = blob.type.split("/")[1]?.replace("svg+xml", "svg") || "webp";
+    const file = new File([blob], `partner-logo.${ext}`, {
+      type: blob.type || "image/webp",
+    });
+    setOriginalLogoFile(file);
+    return file;
+  };
+
+  // Process selected or dropped logo file (1 file + auto CSS dark mode flag)
   const processLogoFile = async (file: File | undefined) => {
     if (!file) return;
     setLogoError("");
@@ -224,10 +252,7 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
         quality: 0.92,
       });
 
-      // Pertahankan file asli jika hasil kompresi lebih besar
-      const finalFile =
-        result.file.size <= file.size ? result.file : file;
-
+      const finalFile = result.file.size <= file.size ? result.file : file;
       if (finalFile.size > maxBytes) {
         throw new Error(`Ukuran hasil gambar melebihi batas ${STANDARD_IMAGE_MAX_SIZE_MB}MB.`);
       }
@@ -243,16 +268,105 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
           ? ` · hemat ${Math.max(1, Math.round((1 - finalFile.size / file.size) * 100))}%`
           : "";
 
-      setNewLogoFile(finalFile);
-      setLogoPreview(URL.createObjectURL(finalFile));
-      setLogoMeta(`${formatFileSize(finalFile.size)} · ${formatLabel}${savedText}`);
-      toast.success(`Logo siap diunggah (${formatFileSize(finalFile.size)} · ${formatLabel})`);
+      setOriginalLogoFile(finalFile);
+
+      const { hasTransparency, isPredominantlyLight } = await analyzeLogoVisual(finalFile);
+
+      if (isPredominantlyLight) {
+        // Logo putih transparan: ubah ke hitam transparan agar tajam di Light Mode & otomatis putih via CSS di Dark Mode (hanya 1 file!)
+        const invertedFile = await invertImageToDark(finalFile, {
+          maxWidth: 1600,
+          maxHeight: 1600,
+          quality: 0.92,
+        });
+        setNewLogoFile(invertedFile);
+        setLogoTreatment("invert");
+        setLogoDarkWhite(true);
+        setLogoPreview(URL.createObjectURL(invertedFile));
+        setLogoMeta(`${formatFileSize(invertedFile.size)} · WebP · Hitam`);
+        toast.success("Logo putih disesuaikan untuk Light Mode & otomatis tampil putih di Dark Mode.");
+      } else {
+        setNewLogoFile(finalFile);
+        setLogoTreatment("original");
+        setLogoDarkWhite(hasTransparency);
+        setLogoPreview(URL.createObjectURL(finalFile));
+        setLogoMeta(`${formatFileSize(finalFile.size)} · ${formatLabel}${savedText}`);
+        toast.success(
+          hasTransparency
+            ? `Logo siap (${formatFileSize(finalFile.size)}) · otomatis putih di Dark Mode`
+            : `Logo siap diunggah (${formatFileSize(finalFile.size)} · ${formatLabel})`
+        );
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal memproses logo.";
       setLogoError(msg);
       toast.error(msg);
     } finally {
       setIsCompressingLogo(false);
+    }
+  };
+
+  const handleApplyLogoTreatment = async (mode: "original" | "dark-bg" | "invert") => {
+    if (isTransformingLogo || mode === logoTreatment) return;
+    if (!originalLogoFile && !existingLogo) return;
+    setLogoError("");
+
+    if (mode === "original") {
+      if (originalLogoFile) {
+        const formatLabel =
+          originalLogoFile.type === "image/webp"
+            ? "WebP"
+            : originalLogoFile.type === "image/svg+xml"
+              ? "SVG"
+              : "Asli";
+        setNewLogoFile(originalLogoFile);
+        setLogoTreatment("original");
+        setLogoPreview(URL.createObjectURL(originalLogoFile));
+        setLogoMeta(`${formatFileSize(originalLogoFile.size)} · ${formatLabel}`);
+      } else if (existingLogo) {
+        setNewLogoFile(null);
+        setLogoTreatment("original");
+        setLogoPreview(existingLogo);
+        setLogoMeta("");
+      }
+      return;
+    }
+
+    setIsTransformingLogo(true);
+    try {
+      const sourceFile = await fetchExistingLogoAsFile();
+      if (!sourceFile) return;
+
+      if (mode === "dark-bg") {
+        const darkBgFile = await addDarkBackgroundToLogo(sourceFile, {
+          backgroundColor: "#1a1a1a",
+          maxWidth: 1600,
+          maxHeight: 1600,
+          quality: 0.92,
+        });
+        setNewLogoFile(darkBgFile);
+        setLogoTreatment("dark-bg");
+        setLogoDarkWhite(false);
+        setLogoPreview(URL.createObjectURL(darkBgFile));
+        setLogoMeta(`${formatFileSize(darkBgFile.size)} · Latar #1a1a1a`);
+      } else {
+        const invertedFile = await invertImageToDark(sourceFile, {
+          maxWidth: 1600,
+          maxHeight: 1600,
+          quality: 0.92,
+        });
+        setNewLogoFile(invertedFile);
+        setLogoTreatment("invert");
+        setLogoDarkWhite(true);
+        setLogoPreview(URL.createObjectURL(invertedFile));
+        setLogoMeta(`${formatFileSize(invertedFile.size)} · Hitam`);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal memproses tampilan logo.";
+      setLogoError(msg);
+      toast.error(msg);
+    } finally {
+      setIsTransformingLogo(false);
     }
   };
 
@@ -287,9 +401,12 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
     if (logoPreview && logoPreview.startsWith("blob:")) {
       URL.revokeObjectURL(logoPreview);
     }
+    setOriginalLogoFile(null);
     setNewLogoFile(null);
     setLogoPreview("");
     setExistingLogo("");
+    setLogoTreatment("original");
+    setLogoDarkWhite(true);
     setLogoMeta("");
     setLogoError("");
   };
@@ -384,7 +501,7 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
     try {
       let finalLogoUrl = existingLogo;
 
-      // 1. Unggah logo baru terlebih dahulu (jangan hapus logo lama sebelum simpan DB berhasil)
+      // 1. Unggah 1 file logo saja (hemat storage; versi putih dark mode memakai CSS filter)
       if (newLogoFile) {
         const ext = newLogoFile.name.split(".").pop()?.toLowerCase() || "webp";
         const fileName = `partner_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
@@ -398,7 +515,6 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
           });
 
         if (uploadError) {
-          console.error("Gagal mengunggah logo partner:", uploadError);
           throw new Error("Gagal mengunggah logo: " + uploadError.message);
         }
 
@@ -418,6 +534,7 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
           name: name.trim(),
           type: type,
           logo_url: finalLogoUrl,
+          logo_dark_white: logoDarkWhite,
           website_url: websiteUrl.trim(),
           instagram_url: instagramUrl.trim().replace(/^@/, ""),
           contact_person: contactPerson.trim(),
@@ -429,14 +546,13 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
       );
 
       if (!res.success) {
-        // Jika simpan DB gagal, bersihkan unggahan baru dan pertahankan logo lama
         if (uploadedLogoUrl) {
           await deleteStorageFile(supabase, uploadedLogoUrl);
         }
         throw new Error(res.error || "Gagal menyimpan data partner.");
       }
 
-      // 3. Setelah simpan DB berhasil, bersihkan logo lama yang sudah diganti atau dilepas
+      // 3. Setelah simpan DB berhasil, bersihkan file lama yang sudah diganti/dilepas
       if (initialPartner?.logo_url && initialPartner.logo_url !== finalLogoUrl) {
         await deleteStorageFile(supabase, initialPartner.logo_url);
       }
@@ -447,6 +563,9 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
       router.push("/admin/partner");
       router.refresh();
     } catch (err: unknown) {
+      if (uploadedLogoUrl) {
+        await deleteStorageFile(supabase, uploadedLogoUrl);
+      }
       console.error(err);
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan.";
       setFormError(msg);
@@ -508,58 +627,157 @@ export default function AddPartnerClient({ initialPartner, venues = [] }: AddPar
             />
 
             {logoPreview ? (
-              <div
-                onDragOver={handleLogoDragOver}
-                onDragEnter={handleLogoDragOver}
-                onDragLeave={handleLogoDragLeave}
-                onDrop={handleLogoDrop}
-                className={`relative rounded-xl overflow-hidden border h-44 w-full bg-white dark:bg-zinc-950 flex items-center justify-center p-4 transition-colors ${
-                  isDraggingLogo
-                    ? "border-2 border-zinc-950 bg-zinc-100/80 dark:border-white dark:bg-zinc-900"
-                    : "border-zinc-300/90 dark:border-zinc-700"
-                }`}
-              >
-                <img
-                  src={logoPreview}
-                  alt="Preview Logo"
-                  className="w-full h-full object-contain"
-                />
-                {isCompressingLogo && (
-                  <div className="absolute inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center text-white">
-                    <Loader2 className="w-6 h-6 animate-spin" />
+              <div className="space-y-3">
+                {/* Pratinjau berdampingan Light Mode & Dark Mode (1 file, CSS filter) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Light Mode Preview */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                        Light Mode
+                      </span>
+                      <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">
+                        {logoMeta || "Tersimpan"}
+                      </span>
+                    </div>
+                    <div
+                      onDragOver={handleLogoDragOver}
+                      onDragEnter={handleLogoDragOver}
+                      onDragLeave={handleLogoDragLeave}
+                      onDrop={handleLogoDrop}
+                      className={`relative rounded-xl overflow-hidden border h-36 w-full bg-white flex items-center justify-center p-4 transition-colors ${
+                        isDraggingLogo
+                          ? "border-2 border-zinc-950"
+                          : "border-zinc-300/90 dark:border-zinc-700"
+                      }`}
+                    >
+                      <img
+                        src={logoPreview}
+                        alt="Preview Logo Light Mode"
+                        className="w-full h-full object-contain"
+                      />
+                      {(isCompressingLogo || isTransformingLogo) && (
+                        <div className="absolute inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center text-white">
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        </div>
+                      )}
+                      {isDraggingLogo && !isCompressingLogo && !isTransformingLogo && (
+                        <div className="absolute inset-0 bg-zinc-950/70 flex items-center justify-center text-white text-xs font-bold">
+                          Lepaskan untuk ganti logo
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      role="group"
+                      aria-label="Mode logo Light Mode"
+                      className="inline-flex w-full items-center gap-1 rounded-lg border border-zinc-200/90 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-950"
+                    >
+                      {(
+                        [
+                          { id: "original", label: "Asli" },
+                          { id: "dark-bg", label: "Latar #1a1a1a" },
+                          { id: "invert", label: "Hitam" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = logoTreatment === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={isCompressingLogo || isTransformingLogo}
+                            onClick={() => void handleApplyLogoTreatment(opt.id)}
+                            className={`flex-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                              active
+                                ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                                : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                )}
-                {isDraggingLogo && !isCompressingLogo && (
-                  <div className="absolute inset-0 bg-zinc-950/70 flex items-center justify-center text-white text-xs font-bold">
-                    Lepaskan gambar untuk mengganti logo
+
+                  {/* Dark Mode Preview (CSS brightness-0 invert — tanpa file tambahan) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                        Dark Mode
+                      </span>
+                      <span className="text-zinc-500 dark:text-zinc-400">
+                        {logoDarkWhite ? "Putih (CSS)" : "Warna Asli"}
+                      </span>
+                    </div>
+                    <div className="relative rounded-xl overflow-hidden border border-zinc-800 h-36 w-full bg-[#111114] flex items-center justify-center p-4">
+                      <img
+                        src={logoPreview}
+                        alt="Preview Logo Dark Mode"
+                        className={`w-full h-full object-contain transition-all ${
+                          logoDarkWhite ? "brightness-0 invert opacity-95" : ""
+                        }`}
+                      />
+                    </div>
+                    <div
+                      role="group"
+                      aria-label="Mode logo Dark Mode"
+                      className="inline-flex w-full items-center gap-1 rounded-lg border border-zinc-200/90 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-950"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={logoDarkWhite}
+                        onClick={() => setLogoDarkWhite(true)}
+                        className={`flex-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          logoDarkWhite
+                            ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                            : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                        }`}
+                      >
+                        Putih (CSS)
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={!logoDarkWhite}
+                        onClick={() => setLogoDarkWhite(false)}
+                        className={`flex-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          !logoDarkWhite
+                            ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+                            : "text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                        }`}
+                      >
+                        Warna Asli
+                      </button>
+                    </div>
                   </div>
-                )}
-                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isCompressingLogo}
-                    onClick={() => logoInputRef.current?.click()}
-                    className="h-8 px-3 rounded-lg bg-zinc-950/85 hover:bg-zinc-950 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload size={12} aria-hidden="true" />
-                    <span>Ganti</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isCompressingLogo}
-                    onClick={handleRemoveLogo}
-                    aria-label="Hapus logo"
-                    className="h-8 w-8 bg-zinc-950/85 hover:bg-red-600 text-white rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-                    title="Hapus logo"
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </button>
                 </div>
-                {logoMeta && (
-                  <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-zinc-950/80 text-white text-[10px] font-medium tabular-nums">
-                    {logoMeta}
-                  </span>
-                )}
+
+                {/* Aksi Ganti / Hapus Logo */}
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Hanya 1 file di Storage — versi putih Dark Mode otomatis pakai CSS.
+                  </p>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isCompressingLogo || isTransformingLogo}
+                      onClick={() => logoInputRef.current?.click()}
+                      className="h-8 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:border-zinc-950 text-zinc-900 dark:text-zinc-100 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <Upload size={12} aria-hidden="true" />
+                      <span>Ganti Logo</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCompressingLogo || isTransformingLogo}
+                      onClick={handleRemoveLogo}
+                      className="h-8 px-2.5 rounded-lg border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <X size={12} aria-hidden="true" />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             ) : (
               <div

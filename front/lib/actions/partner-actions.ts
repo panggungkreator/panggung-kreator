@@ -12,6 +12,7 @@ export async function savePartnerAction(
     name: string;
     type: string;
     logo_url?: string;
+    logo_dark_white?: boolean;
     website_url?: string;
     instagram_url?: string;
     contact_person?: string;
@@ -55,6 +56,7 @@ export async function savePartnerAction(
     name: data.name.trim(),
     type: data.type || "kafe",
     logo_url: data.logo_url || "",
+    logo_dark_white: data.logo_dark_white ?? true,
     website_url: data.website_url?.trim() || "",
     instagram_url: data.instagram_url?.trim() || "",
     contact_person: data.contact_person?.trim() || "",
@@ -77,18 +79,20 @@ export async function savePartnerAction(
   }
 
   const { error } = await syncDualOperation(async (client) => {
-    if (id) {
-      const { error: err } = await client
-        .from("partners")
-        .update(payload)
-        .eq("id", id);
-      if (err) throw err;
-    } else {
-      const { error: err } = await client
-        .from("partners")
-        .insert([payload]);
-      if (err) throw err;
+    const runWrite = async (row: Record<string, unknown>) => {
+      if (id) {
+        return client.from("partners").update(row).eq("id", id);
+      }
+      return client.from("partners").insert([row]);
+    };
+
+    let res = await runWrite(payload);
+    if (res.error && /logo_dark_white/i.test(res.error.message)) {
+      const { logo_dark_white: _ignored, ...legacyPayload } = payload;
+      void _ignored;
+      res = await runWrite(legacyPayload);
     }
+    if (res.error) throw res.error;
     return true;
   });
 
@@ -113,6 +117,8 @@ export async function savePartnerAction(
   }
 
   revalidatePath("/admin/partner");
+  revalidatePath("/");
+  revalidatePath("/kolaborasi");
   return { success: true };
 }
 
@@ -185,6 +191,8 @@ export async function deletePartnerAction(id: string) {
   }
 
   revalidatePath("/admin/partner");
+  revalidatePath("/");
+  revalidatePath("/kolaborasi");
   return { success: true };
 }
 
@@ -229,6 +237,8 @@ export async function togglePartnerFeaturedAction(id: string, currentStatus: boo
   }
 
   revalidatePath("/admin/partner");
+  revalidatePath("/");
+  revalidatePath("/kolaborasi");
   return { success: true };
 }
 
@@ -273,6 +283,8 @@ export async function togglePartnerActiveAction(id: string, currentStatus: boole
   }
 
   revalidatePath("/admin/partner");
+  revalidatePath("/");
+  revalidatePath("/kolaborasi");
   return { success: true };
 }
 
@@ -319,5 +331,7 @@ export async function updatePartnersOrderAction(orderedItems: { id: string; orde
   }
 
   revalidatePath("/admin/partner");
+  revalidatePath("/");
+  revalidatePath("/kolaborasi");
   return { success: true };
 }

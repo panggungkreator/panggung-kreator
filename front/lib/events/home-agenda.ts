@@ -1,11 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import {
-  mapPublicPartners,
-  PUBLIC_PARTNER_COLUMNS,
-  PUBLIC_PARTNERS_LIMIT,
+  listPublicPartners,
   selectFeaturedPartner,
   type HomePartnerHighlight,
-  type RawPartnerRow,
 } from "@/lib/partners/public-partners";
 import {
   getTodayWibDateString,
@@ -187,13 +184,7 @@ export async function loadHomePageData(options?: {
         .not("hero_image_url", "is", null)
         .order("event_date", { ascending: false })
         .limit(4),
-      supabase
-        .from("partners")
-        .select(PUBLIC_PARTNER_COLUMNS)
-        .eq("is_active", true)
-        .order("is_featured", { ascending: false })
-        .order("order_index", { ascending: true })
-        .limit(PUBLIC_PARTNERS_LIMIT),
+      listPublicPartners(supabase),
       supabase
         .from("system_settings")
         .select("value")
@@ -259,16 +250,8 @@ export async function loadHomePageData(options?: {
   let featuredPartner: HomePartnerHighlight | null = null;
   if (partnerSettled.status === "rejected") {
     console.error("[loadHomePageData] partners rejected:", partnerSettled.reason);
-  } else if (partnerSettled.value.error) {
-    console.error(
-      "[loadHomePageData] partners error:",
-      partnerSettled.value.error.message
-    );
-  } else {
-    partners = mapPublicPartners(
-      (partnerSettled.value.data as unknown as RawPartnerRow[] | null) ?? [],
-      PUBLIC_PARTNERS_LIMIT
-    );
+  } else if (partnerSettled.value.status === "ok") {
+    partners = partnerSettled.value.partners;
     featuredPartner = selectFeaturedPartner(partners);
   }
 
