@@ -675,89 +675,123 @@
 
 .partnersSection {
   padding-block: var(--section-space);
-  background: linear-gradient(180deg, #ffffff 0%, #f6f4ee 48%, #ece8dc 100%);
+  background-color: var(--pk-bg, #ffffff);
+  background-image: radial-gradient(var(--pk-border) 1px, transparent 1px);
+  background-size: 20px 20px;
   border-top: 1px solid var(--pk-border);
 }
 
 :global(.dark) .partnersSection {
-  background: linear-gradient(180deg, #0b0b0c 0%, #141418 100%);
+  background-color: #0b0b0c;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .partnersHead {
   max-width: 58ch;
-  margin-bottom: clamp(28px, 3.6vw, 44px);
+  margin-bottom: clamp(32px, 4vw, 48px);
 }
 
 .partnerStrip {
-  --partner-line: rgba(15, 15, 15, 0.1);
-  --partner-cell: rgba(255, 255, 255, 0.72);
-  --partner-cell-hover: #ffffff;
   list-style: none;
-  margin: 0;
-  padding: 1px 0 0 1px;
+  margin: 0 auto;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid var(--partner-line);
-  background: var(--partner-cell);
+  gap: clamp(16px, 2.4vw, 28px) clamp(20px, 3vw, 40px);
+  max-width: 1040px;
+  background: transparent;
+  border: none;
 }
 
 .partnerStrip[data-count="1"] {
-  grid-template-columns: minmax(260px, 380px);
+  grid-template-columns: minmax(200px, 280px);
   width: fit-content;
   max-width: 100%;
 }
 
 .partnerStrip[data-count="2"] {
-  grid-template-columns: repeat(2, minmax(240px, 360px));
+  grid-template-columns: repeat(2, minmax(200px, 280px));
   width: fit-content;
   max-width: 100%;
 }
 
 .partnerStrip[data-count="3"] {
-  grid-template-columns: repeat(3, minmax(0, 340px));
+  grid-template-columns: repeat(3, minmax(0, 280px));
   width: fit-content;
   max-width: 100%;
 }
 
 :global(.dark) .partnerStrip {
-  --partner-line: rgba(255, 255, 255, 0.1);
-  --partner-cell: rgba(255, 255, 255, 0.025);
-  --partner-cell-hover: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border: none;
   box-shadow: none;
 }
 
-:global(.dark) .partnerItem:hover .partnerLogo {
+:global(.dark) .partnerLogoDarkWhite {
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+:global(.dark) .partnerItem:hover .partnerLogoDarkWhite {
   opacity: 1;
 }
 
 .partnerItem {
+  position: relative;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
   min-width: 0;
-  min-height: clamp(132px, 14vw, 172px);
-  margin: -1px 0 0 -1px;
-  border: 1px solid var(--partner-line);
-  background: var(--partner-cell);
-  transition: background-color 180ms ease;
+  min-height: clamp(92px, 9.8vw, 122px);
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+  filter: blur(4px);
+  transition:
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease;
+  transition-delay: calc(var(--partner-i, 0) * 55ms);
 }
 
-.partnerItem:hover {
-  background: var(--partner-cell-hover);
+.partnersSection[data-visible="true"] .partnerItem {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
 }
 
-.partnerItem > div,
+@media (hover: hover) and (pointer: fine) {
+  .partnersSection[data-visible="true"] .partnerStrip:hover .partnerItem {
+    transition-delay: 0ms;
+    opacity: 0.38;
+  }
+
+  .partnersSection[data-visible="true"] .partnerStrip:hover .partnerItem:hover {
+    opacity: 1;
+    transform: translateY(-3px);
+    background: rgba(15, 15, 15, 0.035);
+  }
+
+  :global(.dark) .partnersSection[data-visible="true"] .partnerStrip:hover .partnerItem:hover {
+    background: rgba(255, 255, 255, 0.045);
+  }
+}
+
+.partnerStatic,
 .partnerLink {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
-  padding: clamp(24px, 3vw, 38px) clamp(20px, 2.5vw, 34px);
+  padding: clamp(16px, 2vw, 24px) clamp(14px, 1.8vw, 22px);
   color: var(--pk-ink);
   text-decoration: none;
+  border-radius: 18px;
 }
 
 .partnerLink:focus-visible {
@@ -773,42 +807,159 @@
 }
 
 .partnerLogo {
-  height: clamp(64px, 7vw, 90px);
+  height: clamp(46px, 4.8vw, 64px);
   width: auto;
-  max-width: min(100%, 260px);
+  max-width: min(100%, 190px);
   object-fit: contain;
   display: block;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
 }
 
 .partnerItem:hover .partnerLogo {
-  transform: scale(1.03);
+  transform: scale(1.06);
+}
+
+.partnerLogoTooltip {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translate(-50%, 6px);
+  max-width: calc(100% - 16px);
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: rgba(17, 17, 17, 0.88);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(.dark) .partnerLogoTooltip {
+  background: rgba(255, 255, 255, 0.92);
+  color: #111111;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .partnerItem:hover .partnerLogoTooltip {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partnerItem {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+
+  .partnerMarqueeTrack {
+    animation: none !important;
+  }
+}
+
+/* Mobile 2-Row Marquee */
+.partnerMarquee {
+  display: none;
+}
+
+.partnerMarqueeViewport {
+  overflow: hidden;
+  width: 100%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+.partnerMarqueeTrack {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.partnerMarqueeViewport:hover .partnerMarqueeTrack,
+.partnerMarqueeViewport:active .partnerMarqueeTrack {
+  animation-play-state: paused;
+}
+
+.partnerMarqueeRight {
+  animation: partnerMarqueeRight var(--marquee-duration, 24s) linear infinite;
+}
+
+.partnerMarqueeLeft {
+  animation: partnerMarqueeLeft var(--marquee-duration, 24s) linear infinite;
+}
+
+.partnerMarqueeGroup {
+  display: flex;
+  align-items: center;
+  gap: 60px;
+  padding-right: 60px;
+  flex-shrink: 0;
+}
+
+.partnerMarqueeItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 76px;
+  padding: 6px 4px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.partnerMarqueeLogo {
+  height: 54px;
+  width: auto;
+  max-width: 184px;
+  object-fit: contain;
+  display: block;
+}
+
+@keyframes partnerMarqueeRight {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes partnerMarqueeLeft {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 @media (max-width: 760px) {
-  .partnerStrip,
-  .partnerStrip[data-count="2"],
-  .partnerStrip[data-count="3"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
+  .partnersSection {
+    padding: 88px 0 80px;
   }
 
-  .partnerStrip[data-count="1"] {
-    grid-template-columns: minmax(0, 320px);
+  .partnersHead {
+    margin-bottom: 56px;
   }
 
-  .partnerItem {
-    min-height: 112px;
+  .partnerStrip {
+    display: none;
   }
 
-  .partnerItem > div,
-  .partnerLink {
-    padding: 20px 16px;
-  }
-
-  .partnerLogo {
-    height: 56px;
-    max-width: 100%;
+  .partnerMarquee {
+    display: flex;
+    flex-direction: column;
+    gap: 52px;
+    margin-inline: -20px;
   }
 }
 
