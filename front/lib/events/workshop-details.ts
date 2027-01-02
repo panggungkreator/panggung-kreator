@@ -43,7 +43,7 @@ export function buildWhatsappRegistrationUrl(
       ? digits
       : `62${digits}`;
   const text = encodeURIComponent(
-    `Halo kak saya .......... Ingin bertanya seputar Kelas ${eventTitle}`
+    `Halo Kak, saya mau tanya lebih lanjut soal kelas ${eventTitle}`
   );
   return `https://wa.me/${intl}?text=${text}`;
 }
