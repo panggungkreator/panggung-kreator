@@ -18,6 +18,7 @@ export interface EventWriteInput {
   is_published?: boolean;
   created_by?: string;
   registration_enabled?: boolean;
+  skipVenueAutoSave?: boolean;
 }
 
 export type EventWriteMode = "local" | "dual";
@@ -266,10 +267,12 @@ export async function writeEventCreate(
       console.warn("[event-write] Gagal auto-save tipe acara:", typeErr);
     }
 
-    try {
-      await ensureVenueOnClient(client, trimmedLocation);
-    } catch (venueErr) {
-      console.warn("[event-write] Gagal auto-save venue:", venueErr);
+    if (!input.skipVenueAutoSave) {
+      try {
+        await ensureVenueOnClient(client, trimmedLocation);
+      } catch (venueErr) {
+        console.warn("[event-write] Gagal auto-save venue:", venueErr);
+      }
     }
 
     const { data: inserted, error: err } = await client
@@ -353,10 +356,12 @@ export async function writeEventUpdate(
       console.warn("[event-write] Gagal auto-save tipe acara:", typeErr);
     }
 
-    try {
-      await ensureVenueOnClient(client, trimmedLocation);
-    } catch (venueErr) {
-      console.warn("[event-write] Gagal auto-save venue:", venueErr);
+    if (!input.skipVenueAutoSave) {
+      try {
+        await ensureVenueOnClient(client, trimmedLocation);
+      } catch (venueErr) {
+        console.warn("[event-write] Gagal auto-save venue:", venueErr);
+      }
     }
 
     const { error: err } = await client

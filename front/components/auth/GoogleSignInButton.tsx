@@ -11,6 +11,7 @@ interface GoogleSignInButtonProps {
   onSuccess?: (user: any) => void;
   onError?: (error: string) => void;
   onLoadingChange?: (loading: boolean) => void;
+  disableOneTap?: boolean;
   className?: string;
 }
 
@@ -56,6 +57,7 @@ export function GoogleSignInButton({
   onSuccess,
   onError,
   onLoadingChange,
+  disableOneTap = false,
   className = "",
 }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -151,17 +153,20 @@ export function GoogleSignInButton({
     }
   };
 
-  const renderGoogleButton = async () => {
+  const renderGoogleButton = async (isCancelled: () => boolean) => {
     if (typeof window !== "undefined" && window.google?.accounts?.id && containerRef.current) {
       try {
         let hashedNonce: string | undefined;
         try {
           const nonces = await generateNonce();
+          if (isCancelled()) return;
           rawNonceRef.current = nonces.rawNonce;
           hashedNonce = nonces.hashedNonce;
         } catch (nonceErr) {
           console.warn("[GSI] Failed to generate nonce:", nonceErr);
         }
+
+        if (isCancelled() || !containerRef.current) return;
 
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
@@ -172,6 +177,7 @@ export function GoogleSignInButton({
           use_fedcm_for_prompt: false,
         });
 
+        containerRef.current.innerHTML = "";
         // Gunakan ukuran standar awal (320px) agar proporsional dan rapi
         window.google.accounts.id.renderButton(containerRef.current, {
           type: "standard",
@@ -183,12 +189,14 @@ export function GoogleSignInButton({
           width: 320,
         });
 
-        // Munculkan popup Google One Tap secara otomatis
-        window.google.accounts.id.prompt((notification: any) => {
-          if (notification?.isNotDisplayed?.()) {
-            console.debug("[GSI] One Tap not displayed:", notification.getNotDisplayedReason?.());
-          }
-        });
+        if (!disableOneTap && !isCancelled()) {
+          // Munculkan popup Google One Tap secara otomatis hanya jika tidak dinonaktifkan
+          window.google.accounts.id.prompt((notification: any) => {
+            if (notification?.isNotDisplayed?.()) {
+              console.debug("[GSI] One Tap not displayed:", notification.getNotDisplayedReason?.());
+            }
+          });
+        }
       } catch (err) {
         console.error("Failed to render Google button:", err);
       }
@@ -196,10 +204,21 @@ export function GoogleSignInButton({
   };
 
   useEffect(() => {
+    let cancelled = false;
     if (!isProcessing && (scriptLoaded || (typeof window !== "undefined" && window.google?.accounts?.id))) {
-      renderGoogleButton();
+      renderGoogleButton(() => cancelled);
     }
-  }, [scriptLoaded, isProcessing]);
+    return () => {
+      cancelled = true;
+      if (!disableOneTap && typeof window !== "undefined" && window.google?.accounts?.id?.cancel) {
+        try {
+          window.google.accounts.id.cancel();
+        } catch {
+          // abaikan jika tidak ada prompt aktif
+        }
+      }
+    };
+  }, [scriptLoaded, isProcessing, disableOneTap]);
 
   return (
     <div className={`w-full flex flex-col items-center justify-center ${className}`}>
@@ -212,7 +231,7 @@ export function GoogleSignInButton({
       />
 
       {isProcessing && (
-        <div className="w-full max-w-[320px] mb-2 py-3 px-4 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-3 border border-zinc-900 dark:border-white shadow-md">
+        <div className="w-full max-w-[320px] mb-2 py-3 px-4 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold tracking-wide flex items-center justify-center gap-3 border border-zinc-900 dark:border-white shadow-md">
           <Loader2 className="w-4 h-4 animate-spin text-white dark:text-zinc-900" />
           <span>Memverifikasi Akun Google...</span>
         </div>

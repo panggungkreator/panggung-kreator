@@ -320,12 +320,6 @@ export function validatePublication(
       message: "Kontak bantuan wajib diisi sebelum terbit.",
     });
   }
-  if (!input.refund_policy?.trim()) {
-    errors.push({
-      field: "refund_policy",
-      message: "Kebijakan batal/refund wajib diisi sebelum terbit.",
-    });
-  }
 
   // Akses privat wajib untuk kelas online
   if (input.delivery_mode === "online") {

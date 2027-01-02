@@ -18,8 +18,10 @@ export interface AdminImageUploadProps {
   variant?: "compact" | "avatar" | "banner";
   /** Rasio crop wajib (width / height), misal 3/4 (portrait) atau 4/3 (landscape) */
   cropAspect?: number;
-  /** Label rasio crop untuk modal & helper, misal "3:4 Portrait" atau "4:3 Landscape" */
+  /** Label rasio crop untuk modal & helper, misal "3:4 Portrait" atau "4:1 Banner" */
   cropAspectLabel?: string;
+  /** Ukuran ekspor piksel pasti setelah crop (misal { width: 2000, height: 500 }) */
+  outputSize?: { width: number; height: number };
   label?: string;
   helperText?: string;
   className?: string;
@@ -39,6 +41,7 @@ export function AdminImageUpload({
   variant = "compact",
   cropAspect,
   cropAspectLabel,
+  outputSize,
   label,
   helperText,
   className,
@@ -149,7 +152,8 @@ export function AdminImageUpload({
       file={pendingCropFile}
       aspectRatio={cropAspect}
       aspectLabel={cropAspectLabel}
-      maxOutputWidth={cropAspect < 1 ? 1200 : 1600}
+      maxOutputWidth={outputSize?.width ?? (cropAspect < 1 ? 1200 : 1600)}
+      outputSize={outputSize}
       quality={0.92}
       onCancel={() => setPendingCropFile(null)}
       onConfirm={(croppedFile) => {
@@ -360,11 +364,13 @@ export function AdminImageUpload({
     );
   }
 
-  // Banner variant (supports 4:3 / 3:4 landscape or 16:9)
+  // Banner variant (supports 4:1 wide banner, 4:3 landscape, or 16:9)
   const bannerAspectClass =
-    cropAspect && Math.abs(cropAspect - 4 / 3) < 0.05
-      ? "aspect-[4/3] max-h-72"
-      : "aspect-video max-h-56";
+    cropAspect && cropAspect >= 3.5
+      ? "aspect-[4/1]"
+      : cropAspect && Math.abs(cropAspect - 4 / 3) < 0.05
+        ? "aspect-[4/3] max-h-72"
+        : "aspect-video max-h-56";
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -401,8 +407,8 @@ export function AdminImageUpload({
           <img
             src={value}
             alt="Preview poster"
-            width={1600}
-            height={1200}
+            width={outputSize?.width ?? 1600}
+            height={outputSize?.height ?? 1200}
             className="w-full h-full object-cover"
           />
           {isUploading && (

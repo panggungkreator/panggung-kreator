@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poster Workshop 4:3 — Makin Pede Bicara | Panggung Kreator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #F4F3EF;
+      --stone: #E9E7E0;
+      --charcoal: #151517;
+      --gold: #E6BC1E;
+      --gold-ink: #B88200;
+      --ink: #111111;
+      --ink-muted: #3A3A37;
+      --ink-subtle: #61615C;
+      --rule-strong: #1A1A18;
+      --rule-soft: rgba(17, 17, 17, 0.20);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1600px;
+      height: 1200px;
+      overflow: hidden;
+      background: var(--paper);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: geometricPrecision;
+    }
+
+    /* 4:3 Landscape Swiss Poster (1600x1200)
+       Engineered with central 16:9 safe zone (Y=150..1050)
+       so both 4:3 (Admin Upload / WorkshopTicket) and 16:9 (/acara/[slug]) look impeccable! */
+    .poster {
+      width: 1600px;
+      height: 1200px;
+      display: grid;
+      grid-template-columns: 944px 656px;
+      grid-template-rows: 1200px;
+      background: var(--paper);
+      position: relative;
+    }
+
+    /* ================= LEFT COLUMN (944 x 1200) ================= */
+    .col-left {
+      background: var(--paper);
+      padding: 52px 68px 50px 68px;
+      display: grid;
+      grid-template-rows: 86px 1fr 78px;
+      height: 1200px;
+    }
+
+    /* Top Masthead (Y = 52..138) */
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 24px;
+      border-bottom: 1.5px solid var(--rule-strong);
+    }
+
+    .brand-logo {
+      height: 54px;
+      width: auto;
+      display: block;
+    }
+
+    .masthead-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .masthead-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--gold);
+      display: inline-block;
+    }
+
+    /* Central Safe-Zone Hero Content (Y = 165..1030) */
+    .hero-core {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 28px 0 24px 0;
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 13px;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 28px;
+    }
+
+    .kicker-bar {
+      width: 10px;
+      height: 24px;
+      background: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .headline {
+      font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+      font-weight: 800;
+      font-size: 184px;
+      line-height: 0.88;
+      letter-spacing: -0.015em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-left: -4px;
+    }
+
+    .headline .line {
+      display: block;
+    }
+
+    .headline .accent {
+      color: var(--gold-ink);
+    }
+
+    .subtitle {
+      margin-top: 32px;
+      font-size: 31px;
+      font-weight: 500;
+      line-height: 1.32;
+      letter-spacing: -0.018em;
+      color: #222220;
+    }
+
+    /* Swiss Stage Gold Schedule Bar (inside 16:9 safe zone!) */
+    .schedule-bar {
+      margin-top: 52px;
+      background: var(--gold);
+      color: var(--ink);
+      display: grid;
+      grid-template-columns: 1.24fr 0.94fr;
+      padding: 28px 34px;
+      column-gap: 28px;
+    }
+
+    .sched-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .sched-item + .sched-item {
+      border-left: 1.5px solid rgba(17, 17, 17, 0.22);
+      padding-left: 28px;
+    }
+
+    .sched-icon {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .sched-icon svg {
+      width: 38px;
+      height: 38px;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .sched-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: rgba(17, 17, 17, 0.72);
+      margin-bottom: 4px;
+    }
+
+    .sched-value {
+      font-size: 24.5px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Bottom Footer Strip (Y = 1072..1150, aligned with right column divider!) */
+    .footer-strip {
+      border-top: 1.5px solid var(--rule-strong);
+      padding-top: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .footer-url {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--gold-ink);
+    }
+
+    .footer-note {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      text-align: right;
+    }
+
+    /* ================= RIGHT COLUMN (656 x 1200) ================= */
+    /* Portrait (820px) + Speaker Bio Below (380px) = 1200px
+       Notice: Kang Dimmy's cap starts around Y=185px (safe inside Y=150..1050 16:9 crop!)
+       and KANG DIMMY + primary roles sit cleanly in Y=855..1025 (also inside 16:9 safe zone!) */
+    .col-right {
+      display: grid;
+      grid-template-rows: 820px 380px;
+      height: 1200px;
+      width: 656px;
+    }
+
+    /* Top Right: Studio Charcoal Portrait */
+    .speaker-portrait {
+      background: radial-gradient(circle at 50% 42%, #2C2C32 0%, #17171B 58%, #101012 100%);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .speaker-portrait::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.24) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .speaker-photo {
+      width: 780px;
+      height: 780px;
+      object-fit: contain;
+      object-position: center bottom;
+      display: block;
+      position: relative;
+      z-index: 1;
+      transform: translateX(-20px) translateY(4px);
+      filter: contrast(1.04) saturate(0.95) drop-shadow(0 18px 36px rgba(0, 0, 0, 0.45));
+    }
+
+    /* Bottom Right: Speaker Identity Panel (Warm Stone)
+       Bottom row (78px + 50px pad = 128px) locks exact Y=1072px hairline with Left Footer! */
+    .speaker-bio {
+      background: var(--stone);
+      padding: 36px 52px 50px 52px;
+      display: grid;
+      grid-template-rows: 1fr 78px;
+    }
+
+    .speaker-top {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .speaker-kicker {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      margin-bottom: 10px;
+    }
+
+    .speaker-name {
+      font-size: 56px;
+      font-weight: 800;
+      line-height: 1.0;
+      letter-spacing: -0.028em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .speaker-primary-role {
+      margin-top: 14px;
+      font-size: 19px;
+      font-weight: 600;
+      color: #2B2B28;
+      letter-spacing: -0.01em;
+    }
+
+    .speaker-bottom {
+      border-top: 1.5px solid rgba(17, 17, 17, 0.24);
+      padding-top: 22px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 26px;
+    }
+
+    .role-tag {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .role-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--gold-ink);
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <!-- LEFT COLUMN: Swiss Editorial Poster -->
+    <section class="col-left">
+      <header class="masthead">
+        <img class="brand-logo" src="../../swiss-redesign/logo-panggung-kreator.png" alt="Panggung Kreator" />
+        <div class="masthead-tag">
+          <span class="masthead-dot" aria-hidden="true"></span>
+          <span>Full Training</span>
+        </div>
+      </header>
+
+      <div class="hero-core">
+        <div class="kicker">
+          <span class="kicker-bar" aria-hidden="true"></span>
+          <span>Pelatihan Public Speaking</span>
+        </div>
+
+        <h1 class="headline">
+          <span class="line">MAKIN <span class="accent">PEDE</span></span>
+          <span class="line">BICARA.</span>
+        </h1>
+
+        <p class="subtitle">Dari takut bicara, jadi berani tampil.</p>
+
+        <div class="schedule-bar">
+          <div class="sched-item">
+            <div class="sched-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36">
+                <rect x="4" y="7" width="28" height="24" rx="3.5" />
+                <path d="M4 14.5H32" />
+                <path d="M11.5 4V9.5" />
+                <path d="M24.5 4V9.5" />
+              </svg>
+            </div>
+            <div>
+              <div class="sched-label">Tanggal</div>
+              <div class="sched-value">Minggu, 31 Januari 2027</div>
+            </div>
+          </div>
+
+          <div class="sched-item">
+            <div class="sched-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36">
+                <circle cx="18" cy="18" r="13.5" />
+                <path d="M18 10.5V18L23 21" />
+              </svg>
+            </div>
+            <div>
+              <div class="sched-label">Waktu &middot; WIB</div>
+              <div class="sched-value">09.00 &ndash; 15.00 WIB</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer-strip">
+        <div class="footer-url">panggungkreator.com</div>
+        <div class="footer-note">Lokasi diinfokan kepada peserta yang sudah mendaftar</div>
+      </footer>
+    </section>
+
+    <!-- RIGHT COLUMN: Portrait + Speaker Bio Below -->
+    <aside class="col-right">
+      <div class="speaker-portrait">
+        <img class="speaker-photo" src="../../kangdim.png" alt="Kang Dimmy — Pembicara Pelatihan Public Speaking" />
+      </div>
+
+      <div class="speaker-bio">
+        <div class="speaker-top">
+          <div class="speaker-kicker">Pembicara</div>
+          <div class="speaker-name">KANG DIMMY</div>
+          <div class="speaker-primary-role">Professional Trainer &middot; Public Speaker</div>
+        </div>
+
+        <div class="speaker-bottom">
+          <span class="role-tag"><span class="role-dot"></span>Community Enthusiast</span>
+          <span class="role-tag"><span class="role-dot"></span>Mentor Panggung Kreator</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

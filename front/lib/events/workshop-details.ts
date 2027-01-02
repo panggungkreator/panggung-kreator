@@ -3,12 +3,49 @@ export interface WorkshopCoordinates {
   longitude: number;
 }
 
+export type WorkshopPaymentMode = "mayar" | "manual";
+
 export interface WorkshopDetails {
   coordinates?: WorkshopCoordinates | null;
   summaryHtml?: string | null;
   descriptionHtml?: string | null;
   locationHtml?: string | null;
   singleDescription?: boolean;
+  locationTbd?: boolean;
+  unlimitedQuota?: boolean;
+  noSpeaker?: boolean;
+  paymentMode?: WorkshopPaymentMode;
+  priceTbd?: boolean;
+  manualContactName?: string | null;
+  manualContactWhatsapp?: string | null;
+}
+
+export const UNLIMITED_QUOTA_SENTINEL = 9999;
+
+export const DEFAULT_LOCATION_TBD_TEXT =
+  "Akan diinfokan kepada peserta yang sudah mendaftar";
+
+export const LOCATION_TBD_PRESETS = [
+  DEFAULT_LOCATION_TBD_TEXT,
+  "Kota Bandung (lokasi menyusul)",
+  "Segera diumumkan",
+] as const;
+
+export function buildWhatsappRegistrationUrl(
+  rawPhone: string,
+  eventTitle: string
+): string | null {
+  const digits = rawPhone.replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  const intl = digits.startsWith("0")
+    ? `62${digits.slice(1)}`
+    : digits.startsWith("62")
+      ? digits
+      : `62${digits}`;
+  const text = encodeURIComponent(
+    `Halo kak saya .......... Ingin bertanya seputar Kelas ${eventTitle}`
+  );
+  return `https://wa.me/${intl}?text=${text}`;
 }
 
 export function formatTicketInput(raw: string, caret: number) {

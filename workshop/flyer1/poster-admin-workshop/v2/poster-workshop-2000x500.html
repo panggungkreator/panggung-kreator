@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poster Banner Workshop 2000x500 — Makin Pede Bicara | Panggung Kreator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #F4F3EF;
+      --stone: #E9E7E0;
+      --charcoal: #151517;
+      --gold: #E6BC1E;
+      --gold-ink: #B88200;
+      --ink: #111111;
+      --ink-muted: #3A3A37;
+      --ink-subtle: #5E5E59;
+      --rule-strong: #1A1A18;
+      --rule-soft: rgba(17, 17, 17, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 2000px;
+      height: 500px;
+      overflow: hidden;
+      background: var(--paper);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: geometricPrecision;
+    }
+
+    /* 4:1 Swiss Wide Event Banner (2000 x 500 px)
+       Left: Editorial Hero (1150px)
+       Middle: Speaker Bio (380px)
+       Right: Kang Dimmy Studio Portrait (470px) */
+    .banner {
+      width: 2000px;
+      height: 500px;
+      display: grid;
+      grid-template-columns: 1150px 380px 470px;
+      grid-template-rows: 500px;
+      background: var(--paper);
+      position: relative;
+    }
+
+    /* ================= LEFT PANEL: HERO TYPOGRAPHY (1150 x 500) ================= */
+    .col-hero {
+      background: var(--paper);
+      padding: 44px 64px 48px 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 500px;
+    }
+
+    .masthead {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 20px;
+      border-bottom: 1.5px solid var(--rule-strong);
+    }
+
+    .masthead-left {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .brand-logo {
+      height: 44px;
+      width: auto;
+      display: block;
+    }
+
+    .masthead-sep {
+      width: 1.5px;
+      height: 28px;
+      background: var(--rule-soft);
+    }
+
+    .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .kicker-bar {
+      width: 9px;
+      height: 22px;
+      background: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .masthead-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .masthead-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--gold);
+      display: inline-block;
+    }
+
+    .hero-main {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex: 1;
+      padding-top: 22px;
+    }
+
+    .headline {
+      font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+      font-weight: 800;
+      font-size: 132px;
+      line-height: 0.90;
+      letter-spacing: -0.015em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-left: -3px;
+      white-space: nowrap;
+    }
+
+    .headline .accent {
+      color: var(--gold-ink);
+    }
+
+    .subtitle {
+      margin-top: 24px;
+      font-size: 29px;
+      font-weight: 500;
+      line-height: 1.3;
+      letter-spacing: -0.018em;
+      color: #222220;
+    }
+
+    /* ================= MIDDLE PANEL: SPEAKER BIO (380 x 500) ================= */
+    /* 8px gold border + 36px top padding = 44px (matches .col-hero top padding exactly!) */
+    .col-bio {
+      background: var(--stone);
+      padding: 36px 44px 48px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-top: 8px solid var(--gold);
+    }
+
+    .bio-kicker {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      padding-bottom: 20px;
+      border-bottom: 1.5px solid var(--rule-soft);
+    }
+
+    .bio-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex: 1;
+      padding-top: 18px;
+    }
+
+    .speaker-name {
+      font-size: 52px;
+      font-weight: 800;
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .speaker-roles {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .role-item {
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: #2B2B28;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .role-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--gold-ink);
+      flex-shrink: 0;
+    }
+
+    /* ================= RIGHT PANEL: STUDIO PORTRAIT (470 x 500) ================= */
+    .col-portrait {
+      background: radial-gradient(circle at 50% 42%, #2C2C32 0%, #17171B 58%, #101012 100%);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .col-portrait::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.25) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .speaker-photo {
+      width: 680px;
+      height: 680px;
+      object-fit: contain;
+      object-position: center top;
+      display: block;
+      position: relative;
+      z-index: 1;
+      transform: translateX(-18px) translateY(-84px);
+      filter: contrast(1.04) saturate(0.95) drop-shadow(0 18px 36px rgba(0, 0, 0, 0.45));
+    }
+  </style>
+</head>
+<body>
+  <main class="banner">
+    <!-- LEFT: Swiss Editorial Hero -->
+    <section class="col-hero">
+      <header class="masthead">
+        <div class="masthead-left">
+          <img class="brand-logo" src="../../swiss-redesign/logo-panggung-kreator.png" alt="Panggung Kreator" />
+          <span class="masthead-sep" aria-hidden="true"></span>
+          <div class="kicker">
+            <span class="kicker-bar" aria-hidden="true"></span>
+            <span>Pelatihan Public Speaking</span>
+          </div>
+        </div>
+
+        <div class="masthead-tag">
+          <span class="masthead-dot" aria-hidden="true"></span>
+          <span>Full Training</span>
+        </div>
+      </header>
+
+      <div class="hero-main">
+        <h1 class="headline">MAKIN <span class="accent">PEDE</span> BICARA.</h1>
+        <p class="subtitle">Dari takut bicara, jadi berani tampil.</p>
+      </div>
+    </section>
+
+    <!-- MIDDLE: Speaker Identity -->
+    <section class="col-bio">
+      <div class="bio-kicker">Pembicara</div>
+      <div class="bio-body">
+        <div class="speaker-name">KANG<br />DIMMY</div>
+        <div class="speaker-roles">
+          <div class="role-item"><span class="role-dot"></span>Professional Trainer</div>
+          <div class="role-item"><span class="role-dot"></span>Public Speaker</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Studio Portrait -->
+    <aside class="col-portrait">
+      <img class="speaker-photo" src="../../kangdim.png" alt="Kang Dimmy — Pembicara Pelatihan Public Speaking" />
+    </aside>
+  </main>
+</body>
+</html>

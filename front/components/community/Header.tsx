@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { ThemeFab } from "@/components/community/ThemeFab";
 
 type NavVisibilityKey =
   | "page_tentang_enabled"
@@ -257,8 +258,9 @@ export default function Header({ pageVisibility }: HeaderProps = {}) {
             </Link>
           </div>
 
-          {/* Mobile: tombol Menu */}
-          <div className="flex items-center justify-self-end min-[1025px]:hidden">
+          {/* Mobile: tombol Theme Mode + Menu */}
+          <div className="flex items-center justify-self-end gap-2 min-[1025px]:hidden">
+            <ThemeFab variant="inline" />
             <button
               ref={menuButtonRef}
               type="button"

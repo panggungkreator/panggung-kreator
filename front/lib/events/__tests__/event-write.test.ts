@@ -234,4 +234,22 @@ describe("AC-01.1 event write isolation", () => {
     expect(secondary.from).toHaveBeenCalled();
     expect(secondary.calls.some((c) => c.table === "events" && c.op === "delete")).toBe(true);
   });
+
+  it("skips auto-saving venue when skipVenueAutoSave is true (e.g. TBA location)", async () => {
+    const primary = createMockSupabaseClient({ insertedEventId: "evt-tba-1" });
+    const clients: EventWriteClients = { primary: primary.client };
+
+    await writeEventCreate(
+      {
+        ...baseInput,
+        location: "Akan diinfokan kepada peserta yang sudah mendaftar",
+        registration_enabled: true,
+        skipVenueAutoSave: true,
+      },
+      clients
+    );
+
+    expect(primary.calls.some((c) => c.table === "venues")).toBe(false);
+    expect(primary.calls.some((c) => c.table === "events" && c.op === "insert")).toBe(true);
+  });
 });

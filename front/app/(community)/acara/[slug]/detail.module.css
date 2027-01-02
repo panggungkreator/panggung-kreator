@@ -1,0 +1,1164 @@
+.page {
+  color: var(--pk-ink);
+  background: var(--pk-canvas);
+  overflow-x: clip;
+  padding-top: clamp(20px, 2.6vw, 36px);
+  padding-bottom: clamp(64px, 8vw, 108px);
+  --display: var(--font-display), sans-serif;
+  --card-bg: var(--pk-canvas);
+  --card-border: var(--pk-border);
+  --green: #15803d;
+  --green-bg: #dcfce7;
+  --blue: #1d4ed8;
+  --blue-bg: #dbeafe;
+  --gold-bg: #fef7d6;
+  --red: #dc2626;
+  --red-bg: #fee2e2;
+}
+
+:global(.dark) .page {
+  background: #0b0b0c;
+  --card-bg: #121215;
+  --card-border: rgba(255, 255, 255, 0.14);
+  --green: #4ade80;
+  --green-bg: rgb(21 128 61 / 25%);
+  --blue: #93c5fd;
+  --blue-bg: rgb(29 78 216 / 25%);
+  --gold-bg: rgb(232 192 37 / 16%);
+  --red: #f87171;
+  --red-bg: rgb(220 38 38 / 20%);
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--pk-max-width);
+  margin-inline: auto;
+  padding-inline: var(--pk-gutter);
+}
+
+/* Navigasi kembali di atas poster */
+.backRow {
+  margin-bottom: clamp(16px, 2vw, 22px);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--pk-ink);
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.backLink svg {
+  transition: transform 160ms ease;
+}
+
+.backLink:hover {
+  background: var(--pk-ink);
+  color: var(--pk-canvas);
+  border-color: var(--pk-ink);
+}
+
+.backLink:hover svg {
+  transform: translateX(-3px);
+}
+
+/* Poster di bawah tombol kembali — jarak lega ke konten bawah */
+.posterStage {
+  margin: 0 0 clamp(36px, 4.5vw, 56px);
+  display: flex;
+  justify-content: center;
+}
+
+.posterImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(72svh, 600px);
+  object-fit: cover;
+  border-radius: 22px;
+  border: 1px solid var(--card-border);
+  background: #141417;
+  box-shadow: 0 14px 36px -20px rgb(0 0 0 / 28%);
+}
+
+/* Layout utama 2 kolom */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: clamp(32px, 4.8vw, 68px);
+  align-items: start;
+}
+
+/* Kolom kiri: konten editorial */
+.main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(32px, 4vw, 44px);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.25;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--pk-ink);
+}
+
+.tag[data-tone="open"] {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.tag[data-tone="soon"] {
+  background: var(--community-gold);
+  border-color: var(--community-gold);
+  color: #0e0e10;
+}
+
+.tag[data-tone="closed"] {
+  background: #27272a;
+  border-color: #27272a;
+  color: #ffffff;
+}
+
+.tag[data-tone="online"] {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.65rem, 5.2vw, 4.25rem);
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  color: var(--pk-ink);
+  text-wrap: balance;
+}
+
+/* Strip Waktu & Lokasi — garis rambut editorial tanpa kotak card */
+.factsCard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 36px;
+  padding-block: 22px;
+  border-top: 1px solid var(--card-border);
+  border-bottom: 1px solid var(--card-border);
+}
+
+.factItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.factIcon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pk-ink-muted);
+}
+
+.factContent {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.factLabel {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--pk-ink-muted);
+}
+
+.factValue {
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.48;
+  color: var(--pk-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.factNote {
+  font-size: 0.875rem;
+  line-height: 1.58;
+  color: var(--pk-ink-2);
+  margin-top: 2px;
+}
+
+.mapLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pk-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--community-gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  width: fit-content;
+}
+
+.mapLink:hover {
+  color: var(--pk-gold-ink);
+}
+
+/* Section editorial */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHeadingRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sectionAccent {
+  width: 6px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--community-gold);
+  flex: none;
+}
+
+.sectionTitle {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  line-height: 1.18;
+  letter-spacing: -0.028em;
+  color: var(--pk-ink);
+}
+
+.aboutCard {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: clamp(22px, 2.8vw, 30px);
+  box-shadow: 0 6px 20px -14px rgb(0 0 0 / 14%);
+}
+
+.prose {
+  max-width: 64ch;
+  font-size: 1.02rem;
+  line-height: 1.72;
+  color: var(--pk-ink);
+  text-wrap: pretty;
+}
+
+.prose :global(h2),
+.prose :global(h3) {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.12rem;
+  color: var(--pk-ink);
+  margin-top: 22px;
+  margin-bottom: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pk-border);
+}
+
+.prose :global(ul),
+.prose :global(ol) {
+  margin-top: 10px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prose :global(li::marker) {
+  color: var(--pk-gold-ink);
+  font-weight: 800;
+}
+
+/* Daftar manfaat */
+.benefitList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  list-style: none;
+  padding: 22px 24px;
+  margin: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+}
+
+.benefitItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.56;
+  color: var(--pk-ink);
+}
+
+.benefitIcon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--green);
+}
+
+/* Pembicara & mentor — editorial bersih tanpa kotak berlebihan */
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: 999px;
+  background: var(--pk-well);
+  color: var(--pk-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.speakerList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px 28px;
+}
+
+.speakerCard {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  padding-block: 6px;
+}
+
+.speakerPhoto {
+  width: 112px;
+  height: 148px;
+  border-radius: 14px;
+  object-fit: cover;
+  object-position: center top;
+  flex: none;
+  border: 1px solid var(--card-border);
+  background: #18181b;
+}
+
+.speakerInitial {
+  width: 112px;
+  height: 148px;
+  border-radius: 14px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--gold-bg);
+  border: 1px solid rgb(232 192 37 / 35%);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.8rem;
+  color: var(--pk-gold-ink);
+}
+
+.speakerInfo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.speakerKicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--pk-gold-ink);
+}
+
+.speakerName {
+  font-family: var(--display);
+  font-size: 1.32rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--pk-ink);
+}
+
+.speakerRole {
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--pk-ink-2);
+}
+
+/* Kontak Bantuan & Kebijakan — strip callout hangat beraksen emas yang langsung terbaca */
+.supportSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 24px;
+  border-top: 1px solid var(--card-border);
+}
+
+.supportCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: #faf7ec;
+  border: 1px solid rgb(232 192 37 / 42%);
+  border-left: 4px solid var(--community-gold);
+}
+
+:global(.dark) .supportCard {
+  background: rgb(232 192 37 / 8%);
+  border-color: rgb(232 192 37 / 28%);
+  border-left-color: var(--community-gold);
+}
+
+.supportLeft {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.supportIconBox {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--community-gold);
+  color: #0e0e10;
+}
+
+.supportMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.supportLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pk-gold-ink);
+}
+
+.supportValue {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--pk-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.supportHint {
+  font-size: 0.82rem;
+  color: var(--pk-ink-2);
+  margin-top: 1px;
+}
+
+.supportWaBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #111114;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+:global(.dark) .supportWaBtn {
+  background: var(--community-gold);
+  color: #0e0e10;
+}
+
+.supportWaBtn:hover {
+  background: var(--community-gold);
+  color: #0e0e10;
+}
+
+.refundCard {
+  padding-top: 14px;
+  border-top: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metaHeading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--pk-ink);
+}
+
+.metaText {
+  font-size: 0.875rem;
+  line-height: 1.62;
+  color: var(--pk-ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* Kolom kanan: panel tiket sticky yang mengikuti scroll (header obsidian tegas) */
+.sidebar {
+  min-width: 0;
+  position: sticky;
+  top: 96px;
+}
+
+.ticketPanel {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 18px 40px -20px rgb(0 0 0 / 26%);
+}
+
+.priceHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px;
+  background: #111114;
+  color: #ffffff;
+}
+
+.priceLabel {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #a1a1aa;
+}
+
+.priceAmount {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.85rem, 2.5vw, 2.2rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.quotaText {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--community-gold);
+  color: #0e0e10;
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ticketPanelBody {
+  padding: clamp(20px, 2.4vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Catatan membership tenang (tanpa kotak hijau/sparkles) */
+.membershipNote {
+  padding-left: 14px;
+  border-left: 3px solid var(--community-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.membershipTitle {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--pk-ink);
+}
+
+.membershipBody {
+  font-size: 0.825rem;
+  line-height: 1.56;
+  color: var(--pk-ink-2);
+}
+
+.plainNote {
+  font-size: 0.825rem;
+  line-height: 1.55;
+  color: var(--pk-ink-muted);
+}
+
+/* Daftar kategori tiket bergaris rambut */
+.ticketGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ticketGroupTitle {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--pk-ink-muted);
+}
+
+.ticketList {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--pk-border);
+}
+
+.ticketRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--pk-border);
+}
+
+.ticketMeta {
+  min-width: 0;
+}
+
+.ticketName {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--pk-ink);
+}
+
+.ticketSub {
+  font-size: 0.8rem;
+  color: var(--pk-ink-2);
+  margin-top: 2px;
+}
+
+.ticketPrice {
+  flex: none;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--pk-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tombol CTA pill sesuai §2.4 */
+.ctaButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 22px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: var(--pk-ink);
+  color: var(--pk-canvas);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.ctaButton:hover:not(:disabled) {
+  background: var(--community-gold);
+  color: #0e0e10;
+}
+
+.ctaButton:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.ctaButton:disabled {
+  background: var(--pk-well);
+  color: var(--pk-ink-muted);
+  cursor: not-allowed;
+}
+
+.ctaReason {
+  margin-top: 10px;
+  font-size: 0.825rem;
+  line-height: 1.55;
+  color: var(--pk-ink-2);
+  text-align: center;
+}
+
+/* Pendaftaran manual WhatsApp */
+.manualInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pk-border);
+}
+
+.manualLabel {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--pk-ink-muted);
+}
+
+.manualName {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--pk-ink);
+}
+
+.manualPhone {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--pk-ink-2);
+}
+
+/* Form pendaftaran */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--pk-border);
+}
+
+.memberBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--pk-canvas);
+  border: 1px solid var(--pk-border);
+  font-size: 0.825rem;
+  color: var(--pk-ink-2);
+}
+
+.memberBarLogged {
+  justify-content: flex-start;
+  color: var(--pk-ink);
+}
+
+.memberBarLogged svg {
+  color: var(--green);
+  flex: none;
+}
+
+.loginLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--pk-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.alertError {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--red-bg);
+  color: var(--red);
+  font-size: 0.825rem;
+  line-height: 1.5;
+}
+
+.alertError svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pk-ink);
+}
+
+.input,
+.select {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--pk-border);
+  background: var(--pk-canvas);
+  color: var(--pk-ink);
+  font-size: 0.9rem;
+  transition: border-color 150ms ease;
+}
+
+.input::placeholder {
+  color: var(--pk-ink-muted);
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--pk-border-strong);
+}
+
+.optionalGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pk-border);
+}
+
+.optionalTitle {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--pk-ink);
+}
+
+.optionalHint {
+  font-size: 0.78rem;
+  color: var(--pk-ink-2);
+  margin-top: -6px;
+}
+
+.twoColInputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.checkboxGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--pk-ink-2);
+  cursor: pointer;
+}
+
+.checkboxLabelStrong {
+  color: var(--pk-ink);
+  font-weight: 500;
+}
+
+.checkboxInput {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--pk-ink);
+  cursor: pointer;
+}
+
+.paymentLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 9999px;
+  border: 1px solid var(--green);
+  color: var(--green);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* Mobile Sticky Bottom Bar + Animated Bottom Sheet */
+.mobileBar {
+  display: none;
+}
+
+.sheetOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 68%);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+
+.sheetOverlayVisible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sheetPanel {
+  width: 100%;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--pk-canvas);
+  color: var(--pk-ink);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  border-top: 1px solid var(--card-border);
+  overflow: hidden;
+  transform: translateY(100%);
+  will-change: transform;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sheetPanelVisible {
+  transform: translateY(0);
+}
+
+.sheetHeader {
+  padding: 10px 20px 14px;
+  border-bottom: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: none;
+}
+
+.sheetHandle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--card-border);
+  margin-inline: auto;
+}
+
+.sheetHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheetTitle {
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--pk-ink);
+}
+
+.sheetClose {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--pk-surface);
+  color: var(--pk-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sheetBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+}
+
+.sheetBody .ticketPanel {
+  border: none;
+  box-shadow: none;
+  border-radius: 16px;
+}
+
+/* Responsif Tablet & Mobile */
+@media (max-width: 1024px) {
+  .page {
+    padding-bottom: 112px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .mobileBar {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 14px 12px 18px;
+    border-radius: 20px;
+    background: #111114;
+    color: #ffffff;
+    border: 1px solid rgb(232 192 37 / 40%);
+    box-shadow: 0 18px 40px -10px rgb(0 0 0 / 45%);
+  }
+
+  .mobileBarPrice {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .mobileBarSub {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #e8c025;
+    letter-spacing: 0.02em;
+  }
+
+  .mobileBarAmount {
+    font-family: var(--display);
+    font-size: 1.4rem;
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobileBarCta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: var(--community-gold);
+    color: #0e0e10;
+    font-size: 0.875rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex: none;
+    transition: background-color 160ms ease, transform 160ms ease;
+  }
+
+  .mobileBarCta:hover {
+    background: #f2ce46;
+  }
+
+  .mobileBarCta:active {
+    transform: scale(0.97);
+  }
+
+  .mobileBarCta[data-disabled="true"] {
+    background: #ffffff;
+    color: #0e0e10;
+  }
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding-top: 16px;
+    padding-bottom: 108px;
+  }
+
+  .posterStage {
+    margin-bottom: 28px;
+  }
+
+  .posterImg {
+    border-radius: 14px;
+    max-height: 460px;
+  }
+
+  .title {
+    font-size: clamp(2.15rem, 9.2vw, 2.85rem);
+    line-height: 1.06;
+  }
+
+  .factsCard,
+  .benefitList,
+  .speakerList,
+  .metaGrid,
+  .twoColInputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .factsCard {
+    gap: 18px;
+    padding-block: 22px;
+  }
+
+  .factItem + .factItem {
+    padding-top: 18px;
+    border-top: 1px solid var(--card-border);
+  }
+
+  .ctaButton {
+    min-height: 50px;
+  }
+}

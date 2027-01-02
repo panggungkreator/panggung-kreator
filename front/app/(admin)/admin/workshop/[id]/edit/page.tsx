@@ -8,10 +8,15 @@ export const dynamic = "force-dynamic";
 
 export default async function WorkshopEditPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }> | { id: string };
+  searchParams?:
+    | Promise<{ intent?: string; missing?: string; msg?: string; errors?: string }>
+    | { intent?: string; missing?: string; msg?: string; errors?: string };
 }) {
   const { id: eventId } = await params;
+  const sp = searchParams ? await searchParams : {};
   if (!eventId) return notFound();
 
   await checkPermission("acara", "edit", "page");
@@ -79,9 +84,47 @@ export default async function WorkshopEditPage({
     use_count: typeof v.use_count === "number" ? v.use_count : 0,
   }));
 
+  const initialFieldErrors: Record<string, string> = {};
+  if (typeof sp.errors === "string" && sp.errors) {
+    try {
+      const parsed = JSON.parse(sp.errors);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (
+            item &&
+            typeof item.field === "string" &&
+            typeof item.message === "string" &&
+            !initialFieldErrors[item.field]
+          ) {
+            initialFieldErrors[item.field] = item.message;
+          }
+        }
+      }
+    } catch {
+      // Abaikan query errors yang tidak valid
+    }
+  }
+  if (
+    typeof sp.missing === "string" &&
+    sp.missing &&
+    typeof sp.msg === "string" &&
+    sp.msg &&
+    !initialFieldErrors[sp.missing]
+  ) {
+    initialFieldErrors[sp.missing] = sp.msg;
+  }
+
   return (
     <WorkshopForm
       mode="edit"
+      publishIntent={sp.intent === "publish"}
+      initialMissingField={typeof sp.missing === "string" ? sp.missing : null}
+      initialMissingMessage={
+        typeof sp.msg === "string"
+          ? sp.msg
+          : Object.values(initialFieldErrors)[0] || null
+      }
+      initialFieldErrors={initialFieldErrors}
       initialEvent={eventRes.data}
       initialSettings={regRes.data}
       initialPrivateAccess={paRes.data}

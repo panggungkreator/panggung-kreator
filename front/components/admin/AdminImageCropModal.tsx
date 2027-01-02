@@ -14,6 +14,8 @@ export interface AdminImageCropModalProps {
   aspectLabel?: string;
   /** Lebar maksimal output dalam px (default: 1200 untuk portrait, 1600 untuk landscape) */
   maxOutputWidth?: number;
+  /** Ukuran ekspor piksel pasti (misal { width: 2000, height: 500 }) */
+  outputSize?: { width: number; height: number };
   /** Kualitas WebP 0..1 (default: 0.92 visually-lossless) */
   quality?: number;
   onCancel: () => void;
@@ -30,6 +32,7 @@ export function AdminImageCropModal({
   aspectRatio,
   aspectLabel,
   maxOutputWidth,
+  outputSize,
   quality = 0.92,
   onCancel,
   onConfirm,
@@ -53,8 +56,8 @@ export function AdminImageCropModal({
 
   // Crop viewport dimensions in CSS px
   const isPortrait = aspectRatio < 1;
-  const boxW = isPortrait ? 270 : 384;
-  const boxH = Math.round(boxW / aspectRatio);
+  const boxW = aspectRatio >= 3 ? 440 : isPortrait ? 270 : 384;
+  const boxH = Math.max(72, Math.round(boxW / aspectRatio));
 
   useEffect(() => {
     if (!isOpen || !file) {
@@ -151,9 +154,9 @@ export function AdminImageCropModal({
       const sw = clamp(boxW * scaleToSource, 1, naturalSize.w - sx);
       const sh = clamp(boxH * scaleToSource, 1, naturalSize.h - sy);
 
-      const targetMaxW = maxOutputWidth || (isPortrait ? 1200 : 1600);
-      const outW = Math.min(Math.round(sw), targetMaxW);
-      const outH = Math.max(1, Math.round(outW / aspectRatio));
+      const targetMaxW = outputSize?.width || maxOutputWidth || (isPortrait ? 1200 : 1600);
+      const outW = outputSize ? outputSize.width : Math.min(Math.round(sw), targetMaxW);
+      const outH = outputSize ? outputSize.height : Math.max(1, Math.round(outW / aspectRatio));
 
       const canvas = document.createElement("canvas");
       canvas.width = outW;

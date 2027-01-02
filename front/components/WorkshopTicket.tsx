@@ -23,8 +23,8 @@ export function WorkshopTicket({ data, preview }: { data: WorkshopTicketData; pr
         <div className="space-y-3 p-4">
           <p className="text-xs font-bold text-blue-900">Panggung Kreator{preview && " · CONTOH"}</p>
           {data.posterUrl ? (
-            <Image unoptimized src={data.posterUrl} alt={data.posterAlt} width={800} height={600}
-              className="aspect-[4/3] w-full rounded-lg bg-zinc-100 object-contain" />
+            <Image unoptimized src={data.posterUrl} alt={data.posterAlt} width={2000} height={500}
+              className="aspect-[4/1] w-full rounded-lg bg-zinc-100 object-cover" />
           ) : <p className="rounded-lg bg-zinc-100 p-4 text-center text-sm text-zinc-600">Belum ada poster</p>}
           <h2 className="break-words text-lg font-bold leading-snug [overflow-wrap:anywhere]">{data.eventTitle}</h2>
         </div>

@@ -47,6 +47,7 @@ export interface CreateEventRegistrationResult {
   registrationId?: string;
   mode?: RegistrationMode;
   needsReview?: boolean;
+  existingMemberDetected?: boolean;
   priceChanged?: boolean;
   error?: string;
   fieldErrors?: Array<{ field: string; message: string }>;
@@ -174,14 +175,15 @@ export async function createEventRegistrationDraftAction(
   const mode = resolveRegistrationMode(memberState, Boolean(settings.includes_membership));
 
   if (mode === "verify") {
+    const isExistingMember = memberState === "anonymous_existing_contact";
     return {
       success: false,
       mode: "verify",
       needsReview: true,
-      error:
-        memberState === "anonymous_existing_contact"
-          ? "Kontak Anda terdeteksi terkait dengan akun Panggung Kreator. Silakan masuk sebagai member terlebih dahulu untuk melanjutkan."
-          : "Status akun Anda memerlukan verifikasi petugas sebelum melanjutkan pendaftaran ini. Silakan hubungi kontak bantuan acara.",
+      existingMemberDetected: isExistingMember,
+      error: isExistingMember
+        ? "Email atau nomor WhatsApp ini sudah terdaftar sebagai member Panggung Kreator. Masuk dulu agar tidak perlu isi ulang data."
+        : "Status akun Anda memerlukan verifikasi petugas sebelum melanjutkan pendaftaran ini. Silakan hubungi kontak bantuan acara.",
     };
   }
 
@@ -228,7 +230,11 @@ export async function createEventRegistrationDraftAction(
   }
 
   const profileSnapshot =
-    mode === "enroll" ? extractOptionalProfileSnapshot(input) : {};
+    mode === "enroll"
+      ? extractOptionalProfileSnapshot(input)
+      : input.profession?.trim()
+        ? { profession: input.profession.trim() }
+        : {};
 
   // 4. Simpan draf pendaftaran (tidak menahan kursi)
   const { data: inserted, error: insErr } = await supabaseAdmin

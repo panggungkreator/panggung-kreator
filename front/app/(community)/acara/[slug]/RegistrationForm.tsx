@@ -3,11 +3,12 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, LogIn, Sparkles, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, LogIn, CheckCircle2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import type { PublicTicketType } from "@/lib/events/public-catalog";
 import { createEventRegistrationDraftAction } from "@/lib/actions/event-registration-actions";
 import { reserveAndCheckoutEventOrderAction } from "@/lib/actions/event-order-actions";
+import s from "./detail.module.css";
 
 interface RegistrationFormProps {
   eventSlug: string;
@@ -107,7 +108,9 @@ export function RegistrationForm({
 
       if (reserveRes.paymentUrl) {
         setPaymentLink(reserveRes.paymentUrl);
-        toast.success("Kursi berhasil direservasi! Silakan selesaikan pembayaran QRIS.");
+        toast.success(
+          "Kursi berhasil direservasi! Silakan selesaikan pembayaran QRIS."
+        );
       } else {
         toast.success("Pendaftaran gratis berhasil dikonfirmasi!");
       }
@@ -128,165 +131,186 @@ export function RegistrationForm({
   if (tickets.length === 0) return null;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 pt-4 border-t border-current/15">
+    <form onSubmit={handleSubmit} className={s.form}>
       {!currentMember ? (
-        <div className="p-3 border border-current/20 flex items-center justify-between gap-2 text-xs">
+        <div className={s.memberBar}>
           <span>Sudah menjadi member?</span>
-          <Link
-            href={loginReturnUrl}
-            className="inline-flex items-center gap-1 font-bold underline"
-          >
-            <LogIn size={13} />
+          <Link href={loginReturnUrl} className={s.loginLink}>
+            <LogIn size={14} aria-hidden="true" />
             <span>Masuk</span>
           </Link>
         </div>
       ) : (
-        <div className="p-3 border border-emerald-600/30 bg-emerald-500/10 text-xs flex items-center gap-2">
-          <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+        <div className={`${s.memberBar} ${s.memberBarLogged}`}>
+          <CheckCircle2 size={15} aria-hidden="true" />
           <span>
-            Mendaftar sebagai member: <strong>{currentMember.full_name}</strong>
+            Mendaftar sebagai <strong>{currentMember.full_name}</strong>
           </span>
         </div>
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="p-3 border border-red-600/40 bg-red-500/10 text-red-700 dark:text-red-300 text-xs flex items-start gap-2"
-        >
-          <AlertCircle size={14} className="shrink-0 mt-0.5" />
+        <div role="alert" className={s.alertError}>
+          <AlertCircle size={15} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {tickets.length > 1 && (
-        <div className="space-y-1.5">
-          <label className="block font-mono text-[10px] uppercase tracking-wider font-bold">
-            Pilih Kategori Tiket *
+        <div className={s.field}>
+          <label htmlFor="event-ticket-select" className={s.label}>
+            Pilih kategori tiket *
           </label>
           <select
+            id="event-ticket-select"
             value={selectedTicketId}
             onChange={(e) => setSelectedTicketId(e.target.value)}
-            className="w-full h-10 px-3 text-xs border border-current/30 bg-transparent"
+            className={s.select}
           >
             {tickets.map((t) => (
-              <option key={t.id} value={t.id} className="text-black">
-                {t.name} — {t.price === 0 ? "Gratis" : `Rp${t.price.toLocaleString("id-ID")}`}
+              <option key={t.id} value={t.id}>
+                {t.name} —{" "}
+                {t.price === 0
+                  ? "Gratis"
+                  : `Rp${t.price.toLocaleString("id-ID")}`}
               </option>
             ))}
           </select>
         </div>
       )}
 
-      <div className="space-y-2.5">
-        <div>
-          <label className="block text-[11px] font-bold mb-1">Nama Lengkap *</label>
+      <div className={s.fieldGroup}>
+        <div className={s.field}>
+          <label htmlFor="event-full-name" className={s.label}>
+            Nama lengkap *
+          </label>
           <input
+            id="event-full-name"
             type="text"
             required
+            autoComplete="name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Sesuai nama untuk tiket"
-            className="w-full h-10 px-3 text-xs border border-current/30 bg-transparent"
+            className={s.input}
           />
         </div>
-        <div>
-          <label className="block text-[11px] font-bold mb-1">Email *</label>
+        <div className={s.field}>
+          <label htmlFor="event-email" className={s.label}>
+            Email *
+          </label>
           <input
+            id="event-email"
             type="email"
             required
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="nama@email.com"
-            className="w-full h-10 px-3 text-xs border border-current/30 bg-transparent"
+            className={s.input}
           />
         </div>
-        <div>
-          <label className="block text-[11px] font-bold mb-1">Nomor WhatsApp *</label>
+        <div className={s.field}>
+          <label htmlFor="event-whatsapp" className={s.label}>
+            Nomor WhatsApp *
+          </label>
           <input
+            id="event-whatsapp"
             type="tel"
             required
+            autoComplete="tel"
             value={whatsapp}
             onChange={(e) => setWhatsapp(e.target.value)}
             placeholder="08xxxxxxxxxx"
-            className="w-full h-10 px-3 text-xs border border-current/30 bg-transparent"
+            className={s.input}
           />
         </div>
       </div>
 
       {/* Field tambahan profil membership bila checkbox ON dan peserta nonmember */}
       {isGuestEnroll && (
-        <div className="p-3.5 border border-emerald-600/30 bg-emerald-500/5 space-y-2.5">
-          <p className="text-[11px] font-bold flex items-center gap-1.5">
-            <Sparkles size={13} /> Data Opsional Profil Membership
+        <div className={s.optionalGroup}>
+          <p className={s.optionalTitle}>Profil membership (opsional)</p>
+          <p className={s.optionalHint}>
+            Dapat dilengkapi sekarang atau nanti di portal member.
           </p>
           <input
             type="text"
+            aria-label="Nama panggung (opsional)"
             value={stageName}
             onChange={(e) => setStageName(e.target.value)}
-            placeholder="Nama panggung (opsional)"
-            className="w-full h-9 px-3 text-xs border border-current/25 bg-transparent"
+            placeholder="Nama panggung"
+            className={s.input}
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className={s.twoColInputs}>
             <input
               type="text"
+              aria-label="Instagram (opsional)"
               value={instagram}
               onChange={(e) => setInstagram(e.target.value)}
-              placeholder="@instagram (opsional)"
-              className="w-full h-9 px-3 text-xs border border-current/25 bg-transparent"
+              placeholder="@instagram"
+              className={s.input}
             />
             <input
               type="text"
+              aria-label="TikTok (opsional)"
               value={tiktok}
               onChange={(e) => setTiktok(e.target.value)}
-              placeholder="@tiktok (opsional)"
-              className="w-full h-9 px-3 text-xs border border-current/25 bg-transparent"
+              placeholder="@tiktok"
+              className={s.input}
             />
           </div>
           <input
             type="text"
+            aria-label="Profesi atau kesibukan (opsional)"
             value={profession}
             onChange={(e) => setProfession(e.target.value)}
-            placeholder="Profesi / kesibukan (opsional)"
-            className="w-full h-9 px-3 text-xs border border-current/25 bg-transparent"
+            placeholder="Profesi / kesibukan"
+            className={s.input}
           />
         </div>
       )}
 
       {/* Persetujuan terpisah */}
-      <div className="space-y-2 text-[11px]">
-        <label className="flex items-start gap-2 cursor-pointer">
+      <div className={s.checkboxGroup}>
+        <label className={s.checkboxLabel}>
           <input
             type="checkbox"
             checked={acceptedEventTerms}
             onChange={(e) => setAcceptedEventTerms(e.target.checked)}
-            className="mt-0.5 cursor-pointer"
+            className={s.checkboxInput}
           />
-          <span>Saya menyetujui syarat acara dan kebijakan pembatalan di halaman ini. *</span>
+          <span>
+            Saya menyetujui syarat acara dan kebijakan pembatalan di halaman
+            ini. *
+          </span>
         </label>
 
         {isGuestEnroll && (
-          <label className="flex items-start gap-2 cursor-pointer font-semibold">
+          <label className={`${s.checkboxLabel} ${s.checkboxLabelStrong}`}>
             <input
               type="checkbox"
               checked={acceptedMembershipTerms}
               onChange={(e) => setAcceptedMembershipTerms(e.target.checked)}
-              className="mt-0.5 cursor-pointer"
+              className={s.checkboxInput}
             />
             <span>
-              Saya menyetujui aktivasi akun membership Panggung Kreator otomatis setelah pendaftaran terkonfirmasi. *
+              Saya menyetujui aktivasi akun membership Panggung Kreator otomatis
+              setelah pendaftaran terkonfirmasi. *
             </span>
           </label>
         )}
 
-        <label className="flex items-start gap-2 cursor-pointer opacity-80">
+        <label className={s.checkboxLabel}>
           <input
             type="checkbox"
             checked={acceptedWaOptIn}
             onChange={(e) => setAcceptedWaOptIn(e.target.checked)}
-            className="mt-0.5 cursor-pointer"
+            className={s.checkboxInput}
           />
-          <span>Saya bersedia menerima informasi acara melalui WhatsApp (opsional).</span>
+          <span>
+            Saya bersedia menerima informasi acara melalui WhatsApp (opsional).
+          </span>
         </label>
       </div>
 
@@ -295,27 +319,31 @@ export function RegistrationForm({
           href={paymentLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="block w-full text-center py-3 border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase tracking-wider"
+          className={s.paymentLinkBtn}
         >
-          Buka Tautan Pembayaran QRIS
+          Buka tautan pembayaran QRIS
         </a>
       )}
 
       <button
         type="submit"
         disabled={isSubmitting || !selectedTicket}
-        className="w-full py-4 px-5 bg-[#2c2c2c] text-white dark:bg-white dark:text-[#2c2c2c] text-xs font-bold uppercase tracking-[0.2em] flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+        className={s.ctaButton}
       >
         {isSubmitting ? (
           <>
-            <Loader2 size={14} className="animate-spin" />
+            <Loader2 size={15} className="animate-spin" aria-hidden="true" />
             <span>Memproses...</span>
           </>
         ) : selectedTicket && selectedTicket.price === 0 ? (
-          <span>Konfirmasi Pendaftaran Gratis</span>
+          <span>Konfirmasi pendaftaran gratis</span>
         ) : (
           <span>
-            Lanjut Bayar QRIS ({selectedTicket ? `Rp${selectedTicket.price.toLocaleString("id-ID")}` : ""})
+            Lanjut bayar QRIS (
+            {selectedTicket
+              ? `Rp${selectedTicket.price.toLocaleString("id-ID")}`
+              : ""}
+            )
           </span>
         )}
       </button>

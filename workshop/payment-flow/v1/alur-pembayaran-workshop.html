@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alur Pembayaran Workshop — Panggung Kreator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html,
+    body {
+      width: 1600px;
+      height: 2300px;
+      background: #f5f5f5;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+    svg {
+      display: block;
+      width: 1600px;
+      height: 2300px;
+    }
+    .title {
+      font-size: 72px;
+      font-weight: 800;
+      fill: #0a0a0a;
+      letter-spacing: -2.2px;
+    }
+    .subtitle {
+      font-size: 21px;
+      font-weight: 500;
+      fill: #666666;
+      letter-spacing: -0.2px;
+    }
+    .pill-text {
+      font-size: 20px;
+      font-weight: 700;
+      fill: #ffffff;
+    }
+    .hub-text {
+      font-size: 19px;
+      font-weight: 700;
+      fill: #ffffff;
+    }
+    .step-text {
+      font-size: 17px;
+      font-weight: 600;
+      fill: #141414;
+    }
+    .step-sub {
+      font-size: 14px;
+      font-weight: 500;
+      fill: #4a4a4a;
+    }
+    .diamond-text {
+      font-size: 17px;
+      font-weight: 700;
+      fill: #141414;
+    }
+    .branch-label {
+      font-size: 15.5px;
+      font-weight: 700;
+      fill: #333333;
+    }
+    .connector {
+      stroke: #666666;
+      stroke-width: 2.4;
+      fill: none;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .badge-title {
+      font-size: 16px;
+      font-weight: 800;
+      fill: #141414;
+    }
+    .badge-sub {
+      font-size: 13px;
+      font-weight: 500;
+      fill: #666666;
+    }
+  </style>
+</head>
+<body>
+  <svg viewBox="0 0 1600 2300" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker
+        id="arrow"
+        viewBox="0 0 12 12"
+        refX="10"
+        refY="6"
+        markerWidth="8.5"
+        markerHeight="8.5"
+        orient="auto-start-reverse"
+      >
+        <path d="M 1 1.5 L 11 6 L 1 10.5 z" fill="#666666" />
+      </marker>
+    </defs>
+
+    <!-- Background -->
+    <rect width="1600" height="2300" fill="#F5F5F5" />
+
+    <!-- Header Title -->
+    <text x="800" y="108" text-anchor="middle" class="title">Alur Pembayaran Workshop</text>
+    <text x="800" y="148" text-anchor="middle" class="subtitle">
+      Panggung Kreator · Dari Landing Page / /acara hingga Konfirmasi Tiket
+    </text>
+
+    <!-- ==================== CONNECTORS ==================== -->
+
+    <!-- Start -> Pilih Kartu -> Detail -> Cek Info -> Diamond Mode Bayar -->
+    <line x1="800" y1="258" x2="800" y2="302" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="360" x2="800" y2="404" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="464" x2="800" y2="506" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="564" x2="800" y2="606" class="connector" marker-end="url(#arrow)" />
+
+    <!-- Diamond Mode Bayar -> Left (Manual WA) -->
+    <line x1="690" y1="670" x2="462" y2="670" class="connector" marker-end="url(#arrow)" />
+    <text x="580" y="655" text-anchor="middle" class="branch-label">Manual (WA)</text>
+    <line x1="305" y1="698" x2="305" y2="742" class="connector" marker-end="url(#arrow)" />
+    <line x1="305" y1="802" x2="305" y2="846" class="connector" marker-end="url(#arrow)" />
+    <!-- Manual WA outer left rail to End Pill -->
+    <polyline
+      points="155,878 88,878 88,2200 612,2200"
+      class="connector"
+      marker-end="url(#arrow)"
+    />
+    <text x="104" y="1540" class="branch-label" transform="rotate(-90 104 1540)" text-anchor="middle">
+      Jalur Konfirmasi Manual
+    </text>
+
+    <!-- Diamond Mode Bayar -> Down (Otomatis Mayar) -->
+    <line x1="800" y1="730" x2="800" y2="778" class="connector" marker-end="url(#arrow)" />
+    <text x="816" y="760" class="branch-label">Otomatis (Mayar)</text>
+
+    <!-- Klik Amankan Kursimu -> Halaman Daftar -> Diamond Member? -->
+    <line x1="800" y1="836" x2="800" y2="880" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="940" x2="800" y2="982" class="connector" marker-end="url(#arrow)" />
+
+    <!-- Diamond Member? -> Left (Ya) -->
+    <line x1="690" y1="1046" x2="564" y2="1046" class="connector" marker-end="url(#arrow)" />
+    <text x="632" y="1032" text-anchor="middle" class="branch-label">Ya</text>
+    <line x1="400" y1="1074" x2="400" y2="1118" class="connector" marker-end="url(#arrow)" />
+    <line x1="400" y1="1186" x2="400" y2="1232" class="connector" marker-end="url(#arrow)" />
+    <!-- Member branch merge down to spine -->
+    <polyline points="400,1300 400,1358 800,1358" class="connector" />
+
+    <!-- Diamond Member? -> Right (Tidak) -->
+    <line x1="910" y1="1046" x2="1034" y2="1046" class="connector" marker-end="url(#arrow)" />
+    <text x="968" y="1032" text-anchor="middle" class="branch-label">Tidak</text>
+    <!-- Split Isi Formulir into 2 workshop types -->
+    <line x1="1200" y1="1074" x2="1200" y2="1098" class="connector" />
+    <line x1="1050" y1="1098" x2="1350" y2="1098" class="connector" />
+    <line x1="1050" y1="1098" x2="1050" y2="1118" class="connector" marker-end="url(#arrow)" />
+    <line x1="1350" y1="1098" x2="1350" y2="1118" class="connector" marker-end="url(#arrow)" />
+    <!-- Merge 2 form types into Cek Duplikat -->
+    <line x1="1050" y1="1196" x2="1050" y2="1214" class="connector" />
+    <line x1="1350" y1="1196" x2="1350" y2="1214" class="connector" />
+    <line x1="1050" y1="1214" x2="1350" y2="1214" class="connector" />
+    <line x1="1200" y1="1214" x2="1200" y2="1232" class="connector" marker-end="url(#arrow)" />
+    <!-- Guest branch merge down to spine -->
+    <polyline points="1200,1300 1200,1358 800,1358" class="connector" />
+
+    <!-- Merged Spine -> Tinjau Ringkasan -> Lanjut Bayar -> Reservasi -> Diamond Berbayar -->
+    <line x1="800" y1="1358" x2="800" y2="1394" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="1464" x2="800" y2="1506" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="1566" x2="800" y2="1608" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="1666" x2="800" y2="1706" class="connector" marker-end="url(#arrow)" />
+
+    <!-- Diamond Berbayar? -> Left (Gratis) -->
+    <line x1="690" y1="1768" x2="532" y2="1768" class="connector" marker-end="url(#arrow)" />
+    <text x="615" y="1754" text-anchor="middle" class="branch-label">Gratis (Rp0)</text>
+    <polyline
+      points="380,1796 380,1978 572,1978"
+      class="connector"
+      marker-end="url(#arrow)"
+    />
+
+    <!-- Diamond Berbayar? -> Right (Berbayar) -->
+    <line x1="910" y1="1768" x2="1066" y2="1768" class="connector" marker-end="url(#arrow)" />
+    <text x="985" y="1754" text-anchor="middle" class="branch-label">Berbayar</text>
+    <line x1="1250" y1="1796" x2="1250" y2="1840" class="connector" marker-end="url(#arrow)" />
+    <polyline
+      points="1250,1906 1250,1978 1028,1978"
+      class="connector"
+      marker-end="url(#arrow)"
+    />
+
+    <!-- Pembayaran Lunas -> 3 parallel outcome cards -->
+    <line x1="800" y1="2008" x2="800" y2="2028" class="connector" />
+    <line x1="430" y1="2028" x2="1170" y2="2028" class="connector" />
+    <line x1="430" y1="2028" x2="430" y2="2044" class="connector" marker-end="url(#arrow)" />
+    <line x1="800" y1="2028" x2="800" y2="2044" class="connector" marker-end="url(#arrow)" />
+    <line x1="1170" y1="2028" x2="1170" y2="2044" class="connector" marker-end="url(#arrow)" />
+
+    <!-- 3 outcome cards -> merge to End Pill -->
+    <line x1="430" y1="2112" x2="430" y2="2138" class="connector" />
+    <line x1="800" y1="2112" x2="800" y2="2138" class="connector" />
+    <line x1="1170" y1="2112" x2="1170" y2="2138" class="connector" />
+    <line x1="430" y1="2138" x2="1170" y2="2138" class="connector" />
+    <line x1="800" y1="2138" x2="800" y2="2166" class="connector" marker-end="url(#arrow)" />
+
+    <!-- ==================== NODES ==================== -->
+
+    <!-- 1. Start Pill -->
+    <rect x="605" y="198" width="390" height="60" rx="30" fill="#0A0A0A" />
+    <text x="800" y="235" text-anchor="middle" class="pill-text">Buka Landing Page / /acara</text>
+
+    <!-- 2. Pilih Kartu Workshop -->
+    <rect x="625" y="306" width="350" height="54" rx="5" fill="#D9D9D9" />
+    <text x="800" y="339" text-anchor="middle" class="step-text">Pilih Kartu Workshop</text>
+
+    <!-- 3. Detail Workshop Hub -->
+    <rect x="595" y="408" width="410" height="56" rx="6" fill="#0A0A0A" />
+    <text x="800" y="443" text-anchor="middle" class="hub-text">Detail Workshop (/acara/[slug])</text>
+
+    <!-- 4. Cek Poster & Info -->
+    <rect x="565" y="510" width="470" height="54" rx="5" fill="#D9D9D9" />
+    <text x="800" y="543" text-anchor="middle" class="step-text">
+      Cek Poster, Jadwal, Lokasi, Pembicara &amp; Harga
+    </text>
+
+    <!-- 5. Diamond: Mode Pembayaran? -->
+    <polygon points="800,610 910,670 800,730 690,670" fill="#D9D9D9" />
+    <text x="800" y="665" text-anchor="middle" class="diamond-text">Mode</text>
+    <text x="800" y="688" text-anchor="middle" class="diamond-text">Pembayaran?</text>
+
+    <!-- 5a. Manual WA Branch -->
+    <rect x="155" y="642" width="300" height="56" rx="5" fill="#D9D9D9" />
+    <text x="305" y="676" text-anchor="middle" class="step-text">Klik &quot;Daftar via WhatsApp&quot;</text>
+
+    <rect x="155" y="746" width="300" height="56" rx="5" fill="#D9D9D9" />
+    <text x="305" y="780" text-anchor="middle" class="step-text">Chat Admin &amp; Transfer Manual</text>
+
+    <rect x="155" y="850" width="300" height="56" rx="5" fill="#D9D9D9" />
+    <text x="305" y="884" text-anchor="middle" class="step-text">Konfirmasi Manual oleh Admin</text>
+
+    <!-- 6. Klik Amankan Kursimu -->
+    <rect x="625" y="782" width="350" height="54" rx="5" fill="#D9D9D9" />
+    <text x="800" y="815" text-anchor="middle" class="step-text">Klik &quot;Amankan Kursimu&quot;</text>
+
+    <!-- 7. Halaman Daftar Hub -->
+    <rect x="575" y="884" width="450" height="56" rx="6" fill="#0A0A0A" />
+    <text x="800" y="919" text-anchor="middle" class="hub-text">
+      Halaman Daftar (/acara/[slug]/daftar)
+    </text>
+
+    <!-- 8. Diamond: Sudah Jadi Member? -->
+    <polygon points="800,986 910,1046 800,1106 690,1046" fill="#D9D9D9" />
+    <text x="800" y="1041" text-anchor="middle" class="diamond-text">Sudah Jadi</text>
+    <text x="800" y="1064" text-anchor="middle" class="diamond-text">Member?</text>
+
+    <!-- 8a. Member Branch (Left) -->
+    <rect x="242" y="1018" width="316" height="56" rx="5" fill="#D9D9D9" />
+    <text x="400" y="1052" text-anchor="middle" class="step-text">Klik &quot;Masuk Member&quot;</text>
+
+    <rect x="242" y="1122" width="316" height="64" rx="5" fill="#D9D9D9" />
+    <text x="400" y="1150" text-anchor="middle" class="step-text">Popup Login Member</text>
+    <text x="400" y="1172" text-anchor="middle" class="step-sub">Email / Username atau Google</text>
+
+    <rect x="242" y="1236" width="316" height="64" rx="5" fill="#D9D9D9" />
+    <text x="400" y="1264" text-anchor="middle" class="step-text">Konfirmasi Data Member</text>
+    <text x="400" y="1286" text-anchor="middle" class="step-sub">Data akun terisi otomatis</text>
+
+    <!-- 8b. Non-Member Branch (Right) -->
+    <rect x="1040" y="1018" width="320" height="56" rx="5" fill="#D9D9D9" />
+    <text x="1200" y="1052" text-anchor="middle" class="step-text">Isi Formulir Peserta</text>
+
+    <rect x="910" y="1122" width="280" height="74" rx="5" fill="#D9D9D9" />
+    <text x="1050" y="1154" text-anchor="middle" class="step-text">Termasuk Membership</text>
+    <text x="1050" y="1177" text-anchor="middle" class="step-sub">Form lengkap + syarat akun</text>
+
+    <rect x="1210" y="1122" width="280" height="74" rx="5" fill="#D9D9D9" />
+    <text x="1350" y="1154" text-anchor="middle" class="step-text">Non-Membership</text>
+    <text x="1350" y="1177" text-anchor="middle" class="step-sub">Nama, Email, HP &amp; Pekerjaan</text>
+
+    <rect x="1020" y="1236" width="360" height="64" rx="5" fill="#D9D9D9" />
+    <text x="1200" y="1264" text-anchor="middle" class="step-text">Cek Duplikat Email / WA</text>
+    <text x="1200" y="1286" text-anchor="middle" class="step-sub">
+      Jika sudah member → arahkan login
+    </text>
+
+    <!-- 9. Tinjau Ringkasan & Biaya Admin -->
+    <rect x="555" y="1398" width="490" height="66" rx="5" fill="#D9D9D9" />
+    <text x="800" y="1426" text-anchor="middle" class="step-text">
+      Tinjau Ringkasan &amp; Biaya Admin
+    </text>
+    <text x="800" y="1449" text-anchor="middle" class="step-sub">
+      Harga Tiket + Biaya Admin = Total · Centang Syarat Acara
+    </text>
+
+    <!-- 10. Lanjut ke Pembayaran Hub -->
+    <rect x="585" y="1510" width="430" height="56" rx="6" fill="#0A0A0A" />
+    <text x="800" y="1545" text-anchor="middle" class="hub-text">Klik &quot;Lanjut ke Pembayaran&quot;</text>
+
+    <!-- 11. Reservasi Kursi -->
+    <rect x="575" y="1612" width="450" height="54" rx="5" fill="#D9D9D9" />
+    <text x="800" y="1645" text-anchor="middle" class="step-text">
+      Reservasi Kursi Otomatis (Hold 15 Menit)
+    </text>
+
+    <!-- 12. Diamond: Tiket Berbayar? -->
+    <polygon points="800,1708 910,1768 800,1828 690,1768" fill="#D9D9D9" />
+    <text x="800" y="1763" text-anchor="middle" class="diamond-text">Tiket</text>
+    <text x="800" y="1786" text-anchor="middle" class="diamond-text">Berbayar?</text>
+
+    <!-- 12a. Gratis -->
+    <rect x="235" y="1740" width="290" height="56" rx="5" fill="#D9D9D9" />
+    <text x="380" y="1774" text-anchor="middle" class="step-text">Konfirmasi Instan (Lunas)</text>
+
+    <!-- 12b. Berbayar (Mayar) -->
+    <rect x="1072" y="1740" width="356" height="56" rx="5" fill="#D9D9D9" />
+    <text x="1250" y="1774" text-anchor="middle" class="step-text">
+      Halaman Pesanan + Link Mayar
+    </text>
+
+    <rect x="1072" y="1844" width="356" height="62" rx="5" fill="#D9D9D9" />
+    <text x="1250" y="1871" text-anchor="middle" class="step-text">Bayar via Mayar</text>
+    <text x="1250" y="1893" text-anchor="middle" class="step-sub">
+      QRIS / Virtual Account / E-Wallet → Webhook
+    </text>
+
+    <!-- 13. Pembayaran Lunas Hub -->
+    <rect x="578" y="1950" width="444" height="58" rx="6" fill="#0A0A0A" />
+    <text x="800" y="1986" text-anchor="middle" class="hub-text">
+      Pembayaran Lunas &amp; Terverifikasi
+    </text>
+
+    <!-- 14. 3 Outcome Cards -->
+    <rect x="270" y="2048" width="320" height="64" rx="5" fill="#D9D9D9" />
+    <text x="430" y="2076" text-anchor="middle" class="step-text">Tiket &amp; QR Check-in Aktif</text>
+    <text x="430" y="2098" text-anchor="middle" class="step-sub">Tersedia di /pesanan/[orderId]</text>
+
+    <rect x="640" y="2048" width="320" height="64" rx="5" fill="#D9D9D9" />
+    <text x="800" y="2076" text-anchor="middle" class="step-text">Akun Member Aktif</text>
+    <text x="800" y="2098" text-anchor="middle" class="step-sub">Jika Workshop + Membership</text>
+
+    <rect x="1010" y="2048" width="320" height="64" rx="5" fill="#D9D9D9" />
+    <text x="1170" y="2076" text-anchor="middle" class="step-text">Notifikasi Konfirmasi</text>
+    <text x="1170" y="2098" text-anchor="middle" class="step-sub">Terkirim ke Email / WhatsApp</text>
+
+    <!-- 15. End Pill -->
+    <rect x="620" y="2170" width="360" height="60" rx="30" fill="#0A0A0A" />
+    <text x="800" y="2207" text-anchor="middle" class="pill-text">Pendaftaran Selesai</text>
+
+    <!-- Subtle Brand Pill Bottom-Left -->
+    <rect x="52" y="2212" width="290" height="54" rx="27" fill="#FFFFFF" stroke="#E5E5E5" stroke-width="1.5" />
+    <circle cx="80" cy="2239" r="14" fill="#0A0A0A" />
+    <text x="80" y="2244" text-anchor="middle" font-size="12" font-weight="800" fill="#F2C21A">PK</text>
+    <text x="106" y="2235" class="badge-title">Panggung Kreator</text>
+    <text x="106" y="2253" class="badge-sub">Workshop Payment Flow · v1</text>
+  </svg>
+</body>
+</html>

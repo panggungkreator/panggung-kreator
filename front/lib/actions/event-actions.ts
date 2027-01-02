@@ -178,7 +178,10 @@ async function upsertLocalRegistrationConfig(
       ...(reg.options?.workshop && {
         workshop: {
           ...reg.options.workshop,
-          coordinates: reg.delivery_mode === "online" ? null : reg.options.workshop.coordinates ?? null,
+          coordinates:
+            reg.delivery_mode === "online" || reg.options.workshop.locationTbd
+              ? null
+              : reg.options.workshop.coordinates ?? null,
         },
       }),
     },
@@ -401,6 +404,9 @@ export async function createEventAction(data: EventFormData) {
       is_published: isTicketed ? false : (data.is_published ?? true),
       created_by: session.user.id,
       registration_enabled: isTicketed,
+      skipVenueAutoSave:
+        data.registration?.delivery_mode === "online" ||
+        Boolean(data.registration?.options?.workshop?.locationTbd),
     });
 
     let savedSlug: string | null = null;
@@ -494,6 +500,9 @@ export async function updateEventAction(id: string, data: EventFormData) {
       capacity: data.capacity || 50,
       is_published: data.is_published ?? false,
       registration_enabled: isTicketed,
+      skipVenueAutoSave:
+        data.registration?.delivery_mode === "online" ||
+        Boolean(data.registration?.options?.workshop?.locationTbd),
     });
 
     let savedSlug: string | null = null;
@@ -657,6 +666,12 @@ export async function publishTicketedEventAction(eventId: string) {
       error: rpcError.message || "Gagal menerbitkan acara.",
     };
   }
+
+  // Otomatis buka pendaftaran publik saat workshop diterbitkan (tetap bisa dikunci kapan saja dari modal detail)
+  await client
+    .from("event_registration_settings")
+    .update({ allow_public_checkout: true, updated_at: new Date().toISOString() })
+    .eq("event_id", eventId);
 
   try {
     const { logAdminActivity } = await import("@/lib/actions/log-actions");

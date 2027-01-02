@@ -187,42 +187,65 @@ export function AdaptiveAgendaSection({
                       featuredEvent.posterUrl &&
                         !featuredEvent.posterUrl.startsWith("/")
                     )}
-                    sizes="(min-width: 1024px) 46vw, 100vw"
+                    sizes="(min-width: 1024px) 84vw, 100vw"
                   />
                 </div>
 
-                <div>
-                  <div className={styles.efBadges}>
-                    <span
-                      className={`${styles.stTag} ${
-                        status.isOpen ? styles.stOpen : styles.stPlain
-                      }`}
-                    >
-                      {status.label}
-                    </span>
-                    <span
-                      className={`${styles.stTag} ${
-                        featuredEvent.deliveryMode === "online"
-                          ? styles.stOnline
-                          : styles.stPlain
-                      }`}
-                    >
-                      {featuredEvent.deliveryMode === "online"
-                        ? "Webinar Online"
-                        : "Workshop"}
-                    </span>
-                    {featuredEvent.includesMembership && (
-                      <span className={`${styles.stTag} ${styles.stPlain}`}>
-                        Termasuk membership
-                      </span>
-                    )}
+                <div className={styles.efBody}>
+                  <div className={styles.efTopRow}>
+                    <div className={styles.efIntro}>
+                      <div className={styles.efBadges}>
+                        <span
+                          className={`${styles.stTag} ${
+                            status.isOpen ? styles.stOpen : styles.stPlain
+                          }`}
+                        >
+                          {status.label}
+                        </span>
+                        <span
+                          className={`${styles.stTag} ${
+                            featuredEvent.deliveryMode === "online"
+                              ? styles.stOnline
+                              : styles.stPlain
+                          }`}
+                        >
+                          {featuredEvent.deliveryMode === "online"
+                            ? "Webinar Online"
+                            : "Workshop"}
+                        </span>
+                        {featuredEvent.includesMembership && (
+                          <span className={`${styles.stTag} ${styles.stPlain}`}>
+                            Termasuk membership
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className={styles.efTitle}>{featuredEvent.title}</h3>
+
+                      {featuredEvent.summary && (
+                        <p className={styles.efDesc}>{featuredEvent.summary}</p>
+                      )}
+                    </div>
+
+                    <div className={styles.efFoot}>
+                      <Link
+                        href={`/acara/${featuredEvent.slug}`}
+                        className={`${styles.btn} ${styles.btnInk} ${styles.btnPillArrow}`}
+                      >
+                        <span>Lihat detail acara</span>
+                        <span className={styles.btnCircle} aria-hidden="true">
+                          <ArrowRight size={14} strokeWidth={2.4} />
+                        </span>
+                      </Link>
+
+                      {agenda.status === "events" &&
+                        agenda.composition.hasMore && (
+                          <Link href="/acara" className={styles.textLink}>
+                            Semua agenda
+                          </Link>
+                        )}
+                    </div>
                   </div>
-
-                  <h3 className={styles.efTitle}>{featuredEvent.title}</h3>
-
-                  {featuredEvent.summary && (
-                    <p className={styles.efDesc}>{featuredEvent.summary}</p>
-                  )}
 
                   <div className={`${styles.efSpecs} ${styles.tnum}`}>
                     <div>
@@ -239,29 +262,17 @@ export function AdaptiveAgendaSection({
                       <span>Format / Lokasi</span>
                       <strong>{formatLocationLine(featuredEvent)}</strong>
                     </div>
-                    <div>
+                    <div className={styles.efSpecPrice}>
                       <span>Tiket</span>
-                      <strong>{pricing.label}</strong>
+                      <strong>
+                        {featuredEvent.paymentMode === "manual" &&
+                        (featuredEvent.priceTbd ||
+                          !pricing.minPrice ||
+                          pricing.minPrice <= 0)
+                          ? "Info via WhatsApp"
+                          : pricing.label}
+                      </strong>
                     </div>
-                  </div>
-
-                  <div className={styles.efFoot}>
-                    <Link
-                      href={`/acara/${featuredEvent.slug}`}
-                      className={`${styles.btn} ${styles.btnInk} ${styles.btnPillArrow}`}
-                    >
-                      <span>Lihat detail acara</span>
-                      <span className={styles.btnCircle} aria-hidden="true">
-                        <ArrowRight size={14} strokeWidth={2.4} />
-                      </span>
-                    </Link>
-
-                    {agenda.status === "events" &&
-                      agenda.composition.hasMore && (
-                        <Link href="/acara" className={styles.textLink}>
-                          Semua agenda
-                        </Link>
-                      )}
                   </div>
                 </div>
               </article>
@@ -290,7 +301,7 @@ export function AdaptiveAgendaSection({
                   unoptimized={Boolean(
                     ev.posterUrl && !ev.posterUrl.startsWith("/")
                   )}
-                  sizes="124px"
+                  sizes="176px"
                   className="object-cover"
                 />
               </div>
@@ -330,7 +341,10 @@ export function AdaptiveAgendaSection({
               </div>
 
               <div className={`${styles.tnum} ${styles.esPrice}`}>
-                {pricing.label}
+                {ev.paymentMode === "manual" &&
+                (ev.priceTbd || !pricing.minPrice || pricing.minPrice <= 0)
+                  ? "Info via WhatsApp"
+                  : pricing.label}
               </div>
 
               <Link

@@ -157,29 +157,47 @@ export default function ItemFeeSelector({
             </label>
             <div className="relative">
               {value.fee_type === "flat" && (
-                <span className="absolute inset-y-0 left-2.5 flex items-center text-[11px] font-bold text-text-muted">
+                <span className="absolute inset-y-0 left-3 flex items-center text-xs font-bold text-text-muted pointer-events-none">
                   Rp
                 </span>
               )}
-              <input
-                type="number"
-                min={0}
-                max={value.fee_type === "percentage" ? 100 : undefined}
-                step={value.fee_type === "percentage" ? "0.1" : "100"}
-                value={value.fee_value}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    fee_value: e.target.value,
-                  })
-                }
-                placeholder={value.fee_type === "percentage" ? "0.7" : "1000"}
-                className={`w-full h-9 text-xs font-mono font-bold rounded-lg border border-border-default bg-bg-card text-text-primary focus:outline-none focus:border-text-primary ${
-                  value.fee_type === "flat" ? "pl-8 pr-3" : "pl-3 pr-8"
-                }`}
-              />
+              {value.fee_type === "flat" ? (
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={(() => {
+                    const digits = String(value.fee_value ?? "").replace(/\D/g, "");
+                    return digits ? Number(digits).toLocaleString("id-ID") : "";
+                  })()}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "");
+                    onChange({
+                      ...value,
+                      fee_value: digits,
+                    });
+                  }}
+                  placeholder="1.000"
+                  className="w-full h-10 pl-9 pr-3 text-sm font-bold tabular-nums rounded-lg border border-border-default bg-bg-card text-text-primary focus:outline-none focus:border-text-primary"
+                />
+              ) : (
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.1"
+                  value={value.fee_value}
+                  onChange={(e) =>
+                    onChange({
+                      ...value,
+                      fee_value: e.target.value,
+                    })
+                  }
+                  placeholder="0.7"
+                  className="w-full h-10 pl-3 pr-8 text-sm font-mono font-bold tabular-nums rounded-lg border border-border-default bg-bg-card text-text-primary focus:outline-none focus:border-text-primary"
+                />
+              )}
               {value.fee_type === "percentage" && (
-                <span className="absolute inset-y-0 right-2.5 flex items-center text-[11px] font-bold text-text-muted">
+                <span className="absolute inset-y-0 right-3 flex items-center text-xs font-bold text-text-muted pointer-events-none">
                   %
                 </span>
               )}

@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import { googleMapsUrl, type WorkshopDetails } from "./workshop-details";
+import {
+  googleMapsUrl,
+  type WorkshopDetails,
+  type WorkshopPaymentMode,
+} from "./workshop-details";
 import type {
   DeliveryMode,
   EventRegistrationStatus,
@@ -56,6 +60,9 @@ export const PUBLIC_EVENT_TICKET_COLUMNS = [
   "sales_end_at",
   "audience",
   "sort_order",
+  "fee_mode",
+  "fee_type",
+  "fee_value",
 ].join(", ");
 
 export interface PublicTicketType {
@@ -67,6 +74,9 @@ export interface PublicTicketType {
   sales_end_at: string | null;
   audience: TicketAudience;
   sort_order: number;
+  fee_mode?: "global" | "custom";
+  fee_type?: "flat" | "percentage" | null;
+  fee_value?: number | null;
 }
 
 export interface PublicEventCatalogItem {
@@ -96,6 +106,11 @@ export interface PublicEventCatalogItem {
   registrationClosesAt: string | null;
   includesMembership: boolean;
   allowPublicCheckout: boolean;
+  unlimitedQuota?: boolean;
+  paymentMode?: WorkshopPaymentMode;
+  priceTbd?: boolean;
+  manualContactName?: string | null;
+  manualContactWhatsapp?: string | null;
   tickets: PublicTicketType[];
 }
 
@@ -184,6 +199,11 @@ export function mapPublicEventRow(
       : null,
     includesMembership: Boolean(row.includes_membership),
     allowPublicCheckout: Boolean(row.allow_public_checkout),
+    unlimitedQuota: Boolean(details?.unlimitedQuota),
+    paymentMode: details?.paymentMode === "manual" ? "manual" : "mayar",
+    priceTbd: Boolean(details?.priceTbd),
+    manualContactName: details?.manualContactName || null,
+    manualContactWhatsapp: details?.manualContactWhatsapp || null,
     tickets,
   };
 }
@@ -259,14 +279,14 @@ export function resolvePublicRegistrationState(
       canRegister: false,
       badgeLabel: "Segera Dibuka",
       ctaLabel: "Pendaftaran Segera Dibuka",
-      reason: "Pendaftaran daring sedang dipersiapkan dan akan segera dibuka.",
+      reason: "Pendaftaran sedang dipersiapkan dan akan segera dibuka.",
     };
   }
 
   return {
     canRegister: true,
     badgeLabel: "Dibuka",
-    ctaLabel: "Daftar Sekarang",
+    ctaLabel: "Amankan Kursimu",
   };
 }
 
@@ -426,6 +446,17 @@ export async function listPublicEventsWithStatus(
         sales_end_at: raw.sales_end_at ? String(raw.sales_end_at) : null,
         audience: (raw.audience as TicketAudience) || "public",
         sort_order: Number(raw.sort_order) || 0,
+        fee_mode: raw.fee_mode === "custom" ? "custom" : "global",
+        fee_type:
+          raw.fee_type === "percentage"
+            ? "percentage"
+            : raw.fee_type === "flat"
+              ? "flat"
+              : null,
+        fee_value:
+          raw.fee_value !== null && raw.fee_value !== undefined
+            ? Number(raw.fee_value)
+            : null,
       });
       ticketsByEvent.set(eid, list);
     }
@@ -497,6 +528,17 @@ export async function getPublicEventBySlug(
       sales_end_at: raw.sales_end_at ? String(raw.sales_end_at) : null,
       audience: (raw.audience as TicketAudience) || "public",
       sort_order: Number(raw.sort_order) || 0,
+      fee_mode: raw.fee_mode === "custom" ? "custom" : "global",
+      fee_type:
+        raw.fee_type === "percentage"
+          ? "percentage"
+          : raw.fee_type === "flat"
+            ? "flat"
+            : null,
+      fee_value:
+        raw.fee_value !== null && raw.fee_value !== undefined
+          ? Number(raw.fee_value)
+          : null,
     }));
 
     return mapPublicEventRow(rec, tickets);

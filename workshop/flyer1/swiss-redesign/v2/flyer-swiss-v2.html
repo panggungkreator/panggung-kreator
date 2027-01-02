@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Makin Pede Bicara — Pelatihan Public Speaking (v2) | Panggung Kreator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #F4F3EF;
+      --stone: #E9E7E0;
+      --charcoal: #151517;
+      --gold: #E6BC1E;
+      --gold-ink: #BC8800;
+      --ink: #111111;
+      --ink-muted: #454542;
+      --ink-subtle: #6B6B66;
+      --rule-strong: #1C1C1A;
+      --rule-soft: rgba(17, 17, 17, 0.20);
+      --rule-gold: rgba(17, 17, 17, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 1200px;
+      height: 1600px;
+      overflow: hidden;
+      background: var(--paper);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: geometricPrecision;
+    }
+
+    /* Master Swiss Asymmetric Grid: 56% / 44% (672px / 528px) */
+    .poster {
+      width: 1200px;
+      height: 1600px;
+      display: grid;
+      grid-template-columns: 672px 528px;
+      grid-template-rows: 1600px;
+      background: var(--paper);
+      position: relative;
+    }
+
+    /* ================= LEFT COLUMN ================= */
+    /* Aligned horizontally with Right Column's bottom 440px Gold Block:
+       Top editorial area = 1160px, Bottom CTA + Footer = 440px */
+    .col-left {
+      background: var(--paper);
+      display: grid;
+      grid-template-rows: 1160px 440px;
+      height: 1600px;
+    }
+
+    .left-upper {
+      padding: 50px 56px 0 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .left-lower {
+      padding: 0 56px 48px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Top Eyebrow + Rule */
+    .top-bar {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .eyebrow {
+      font-size: 15.5px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink);
+      line-height: 22px;
+      margin-bottom: 20px;
+    }
+
+    .rule-top {
+      width: 100%;
+      height: 1.5px;
+      background: var(--rule-strong);
+    }
+
+    /* Hero Title + Single-Line Subtitle */
+    .hero-block {
+      margin-top: 44px;
+    }
+
+    .headline {
+      font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+      font-weight: 800;
+      font-size: 158px;
+      line-height: 0.90;
+      letter-spacing: -0.015em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-left: -4px;
+    }
+
+    .headline .line {
+      display: block;
+    }
+
+    .headline .accent {
+      color: var(--gold-ink);
+    }
+
+    .subtitle {
+      margin-top: 34px;
+      font-size: 25.5px;
+      font-weight: 400;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: #242422;
+      white-space: nowrap;
+    }
+
+    /* Audience Section: 6 Points in a Clean Swiss 2x3 Numbered Grid */
+    /* Bottom hairline lands cleanly at Y=1160px */
+    .audience-block {
+      margin-top: auto;
+    }
+
+    .section-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      margin-bottom: 18px;
+    }
+
+    .points-grid {
+      border-top: 1px solid var(--rule-soft);
+    }
+
+    .points-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 34px;
+      padding: 30px 0;
+      border-bottom: 1px solid var(--rule-soft);
+    }
+
+    .point-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .point-index {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      color: var(--gold-ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .point-text {
+      font-size: 16.5px;
+      font-weight: 400;
+      line-height: 1.50;
+      color: var(--ink-muted);
+      text-wrap: balance;
+    }
+
+    .point-text strong {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Registration + QR (Upper part of bottom 440px zone) */
+    .cta-block {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 32px 0;
+    }
+
+    .cta-label {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+
+    .cta-url {
+      font-size: 29px;
+      font-weight: 700;
+      letter-spacing: -0.022em;
+      color: var(--gold-ink);
+      line-height: 1.18;
+    }
+
+    .cta-hint {
+      margin-top: 9px;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-subtle);
+    }
+
+    .qr-wrap {
+      width: 122px;
+      height: 122px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-wrap img {
+      width: 122px;
+      height: 122px;
+      display: block;
+      image-rendering: crisp-edges;
+    }
+
+    /* Footer Organizer & Contacts */
+    .footer-block {
+      border-top: 1.5px solid var(--rule-strong);
+      padding-top: 26px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 32px;
+      align-items: start;
+    }
+
+    .footer-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      margin-bottom: 14px;
+    }
+
+    .brand-logo {
+      height: 48px;
+      width: auto;
+      display: block;
+    }
+
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 14.5px;
+      line-height: 1.42;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .contact-list strong {
+      font-weight: 700;
+      display: inline-block;
+      min-width: 30px;
+    }
+
+    .contact-muted {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    /* ================= RIGHT COLUMN ================= */
+    /* Block 1: Portrait (854px) + Block 2: Speaker Bio (306px) = 1160px
+       Block 3: Schedule & Location (440px) => Total = 1600px */
+    .col-right {
+      display: grid;
+      grid-template-rows: 854px 306px 440px;
+      height: 1600px;
+      width: 528px;
+    }
+
+    /* Block 1: Speaker Studio Portrait (Deep Charcoal, Top) */
+    .speaker-portrait {
+      background: radial-gradient(circle at 50% 36%, #2B2B31 0%, #17171B 58%, #101012 100%);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .speaker-portrait::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.24) 100%);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .speaker-photo {
+      width: 905px;
+      height: 905px;
+      object-fit: contain;
+      object-position: center bottom;
+      display: block;
+      position: relative;
+      z-index: 1;
+      transform: translateX(-22px) translateY(4px);
+      filter: contrast(1.04) saturate(0.95) drop-shadow(0 18px 36px rgba(0, 0, 0, 0.45));
+    }
+
+    /* Block 2: Speaker Identity Below Portrait (Warm Stone) */
+    .speaker-bio {
+      background: var(--stone);
+      padding: 38px 46px 36px 46px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .speaker-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--ink-subtle);
+      margin-bottom: 10px;
+    }
+
+    .speaker-name {
+      font-size: 46px;
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: -0.028em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .speaker-divider {
+      width: 100%;
+      height: 1px;
+      background: var(--rule-soft);
+      margin: 22px 0;
+    }
+
+    .speaker-roles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 18px;
+      row-gap: 12px;
+    }
+
+    .role-item {
+      font-size: 14.5px;
+      font-weight: 500;
+      line-height: 1.38;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+    }
+
+    .role-dot {
+      width: 5px;
+      height: 5px;
+      background: var(--gold-ink);
+      flex-shrink: 0;
+      transform: translateY(-2px);
+    }
+
+    /* Block 3: Schedule & Location (Panggung Kreator Stage Gold) */
+    .info-block {
+      background: var(--gold);
+      color: var(--ink);
+      padding: 20px 46px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .info-row {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      column-gap: 24px;
+      align-items: center;
+      padding: 26px 0;
+      border-bottom: 1px solid var(--rule-gold);
+    }
+
+    .info-row:last-child {
+      border-bottom: none;
+    }
+
+    .info-icon {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .info-icon svg {
+      width: 42px;
+      height: 42px;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .info-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: rgba(17, 17, 17, 0.68);
+      margin-bottom: 5px;
+    }
+
+    .info-value {
+      font-size: 25px;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.018em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .info-value--time {
+      font-size: 29px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .info-value--note {
+      font-size: 19.5px;
+      font-weight: 700;
+      line-height: 1.36;
+      letter-spacing: -0.014em;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <!-- LEFT COLUMN: Swiss Paper Editorial Grid -->
+    <section class="col-left">
+      <div class="left-upper">
+        <div>
+          <div class="top-bar">
+            <div class="eyebrow">Pelatihan Public Speaking</div>
+            <div class="rule-top"></div>
+          </div>
+
+          <div class="hero-block">
+            <h1 class="headline">
+              <span class="line">MAKIN</span>
+              <span class="line accent">PEDE</span>
+              <span class="line">BICARA.</span>
+            </h1>
+            <p class="subtitle">Dari takut bicara, jadi berani tampil.</p>
+          </div>
+        </div>
+
+        <div class="audience-block">
+          <div class="section-kicker">Kelas ini cocok untuk kamu yang</div>
+          <div class="points-grid">
+            <div class="points-row">
+              <div class="point-card">
+                <span class="point-index">01</span>
+                <p class="point-text"><strong>Masih pemula</strong> dan baru mulai belajar public speaking.</p>
+              </div>
+              <div class="point-card">
+                <span class="point-index">02</span>
+                <p class="point-text"><strong>Takut bicara</strong> dan ingin jadi berani tampil.</p>
+              </div>
+            </div>
+
+            <div class="points-row">
+              <div class="point-card">
+                <span class="point-index">03</span>
+                <p class="point-text"><strong>Ingin percaya diri</strong> saat tampil di depan orang banyak.</p>
+              </div>
+              <div class="point-card">
+                <span class="point-index">04</span>
+                <p class="point-text"><strong>Sering gugup</strong> saat presentasi di kampus atau kantor.</p>
+              </div>
+            </div>
+
+            <div class="points-row">
+              <div class="point-card">
+                <span class="point-index">05</span>
+                <p class="point-text"><strong>Suka blank</strong> dan bingung menyusun kata saat pegang mic.</p>
+              </div>
+              <div class="point-card">
+                <span class="point-index">06</span>
+                <p class="point-text"><strong>Ingin lancar</strong> bicara di depan kamera, forum, atau komunitas.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="left-lower">
+        <div class="cta-block">
+          <div>
+            <div class="cta-label">Daftar Sekarang</div>
+            <div class="cta-url">panggungkreator.com</div>
+            <div class="cta-hint">Pindai kode QR atau buka tautan pendaftaran</div>
+          </div>
+          <div class="qr-wrap">
+            <img src="../qr-panggungkreator.svg" alt="QR Code pendaftaran panggungkreator.com" />
+          </div>
+        </div>
+
+        <footer class="footer-block">
+          <div>
+            <div class="footer-kicker">Penyelenggara</div>
+            <img class="brand-logo" src="../logo-panggung-kreator.png" alt="Panggung Kreator" />
+          </div>
+          <div>
+            <div class="footer-kicker">Kontak &amp; Media</div>
+            <div class="contact-list">
+              <div><strong>WA</strong> 087823239575 <span class="contact-muted">(Aldi)</span></div>
+              <div><strong>IG</strong> <span class="contact-muted">@panggungkreator</span></div>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Studio Portrait -> Speaker Bio Below -> Event Details -->
+    <aside class="col-right">
+      <!-- Block 1: Studio Portrait (Top) -->
+      <div class="speaker-portrait">
+        <img class="speaker-photo" src="../../kangdim.png" alt="Kang Dimmy — Pembicara Pelatihan Public Speaking" />
+      </div>
+
+      <!-- Block 2: Speaker Identity (Below Photo) -->
+      <div class="speaker-bio">
+        <div class="speaker-kicker">Pembicara</div>
+        <div class="speaker-name">KANG DIMMY</div>
+        <div class="speaker-divider"></div>
+        <div class="speaker-roles">
+          <div class="role-item"><span class="role-dot"></span>Professional Trainer</div>
+          <div class="role-item"><span class="role-dot"></span>Community Enthusiast</div>
+          <div class="role-item"><span class="role-dot"></span>Public Speaker</div>
+          <div class="role-item"><span class="role-dot"></span>Mentor Panggung Kreator</div>
+        </div>
+      </div>
+
+      <!-- Block 3: Date, Time & Location -->
+      <div class="info-block">
+        <div class="info-row">
+          <div class="info-icon" aria-hidden="true">
+            <svg viewBox="0 0 36 36">
+              <rect x="4" y="7" width="28" height="24" rx="3.5" />
+              <path d="M4 14.5H32" />
+              <path d="M11.5 4V9.5" />
+              <path d="M24.5 4V9.5" />
+            </svg>
+          </div>
+          <div>
+            <div class="info-label">Tanggal</div>
+            <div class="info-value">Minggu, 31 Januari 2027</div>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="info-icon" aria-hidden="true">
+            <svg viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="13.5" />
+              <path d="M18 10.5V18L23 21" />
+            </svg>
+          </div>
+          <div>
+            <div class="info-label">Waktu &middot; Full Training</div>
+            <div class="info-value info-value--time">09.00 &ndash; 15.00 WIB</div>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <div class="info-icon" aria-hidden="true">
+            <svg viewBox="0 0 36 36">
+              <path d="M18 32C18 32 29 22.8 29 14.5C29 8.4 24.1 3.5 18 3.5C11.9 3.5 7 8.4 7 14.5C7 22.8 18 32 18 32Z" />
+              <circle cx="18" cy="14.5" r="4" />
+            </svg>
+          </div>
+          <div>
+            <div class="info-label">Lokasi</div>
+            <div class="info-value info-value--note">Akan diinfokan kepada peserta yang sudah mendaftar</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

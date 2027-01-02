@@ -206,10 +206,17 @@ export default async function WorkshopDetailPage({
 
       <EventParticipants
         eventId={ev.id}
-        capacity={ev.capacity || 0}
+        capacity={
+          (st.options as { workshop?: { unlimitedQuota?: boolean } } | null)
+            ?.workshop?.unlimitedQuota
+            ? 0
+            : ev.capacity || 0
+        }
         participants={participants}
         canEdit={canEdit}
-        allowTicketScan
+        allowTicketScan={Boolean(
+          (st.options as { qr_checkin?: boolean } | null)?.qr_checkin
+        )}
       />
     </div>
   );

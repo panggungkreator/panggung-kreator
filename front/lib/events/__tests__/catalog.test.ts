@@ -146,7 +146,7 @@ describe("AC-01.2 catalog validation & WIB schedule helpers", () => {
     expect(fields).toContain("poster_url");
     expect(fields).toContain("summary");
     expect(fields).toContain("support_contact");
-    expect(fields).toContain("refund_policy");
+    expect(fields).not.toContain("refund_policy");
     expect(fields).toContain("private_access");
   });
 

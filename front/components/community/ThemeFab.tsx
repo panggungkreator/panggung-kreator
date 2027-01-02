@@ -9,7 +9,11 @@ type DocumentWithViewTransition = Document & {
   };
 };
 
-export function ThemeFab() {
+export function ThemeFab({
+  variant = "fab",
+}: {
+  variant?: "fab" | "inline";
+} = {}) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -81,7 +85,11 @@ export function ThemeFab() {
         theme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"
       }
       title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
-      className="fixed right-4 bottom-4 sm:right-[22px] sm:bottom-[22px] z-[80] size-[46px] sm:size-[50px] rounded-full border border-[var(--pk-border-strong)] bg-[var(--pk-ink)] text-[var(--pk-canvas)] dark:bg-[#E8C025] dark:text-[#0E0E10] dark:border-[#E8C025] inline-flex items-center justify-center shadow-[0_14px_32px_rgba(14,14,16,0.22)] dark:shadow-[0_14px_32px_rgba(0,0,0,0.45)] cursor-pointer transition-[transform,background-color,color,border-color] duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#E8C025]"
+      className={
+        variant === "inline"
+          ? "size-[42px] rounded-full border border-[var(--pk-border)] bg-[var(--pk-canvas)] text-[var(--pk-ink)] hover:border-[var(--pk-border-strong)] hover:bg-[var(--pk-surface)] inline-flex items-center justify-center cursor-pointer transition-[transform,background-color,color,border-color] duration-200 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C025]"
+          : "hidden min-[1025px]:inline-flex fixed right-[22px] bottom-[22px] z-[80] size-[50px] rounded-full border border-[var(--pk-border-strong)] bg-[var(--pk-ink)] text-[var(--pk-canvas)] dark:bg-[#E8C025] dark:text-[#0E0E10] dark:border-[#E8C025] items-center justify-center shadow-[0_14px_32px_rgba(14,14,16,0.22)] dark:shadow-[0_14px_32px_rgba(0,0,0,0.45)] cursor-pointer transition-[transform,background-color,color,border-color] duration-200 hover:-translate-y-0.5 hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#E8C025]"
+      }
     >
       <span className="relative size-5 inline-flex items-center justify-center" aria-hidden="true">
         <Moon
